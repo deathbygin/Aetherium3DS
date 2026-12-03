@@ -1,6 +1,7 @@
 #pragma once
-// Player settings stored in the save file (settings=music,sfx,reduce_motion,weave_prompt).
-// Older saves have fewer values; reduce_motion then defaults to off, weave_prompt to on.
+// Player settings stored in the save file (settings=music,sfx,0,weave_prompt).
+// The third value is unused (it was Reduce motion, since removed) and is always written as 0.
+// Older saves have fewer values; weave_prompt then defaults to on.
 #define VOLUME_STEP        10
 #define VOLUME_MAX         100
 #define MUSIC_VOL_DEFAULT  60
@@ -9,7 +10,6 @@
 typedef struct {
     int music_vol;  // 0..100, in steps of VOLUME_STEP
     int sfx_vol;
-    int reduce_motion;  // 0 or 1: no drifting dust, glints or pulsing; smaller effects
     int weave_prompt;   // 0 or 1: offer to weave when two elements make nothing
 } Settings;
 
@@ -23,6 +23,5 @@ static inline void settings_default(Settings* s)
 {
     s->music_vol = MUSIC_VOL_DEFAULT;
     s->sfx_vol = SFX_VOL_DEFAULT;
-    s->reduce_motion = 0;
     s->weave_prompt = 1;
 }

@@ -73,8 +73,6 @@ enum { TOOL_PENCIL, TOOL_ERASER, TOOL_FILL, TOOL_PICKER, TOOL_COUNT };
 #define GATHER_T  1.5f   // the pair spirals together
 #define REVEAL_T  1.65f  // flash peak: the element appears
 #define END_T     2.1f
-#define CALM_REVEAL_T 0.5f  // with Reduce motion
-#define CALM_END_T    0.8f
 
 static Stage s_stage;
 static GameState* s_game;
@@ -459,16 +457,6 @@ static WeaveEvent edit_input(u32 down, u32 held)
 }
 
 // --- Animation -------------------------------------------------------------------------
-static float reveal_t(void)
-{
-    return ui_motion() ? REVEAL_T : CALM_REVEAL_T;
-}
-
-static float end_t(void)
-{
-    return ui_motion() ? END_T : CALM_END_T;
-}
-
 WeaveEvent weave_input(u32 down, u32 held, u32 up)
 {
     (void)up;
@@ -477,8 +465,8 @@ WeaveEvent weave_input(u32 down, u32 held, u32 up)
     case ST_FORM:   return form_input(down, held);
     case ST_EDIT:   return edit_input(down, held);
     case ST_ANIM:
-        if ((down & (KEY_A | KEY_B | KEY_TOUCH)) && s_t < reveal_t() - 0.05f)
-            s_t = reveal_t() - 0.05f;  // skip to the reveal
+        if ((down & (KEY_A | KEY_B | KEY_TOUCH)) && s_t < REVEAL_T - 0.05f)
+            s_t = REVEAL_T - 0.05f;  // skip to the reveal
         return WEAVE_NONE;
     default: return WEAVE_NONE;
     }
@@ -495,12 +483,12 @@ WeaveEvent weave_update(float dt)
     if (s_stage != ST_ANIM)
         return WEAVE_NONE;
     s_t += dt;
-    if (!s_revealed && s_t >= reveal_t()) {
+    if (!s_revealed && s_t >= REVEAL_T) {
         s_revealed = true;
         audio_play(SFX_DISCOVER);
         return WEAVE_REVEALED;
     }
-    if (s_t >= end_t())
+    if (s_t >= END_T)
         s_stage = ST_CLOSED;
     return WEAVE_NONE;
 }
@@ -647,24 +635,11 @@ static void draw_editor(void)
 }
 
 // The pair spirals together inside a turning circle of runes, a flash, and the new
-// element is there (play reveals it on the workspace). Reduce motion: a short glow.
+// element is there (play reveals it on the workspace).
 static void draw_anim(void)
 {
     float mx = s_req.bx + ICON_SIZE / 2, my = s_req.by + ICON_SIZE / 2;  // where they meet
     float t = s_t;
-    if (!ui_motion()) {
-        float k = t / CALM_REVEAL_T;
-        if (!s_revealed) {
-            gfx_circle(mx, my, 30, T_AETHER_GLOW_A((u8)(140 * (k > 1 ? 1 : k))));
-            gfx_icon_fade(s_req.a, s_req.ax + ICON_SIZE / 2, s_req.ay + ICON_SIZE / 2, 1.0f, 1 - k);
-            gfx_icon_fade(s_req.b, mx, my, 1.0f, 1 - k);
-        } else {
-            float f = 1 - (t - CALM_REVEAL_T) / (CALM_END_T - CALM_REVEAL_T);
-            gfx_circle(mx, my, 30, T_AETHER_GLOW_A((u8)(140 * (f < 0 ? 0 : f))));
-        }
-        return;
-    }
-
     // rune circle: fades in, turns, and fades out after the flash
     float ring_a = t < 0.4f ? t / 0.4f : t < REVEAL_T ? 1 : 1 - (t - REVEAL_T) / (END_T - REVEAL_T);
     if (ring_a < 0)

@@ -32,10 +32,6 @@ void fx_clear(void)
 
 void fx_burst(float x, float y, u32 rgb24, int count, float speed)
 {
-    if (!ui_motion()) {  // reduced motion: a smaller, gentler puff
-        count = (count + 2) / 3;
-        speed *= 0.5f;
-    }
     for (int i = 0; i < count; i++) {
         if (s_count >= MAX_PARTICLES)
             return;

@@ -108,7 +108,7 @@ versions so that a new CIA installs over the old one.
 | B | Cancel a cursor grab |
 | R, or tap Palette | Open the Palette page (see below) |
 | Y, or tap Hint | Use a hint |
-| START | Menu: Resume, Music and Sounds volume (Left/Right or tap either half), Reduce motion (no drifting dust, glints or pulsing; smaller bursts), Start over, Save & quit |
+| START | Menu: Resume, Music and Sounds volume (Left/Right or tap either half), Weave prompt, Start over, Save & quit |
 
 The top screen shows the last element you touched; a new discovery stays there until you touch a different element.
 The toolbar at the bottom has 5 element slots and the Palette button. New discoveries fill empty slots.
@@ -164,15 +164,15 @@ Progress is saved automatically to `sdmc:/3ds/Aetherium3DS/save.dat` (woven elem
 | `palette.c` | Toolbar slots and name search (plain C, tested) |
 | `wav.c` | WAV parser (plain C, tested) |
 | `audio.c` | Sound effects and music through ndsp |
-| `settings.h` | Volume, Reduce motion and Weave prompt settings (saved as `settings=music,sfx,motion,weave`) |
+| `settings.h` | Volume and Weave prompt settings (saved as `settings=music,sfx,0,weave`) |
 | `sprite.c` | The weaving editor's 32x32 drawing: brush, line, flood fill, undo/redo, swatches (plain C, tested) |
 | `weave.c` | Weaving: the prompt, the form, the sprite editor and the weaving animation |
 | `palpage.c` | Palette page: all discovered elements, sort, search, picking an element up to drag on the workspace |
 | `title.c` | Title screen: the script logo and the orbiting base elements |
-| `menu.c` | START menu with volume, motion and weave prompt settings |
+| `menu.c` | START menu with volume and weave prompt settings |
 | `play.c` | Bottom screen: palette toolbar, drag & drop, cursor, drop resolution |
 | `ui_top.c` | Top screen: progress, the card for the last touched element or new discovery, hints, messages |
-| `theme.h`, `ui.c` | Design tokens and the shared UI components (press and focus animations, reduced motion) |
+| `theme.h`, `ui.c` | Design tokens and the shared UI components (press and focus animations) |
 | `fx.c` | Particle bursts |
 | `gfx.c`, `layout.h` | Drawing helpers (rounded shapes, art sheet), pixel-font and system-font text, layout constants |
 

@@ -52,13 +52,13 @@ static void test_settings(void)
     sample(&a);
     a.settings.music_vol = 30;
     a.settings.sfx_vol = 100;
-    a.settings.reduce_motion = 1;
+    a.settings.weave_prompt = 0;
     size_t n = save_serialize(&a, s_buf, sizeof(s_buf));
-    CHECK(strstr(s_buf, "\nsettings=30,100,1,1\n") != NULL, "settings line:\n%s", s_buf);
+    CHECK(strstr(s_buf, "\nsettings=30,100,0,0\n") != NULL, "settings line:\n%s", s_buf);
     CHECK(save_parse(s_buf, n, &b), "parse");
     CHECK(b.settings.music_vol == 30 && b.settings.sfx_vol == 100, "settings round trip %d %d",
           b.settings.music_vol, b.settings.sfx_vol);
-    CHECK(b.settings.reduce_motion == 1, "reduce motion round trip");
+    CHECK(b.settings.weave_prompt == 0, "weave prompt round trip");
 
     char text[512];
     n = make_save("discovered=fire\n", text, sizeof(text));
@@ -66,15 +66,15 @@ static void test_settings(void)
     CHECK(b.settings.music_vol == MUSIC_VOL_DEFAULT && b.settings.sfx_vol == SFX_VOL_DEFAULT, "defaults");
 
     n = make_save("settings=50,50\n", text, sizeof(text));
-    CHECK(save_parse(text, n, &b) && b.settings.music_vol == 50 && b.settings.reduce_motion == 0,
-          "two-value settings line (older saves): motion defaults to off");
+    CHECK(save_parse(text, n, &b) && b.settings.music_vol == 50 && b.settings.weave_prompt == 1,
+          "two-value settings line (older saves): weave prompt defaults to on");
 
-    n = make_save("settings=50,50,7\n", text, sizeof(text));
-    CHECK(save_parse(text, n, &b) && b.settings.reduce_motion == 1, "any non-zero motion value is on");
+    n = make_save("settings=50,50,1,0\n", text, sizeof(text));
+    CHECK(save_parse(text, n, &b) && b.settings.weave_prompt == 0, "old motion value skipped, weave prompt read");
 
     n = make_save("settings=50,50,x\n", text, sizeof(text));
-    CHECK(save_parse(text, n, &b) && b.settings.sfx_vol == 50 && b.settings.reduce_motion == 0,
-          "bad motion value ignored, volumes kept");
+    CHECK(save_parse(text, n, &b) && b.settings.sfx_vol == 50 && b.settings.weave_prompt == 1,
+          "bad third value ignored, volumes kept");
 
     n = make_save("settings=-40,9999\n", text, sizeof(text));
     CHECK(save_parse(text, n, &b), "out-of-range settings parse");

@@ -151,8 +151,7 @@ The main hook: when two elements make nothing, the player can weave a new elemen
   toolbar entries use `~N` too. Pictures: `woven/N.spr` ("AWSP", version, 32x32 RGBA, CRC32), written
   atomically; a missing or damaged one shows a stand-in gem. On screen they share one 512x512 texture.
 - **Animation:** the pair spirals together inside a turning circle of runes, a flash, then the element
-  pops in on the workspace and the top screen shows "NEWLY WOVEN!". A tap or A skips; with Reduce motion
-  it is a short glow.
+  pops in on the workspace and the top screen shows "NEWLY WOVEN!". A tap or A skips.
 - **Chunks:** 1 Aether ✅ · 2 woven elements in the engine ✅ · 3 prompt, setting and form ✅ ·
   4 sprite editor ✅ · 5 weaving animation ✅
 
@@ -163,8 +162,8 @@ The main hook: when two elements make nothing, the player can weave a new elemen
   into memory at start. Streaming/OGG can come later if more tracks are added.
 - All sounds and the music are synthesised by `tools/gen_audio.py`, so they are original. Any file can be
   replaced with another PCM16 WAV (mono or stereo, any rate).
-- Music and Sounds volumes (0–100 %, steps of 10) are set in the START menu and saved as `settings=music,sfx,motion`
-  (motion = Reduce motion, 0/1; older two-value lines still load).
+- Music and Sounds volumes (0–100 %, steps of 10) are set in the START menu and saved as `settings=music,sfx,0,weave`
+  (the third value is unused: it was Reduce motion, since removed; older two-value lines still load).
 - If the DSP can't start, the game runs silently.
 - Azahar emulates the DSP, so audio can be tested there without anything extra. (On real hardware, `ndsp` needs a dumped `dspfirm.cdc`; this matters only if we test on a 3DS later.)
 

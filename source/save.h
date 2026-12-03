@@ -12,7 +12,7 @@
 //   woven=fire,water,fire,6|Ember|A spark that never goes out.
 //                      (a woven element: its pair, category, built-in discoveries before it,
 //                       name and description; the Nth line is element "~N-1")
-//   settings=60,80,0,1 (music and sound volume 0-100, reduce motion, weave prompt)
+//   settings=60,80,0,1 (music and sound volume 0-100, unused (always 0), weave prompt)
 //   palette=fire,water,-,air,steam  (toolbar slots; - = empty)
 //   crc=1a2b3c4d
 // Elements are stored by string id. The CRC32 covers every byte before the crc line.

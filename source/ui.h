@@ -34,13 +34,10 @@ typedef enum {
 #define UI_MARKER   0x40  // wells: a small brass dot (element is on the toolbar)
 
 void ui_init(void);
-// Reduce motion: no drifting motes, glints or pulsing; smaller effects.
-void ui_set_reduced_motion(bool on);
-bool ui_motion(void);  // true unless motion is reduced
 // Call every frame, before drawing.
 void ui_input(u32 down, u32 held);
 void ui_update(float dt);
-// 0..1 sine wave at `speed` rad/s (steady at 0.75 when motion is reduced).
+// 0..1 sine wave at `speed` rad/s.
 float ui_pulse(float speed);
 // Plays a control's press animation (for button / key input; touch is automatic).
 void ui_press(int id);

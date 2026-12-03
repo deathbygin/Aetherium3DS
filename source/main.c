@@ -129,7 +129,6 @@ static void start_game(void)
     s_had_save = status == SAVE_OK;
     s_settings = s_save.settings;  // defaults unless loaded
     audio_set_volumes(s_settings.music_vol, s_settings.sfx_vol);
-    ui_set_reduced_motion(s_settings.reduce_motion);
     if (status == SAVE_OK) {
         s_game = s_save.game;
         s_hints = s_save.hints;
@@ -306,7 +305,6 @@ int main(void)
                     case MENU_QUIT:     quit = true; break;
                     case MENU_SETTINGS:
                         audio_set_volumes(s_settings.music_vol, s_settings.sfx_vol);
-                        ui_set_reduced_motion(s_settings.reduce_motion);
                         audio_play(SFX_CLICK);  // a sample of the new sound volume
                         s_settings_dirty = true;
                         break;

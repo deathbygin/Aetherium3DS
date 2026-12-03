@@ -16,7 +16,6 @@ typedef struct {
 } CtlState;
 
 static CtlState s_ctl[UI_ID_COUNT];
-static bool s_reduced;
 static float s_time;
 static bool s_touch_held;
 static touchPosition s_touch;
@@ -25,16 +24,6 @@ void ui_init(void)
 {
     for (int i = 0; i < UI_ID_COUNT; i++)
         s_ctl[i] = (CtlState){ 0 };
-}
-
-void ui_set_reduced_motion(bool on)
-{
-    s_reduced = on;
-}
-
-bool ui_motion(void)
-{
-    return !s_reduced;
 }
 
 void ui_input(u32 down, u32 held)
@@ -65,7 +54,7 @@ void ui_update(float dt)
 
 float ui_pulse(float speed)
 {
-    return s_reduced ? 0.75f : 0.5f + 0.5f * sinf(s_time * speed);
+    return 0.5f + 0.5f * sinf(s_time * speed);
 }
 
 void ui_press(int id)
@@ -96,7 +85,7 @@ static float focus_of(const CtlState* c, bool focus)
 {
     if (!c)
         return focus ? 1 : 0;
-    return s_reduced ? (focus ? 1 : 0) : c->focus;
+    return c->focus;
 }
 
 // --- colour helpers -------------------------------------------------------------------------
@@ -140,8 +129,6 @@ static float hash01(u32 n)
 void ui_desk(void)
 {
     gfx_art(UI_ART_WOOD, 0, 0);
-    if (s_reduced)
-        return;
     // Dust motes drift up through the candle light.
     for (int i = 0; i < T_MOTES; i++) {
         float speed = 4 + hash01(i * 5 + 1) * 7;
@@ -245,7 +232,7 @@ void ui_aether(float x, float y, int amount, float flash, int gain, float fade)
     aether_gem(x0 + 4, y + 7, flash);
     gfx_text(x0 + 13, y, 14, T_AETHER_INK, TEXT_LEFT, "%s", buf);
     if (gain > 0 && fade > 0) {
-        float rise = ui_motion() ? (1 - fade) * 4 : 0;
+        float rise = (1 - fade) * 4;
         u8 a = (u8)(255 * (fade < 0.5f ? fade * 2 : 1));
         gfx_text(x0 + w + 5, y - rise, 14, (T_AETHER_INK & 0x00FFFFFF) | ((u32)a << 24), TEXT_LEFT, "+%d", gain);
     }
@@ -300,8 +287,6 @@ float ui_chip(float x, float y, int category)
 // --- Controls ---------------------------------------------------------------------------------
 static void glint(float x, float y, float w)
 {
-    if (s_reduced)
-        return;
     float t = fmodf(s_time, T_GLINT_PERIOD) / 0.5f;  // sweeps in the first 0.5 s of each period
     if (t > 1)
         return;

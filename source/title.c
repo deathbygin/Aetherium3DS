@@ -75,19 +75,18 @@ void title_draw_top(void)
 {
     ui_desk();
     float intro = ease_out_cubic(s_t / 1.2f);
-    bool moving = ui_motion();
 
     float cx = 200, cy = 150;  // low enough that the back of the orbit clears the subtitle
-    float pulse = moving ? sinf(s_t * 2.2f) : 0;
+    float pulse = sinf(s_t * 2.2f);
     float r = 120 * intro;
 
     // The four base elements orbit the glowing orb on a tilted ring. Their size follows
     // their depth smoothly (1x at the back, 2x at the front), and they are drawn back to
-    // front with the orb in between. With reduced motion they hold still.
+    // front with the orb in between.
     static const ElementId base[] = { EL_FIRE, EL_WATER, EL_EARTH, EL_AIR };
     float px[4], py[4], depth[4];
     int order[4];
-    float spin = moving ? s_t * 0.45f : 0.4f;
+    float spin = s_t * 0.45f;
     for (int i = 0; i < 4; i++) {
         float ang = spin + i * TAU / 4;
         px[i] = cx + cosf(ang) * r;

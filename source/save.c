@@ -97,7 +97,7 @@ size_t save_serialize(const SaveData* d, char* buf, size_t cap)
     if (!appendf(buf, cap, &n, "aether=%d\n", d->game.aether))
         return 0;
     if (!appendf(buf, cap, &n, "settings=%d,%d,%d,%d\npalette=", d->settings.music_vol, d->settings.sfx_vol,
-                 d->settings.reduce_motion ? 1 : 0, d->settings.weave_prompt ? 1 : 0))
+                 0, d->settings.weave_prompt ? 1 : 0))
         return 0;
     for (int i = 0; i < PALETTE_SLOTS; i++) {
         ElementId e = d->palette.slot[i];
@@ -276,12 +276,10 @@ static void parse_settings(char* value, Settings* st)
         return;
     st->music_vol = settings_clamp_volume((int)(music < 0 ? 0 : music > 1000 ? 1000 : music));
     st->sfx_vol = settings_clamp_volume((int)(sfx < 0 ? 0 : sfx > 1000 ? 1000 : sfx));
-    if (*end == ',') {  // optional third value (newer saves)
-        char* motion_start = end + 1;
-        long motion = strtol(motion_start, &end, 10);
-        if (end != motion_start)
-            st->reduce_motion = motion != 0;
-        if (end != motion_start && *end == ',') {  // optional fourth value (weaving)
+    if (*end == ',') {  // optional third value: unused (was Reduce motion)
+        char* unused_start = end + 1;
+        strtol(unused_start, &end, 10);
+        if (end != unused_start && *end == ',') {  // optional fourth value (weaving)
             char* weave_start = end + 1;
             long weave = strtol(weave_start, &end, 10);
             if (end != weave_start)

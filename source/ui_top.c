@@ -182,7 +182,7 @@ static void draw_result(void)
 
     if (is_new) {
         float glow = s_anim < 1.0f ? 1.0f : 0.6f;
-        float spin = ui_motion() ? s_anim * 0.6f : 0;
+        float spin = s_anim * 0.6f;
         if (s_mode == TOP_WOVEN) {
             gfx_text(200, 44, 13, T_AETHER_INK, TEXT_CENTER, "NEWLY WOVEN!");
             draw_rays(icx, icy, 54, spin, T_AETHER_GLOW_A((u8)(200 * glow)), T_AETHER_GLOW_A(0));
