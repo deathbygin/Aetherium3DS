@@ -10,7 +10,7 @@ Start with the 4 classical elements and work outward through the natural world.
 | Language / toolchain | C, devkitARM + libctru + citro2d/citro3d (already installed at `C:\msys64\opt\devkitpro`) |
 | Output | `.3dsx` (Homebrew Launcher) and `.cia` (HOME menu; `make cia`) |
 | Testing | Azahar / Citra emulator on PC |
-| Content | About 100 elements, all hand-made, in a classic natural-world theme |
+| Content | 500 elements, all hand-made: the natural world, then the things people make from it |
 | Base elements | Fire, Water, Earth, Air |
 | Controls | Touch drag-and-drop workspace, with buttons as a backup |
 | Art | 32×32 pixel-art icons in **Style A "Crisp Outline"** (chosen in Phase 0; see `art/STYLE_GUIDE.md`) |
@@ -26,7 +26,7 @@ be written from scratch for Aetherium. Nothing will be copied from existing game
 
 **Status:** style chosen. **Style A "Crisp Outline"**: flat colour with one shadow tone and one light tone, a 1 px outline in `#181222`,
 and light from the top-left. The rules are in `art/STYLE_GUIDE.md`, the samples in `art/phase0/`, and `tools/art_explore.py` generates them.
-**Icon production:** every element's icon is designed in code (`tools/icon_art.py`: shapes and colours per element)
+**Icon production:** every element's icon is designed in code (`tools/icon_art*.py`: shapes and colours per element)
 and rendered to the Style A rules by `tools/icon_lib.py`. Each icon must show the thing itself: no letters or
 abstract badges. A hand-edited PNG in `gfx/icons/` always replaces the drawn one (Fire, Water, Steam, Life).
 `art/icons_preview.png` shows the whole set for review.
@@ -60,7 +60,8 @@ Aetherium3DS/
 │   ├── encyclopedia.c/.h    # browse/sort/filter discovered elements
 │   ├── save.c/.h            # SD save/load
 │   ├── audio.c/.h           # ndsp: SFX + streamed music
-│   └── gfx.c/.h             # sprite sheet loading, text, common draw helpers
+│   ├── theme.h, ui.c/.h     # design tokens + shared UI components (Workbench theme)
+│   └── gfx.c/.h             # sprite sheet loading, text (pixel font + system font), common draw helpers
 ├── gfx/                     # PNG sources → tex3ds sprite sheets (t3s)
 ├── romfs/                   # compiled sprite sheets, audio, fonts
 ├── data/
@@ -84,7 +85,7 @@ Aetherium3DS/
   button that opens the Palette page (every discovered element, with sort and search; tap to add to the workspace,
   hold and drag onto a toolbar slot to put it there). Drag a slot's element onto the canvas, then drop it on another
   element to combine. Dropping an item on the toolbar removes it, and there is a "clear workspace" button.
-- **Top (400×240):** the last discovery shown large (icon, name, description), discovery counter "37 / 100".
+- **Top (400×240):** the last discovery shown large (icon, name, description), discovery counter "37 / 500".
   When the Encyclopedia is open, its detail view appears here.
 - **Buttons:** D-pad/Circle Pad moves a cursor over the toolbar and workspace, A picks up and drops, B cancels, X opens the Encyclopedia,
   Y uses a hint, R opens the Palette page, START opens the menu or saves and quits.
@@ -130,7 +131,8 @@ Aetherium3DS/
   into memory at start. Streaming/OGG can come later if more tracks are added.
 - All sounds and the music are synthesised by `tools/gen_audio.py`, so they are original. Any file can be
   replaced with another PCM16 WAV (mono or stereo, any rate).
-- Music and Sounds volumes (0–100 %, steps of 10) are set in the START menu and saved as `settings=music,sfx`.
+- Music and Sounds volumes (0–100 %, steps of 10) are set in the START menu and saved as `settings=music,sfx,motion`
+  (motion = Reduce motion, 0/1; older two-value lines still load).
 - If the DSP can't start, the game runs silently.
 - Azahar emulates the DSP, so audio can be tested there without anything extra. (On real hardware, `ndsp` needs a dumped `dspfirm.cdc`; this matters only if we test on a 3DS later.)
 
@@ -150,11 +152,21 @@ Aetherium3DS/
 | 7 | **Content complete** ✅ | All ~100 elements, recipes, descriptions and icons; tree validated and play-tested for pacing |
 | 8 | **Polish & release** ✅ | Title screen, particles and animations, SMDH icon/banner, README, optional `.cia` build |
 
-## Content (100 elements, 130 recipes, natural world)
+## Content (500 elements, 607 recipes)
 
-Built in Milestone 7. Categories: Fire, Water, Earth, Air, Weather, Material, Life, Sky, Animal, People.
+The first 100 elements and 130 recipes were built in Milestone 7 (the natural world, up to villages and cities).
+The expansion to 500 adds 400 elements built on them, kept to things people would agree are "made of" their
+ingredients: landforms, rocks, metals and gems; water, weather and space; plants, crops and fruit; about 75 animals
+and what they give us (milk, wool, honey…); food and drink; crafts and materials; tools and everyday objects;
+buildings and places; transport; electricity and machines; and the people who do the work (farmer, miner, pilot…).
+Tier sizes for all 500 (shortest recipe depth): 4, 9, 12, 19, 39, 74, 91, 73, 83, 63, 30, 2, 1.
+The always-make-the-lowest-id player is never stuck (at least one new combination at every step, about 90 on
+average). 233 elements are dead ends, mostly finished things (Pizza, Robot, Palace). Elements 100-499 are listed
+by theme rather than tier, so hints there follow theme order.
+
+The first 100, as built in Milestone 7: Categories: Fire, Water, Earth, Air, Weather, Material, Life, Sky, Animal, People.
 Tier sizes (shortest recipe depth from the base elements): 4, 8, 9, 15, 20, 22, 12, 6, 4.
-A simulated player who always makes the lowest-id new element has at least one new combination available at
+A simulated player who always made the lowest-id new element has at least one new combination available at
 every step (about 15 on average), so nobody gets stuck. 30 elements are dead ends (finished things like City,
 Bread or Diamond). Hints follow element id order, so new elements are listed roughly by tier.
 

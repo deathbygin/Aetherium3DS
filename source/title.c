@@ -3,14 +3,13 @@
 #include <math.h>
 
 #include "audio.h"
-#include "colors.h"
+#include "ui.h"
 
 #ifndef APP_VERSION
 #define APP_VERSION "dev"
 #endif
 
 #define TAU 6.2831853f
-#define STAR_COUNT 48
 
 static const GameState* s_game;
 static bool s_continuing;
@@ -30,6 +29,7 @@ TitleAction title_input(u32 down)
     if (down & KEY_START)
         return TITLE_QUIT;
     if (down & (KEY_A | KEY_TOUCH)) {
+        ui_press(UI_ID_TITLE_GO);
         audio_play(SFX_DISCOVER);
         return TITLE_START;
     }
@@ -39,28 +39,6 @@ TitleAction title_input(u32 down)
 void title_update(float dt)
 {
     s_t += dt;
-}
-
-// Cheap deterministic hash -> 0..1
-static float hash01(u32 n)
-{
-    n = (n << 13) ^ n;
-    n = n * (n * n * 15731u + 789221u) + 1376312589u;
-    return (n & 0x7FFFFFFF) / 2147483648.0f;
-}
-
-void title_draw_stars(float w, float h, float time, float alpha)
-{
-    for (int i = 0; i < STAR_COUNT; i++) {
-        float x = hash01(i * 3 + 1) * w;
-        float y = hash01(i * 3 + 2) * h;
-        float phase = hash01(i * 3 + 3) * TAU;
-        float speed = 0.6f + hash01(i * 7 + 5) * 1.4f;
-        float tw = 0.5f + 0.5f * sinf(time * speed + phase);
-        u8 a = (u8)(alpha * (40 + 150 * tw * tw));
-        float size = hash01(i * 11 + 9) < 0.2f ? 2 : 1;
-        gfx_rect(floorf(x), floorf(y), size, size, RGBA(238, 230, 200, a));
-    }
 }
 
 static float ease_out_cubic(float x)
@@ -73,33 +51,45 @@ static float ease_out_cubic(float x)
 
 static void draw_orb(float cx, float cy, float pulse)
 {
-    // Soft glow: translucent discs, largest first.
+    // Candle-warm glow: translucent discs, largest first.
     for (int i = 5; i >= 1; i--) {
         float r = (10 + i * 7) * (1 + 0.04f * pulse);
-        u8 a = (u8)(14 + (6 - i) * 9);
-        C2D_DrawCircleSolid(cx, cy, 0.5f, r, RGBA(238, 214, 150, a));
+        gfx_circle(cx, cy, r, T_CANDLE_A((u8)(16 + (6 - i) * 10)));
     }
-    C2D_DrawCircleSolid(cx, cy, 0.5f, 9 + pulse, RGBA(255, 244, 214, 230));
+    gfx_circle(cx, cy, 9 + pulse, T_CANDLE_CORE);
+}
+
+// The brass track the elements ride on, as studs round the tilted ring.
+static void draw_track(float cx, float cy, float r, bool front)
+{
+    for (int i = 0; i < 64; i++) {
+        float a = i * TAU / 64;
+        if ((sinf(a) >= 0) != front)
+            continue;
+        float x = cx + cosf(a) * r, y = cy + sinf(a) * r * 0.32f;
+        gfx_rect((int)x, (int)y, front ? 2 : 1, 1, front ? T_BRASS : T_BRASS_DARK);
+    }
 }
 
 void title_draw_top(void)
 {
-    gfx_vgradient(0, 0, TOP_W, SCREEN_H, C_TOP_A, C_TOP_B);
+    ui_desk();
     float intro = ease_out_cubic(s_t / 1.2f);
-    title_draw_stars(TOP_W, SCREEN_H, s_t, intro);
+    bool moving = ui_motion();
 
-    float cx = 200, cy = 132;
-    float pulse = sinf(s_t * 2.2f);
+    float cx = 200, cy = 150;  // low enough that the back of the orbit clears the subtitle
+    float pulse = moving ? sinf(s_t * 2.2f) : 0;
+    float r = 120 * intro;
 
     // The four base elements orbit the glowing orb on a tilted ring. Their size follows
     // their depth smoothly (1x at the back, 2x at the front), and they are drawn back to
-    // front with the orb in between.
+    // front with the orb in between. With reduced motion they hold still.
     static const ElementId base[] = { EL_FIRE, EL_WATER, EL_EARTH, EL_AIR };
     float px[4], py[4], depth[4];
     int order[4];
+    float spin = moving ? s_t * 0.45f : 0.4f;
     for (int i = 0; i < 4; i++) {
-        float ang = s_t * 0.45f + i * TAU / 4;
-        float r = 120 * intro;
+        float ang = spin + i * TAU / 4;
         px[i] = cx + cosf(ang) * r;
         py[i] = cy + sinf(ang) * r * 0.32f;
         depth[i] = sinf(ang);  // -1 back .. 1 front
@@ -111,48 +101,45 @@ void title_draw_top(void)
             order[j] = order[j - 1];
             order[j - 1] = t;
         }
+    draw_track(cx, cy, r, false);
     bool orb_drawn = false;
     for (int k = 0; k < 4; k++) {
         int i = order[k];
         if (!orb_drawn && depth[i] >= 0) {
             draw_orb(cx, cy, pulse);
+            draw_track(cx, cy, r, true);
             orb_drawn = true;
         }
         float f = (depth[i] + 1) * 0.5f;     // 0 back .. 1 front
         float scale = 1.0f + f * f * (3 - 2 * f);  // smoothstep 1..2
         gfx_icon_centered(base[i], floorf(px[i]), floorf(py[i]), scale);
     }
-    if (!orb_drawn)
+    if (!orb_drawn) {
         draw_orb(cx, cy, pulse);
+        draw_track(cx, cy, r, true);
+    }
 
-    // Logo
-    float logo_y = 26 - 14 * (1 - intro);
-    u8 la = (u8)(255 * intro);
-    gfx_text(202, logo_y + 2, 40, RGBA(8, 6, 16, la / 2), TEXT_CENTER, "AETHERIUM");
-    gfx_text(200, logo_y, 40, RGBA(238, 214, 150, la), TEXT_CENTER, "AETHERIUM");
-    gfx_text(200, logo_y + 48, 13, RGBA(200, 200, 220, la), TEXT_CENTER, "Combine the elements. Discover the world.");
+    // Logo: the hand-drawn script (tools/gen_logo.py, shadow baked in), drifting down into place
+    float logo_y = 1 - 50 * (1 - intro);
+    float lh = gfx_logo(0, 200, logo_y);
+    ui_text_shadow(200, logo_y + (lh > 0 ? lh : 60) - 3, 13, T_CREAM, TEXT_CENTER,
+                   "Combine the elements. Discover the world.");
 }
 
 void title_draw_bottom(void)
 {
-    gfx_vgradient(0, 0, BOTTOM_W, SCREEN_H, C_WORK, C_TOP_B);
-    title_draw_stars(BOTTOM_W, SCREEN_H, s_t + 40, 0.6f);
-
-    float glow = 0.5f + 0.5f * sinf(s_t * 3.0f);
-    u32 border = RGBA(238, 214, 150, (u8)(120 + 135 * glow));
-    gfx_panel(60, 82, 200, 54, C_PANEL, border);
-    gfx_text(160, 92, 20, C_GOLD, TEXT_CENTER, s_continuing ? "Continue" : "Begin");
-    gfx_text(160, 116, 12, C_TEXT_DIM, TEXT_CENTER, "Tap or press A");
+    ui_mat();
+    ui_card(50, 64, 220, 118, UI_ON_FELT);
+    ui_button(UI_ID_TITLE_GO, 72, 78, 176, 32, s_continuing ? "Continue" : "Begin", 20, UI_FOCUS);
+    gfx_text(160, 116, 12, T_INK_DIM, TEXT_CENTER, "Tap or press A");
 
     if (s_continuing) {
-        gfx_text(160, 150, 13, C_TEXT_BODY, TEXT_CENTER, "%d of %d elements discovered", s_game->count,
-                 ELEMENT_COUNT);
-        gfx_rect(70, 170, 180, 3, C_RULE);
-        gfx_rect(70, 170, 180.0f * s_game->count / ELEMENT_COUNT, 3, C_GOLD);
+        ui_progress(80, 138, 160, (float)s_game->count / ELEMENT_COUNT);
+        gfx_text(160, 148, 13, T_INK, TEXT_CENTER, "%d of %d elements discovered", s_game->count, ELEMENT_COUNT);
     } else {
-        gfx_text(160, 150, 13, C_TEXT_BODY, TEXT_CENTER, "Start with Fire, Water, Earth and Air.");
+        gfx_text(160, 142, 13, T_INK, TEXT_CENTER, "Start with Fire, Water, Earth and Air.");
     }
 
-    gfx_text(8, 222, 11, C_TEXT_HINT, TEXT_LEFT, "v" APP_VERSION);
-    gfx_text(312, 222, 11, C_TEXT_HINT, TEXT_RIGHT, "START: quit");
+    ui_text_shadow(10, 222, 11, T_CREAM_FAINT, TEXT_LEFT, "v" APP_VERSION);
+    ui_text_shadow(310, 222, 11, T_CREAM_FAINT, TEXT_RIGHT, "START: quit");
 }

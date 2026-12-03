@@ -1,0 +1,4 @@
+--atlas -f rgb565 -z auto
+ui/wood.png
+ui/felt.png
+ui/shelf.png

@@ -1,19 +1,19 @@
 #include "menu.h"
 
 #include "audio.h"
-#include "colors.h"
+#include "ui.h"
 
 #define PANEL_X 50
-#define PANEL_Y 24
+#define PANEL_Y 14
 #define PANEL_W 220
-#define PANEL_H 196
+#define PANEL_H 212
 #define BTN_X   70
 #define BTN_W   180
-#define BTN_H   26
+#define BTN_H   22
 #define BTN_Y0  54
-#define BTN_DY  32
+#define BTN_DY  27
 
-typedef enum { ITEM_ACTION, ITEM_MUSIC, ITEM_SOUNDS } ItemKind;
+typedef enum { ITEM_ACTION, ITEM_MUSIC, ITEM_SOUNDS, ITEM_MOTION } ItemKind;
 
 typedef struct {
     const char* label;
@@ -25,6 +25,7 @@ static const MenuItem MAIN_ITEMS[] = {
     { "Resume", ITEM_ACTION, MENU_RESUME },
     { "Music", ITEM_MUSIC, MENU_NONE },
     { "Sounds", ITEM_SOUNDS, MENU_NONE },
+    { "Reduce motion", ITEM_MOTION, MENU_NONE },
     { "Start over", ITEM_ACTION, MENU_NEW_GAME },
     { "Save & quit", ITEM_ACTION, MENU_QUIT },
 };
@@ -34,7 +35,7 @@ static const MenuItem CONFIRM_ITEMS[] = {
 };
 #define MAIN_COUNT    ((int)(sizeof(MAIN_ITEMS) / sizeof(MAIN_ITEMS[0])))
 #define CONFIRM_COUNT ((int)(sizeof(CONFIRM_ITEMS) / sizeof(CONFIRM_ITEMS[0])))
-#define START_OVER    3  // index of "Start over" in MAIN_ITEMS
+#define START_OVER    4  // index of "Start over" in MAIN_ITEMS
 
 static bool s_open;
 static bool s_confirm;
@@ -80,8 +81,14 @@ static int* volume_of(const MenuItem* it)
 }
 
 // Steps a volume row by delta (in VOLUME_STEP units); wrap lets A cycle 100 -> 0.
+// Any step flips the Reduce motion row.
 static MenuAction adjust(int i, int delta, bool wrap)
 {
+    if (items()[i].kind == ITEM_MOTION) {
+        s_settings->reduce_motion = !s_settings->reduce_motion;
+        audio_play(SFX_CLICK);
+        return MENU_SETTINGS;
+    }
     int* v = volume_of(&items()[i]);
     if (!v)
         return MENU_NONE;
@@ -100,6 +107,7 @@ static MenuAction choose(int i)
     const MenuItem* it = &items()[i];
     if (it->kind != ITEM_ACTION)
         return adjust(i, +1, true);
+    ui_press(UI_ID_MENU0 + i);
     audio_play(SFX_CLICK);
     MenuAction a = it->action;
     if (a == MENU_NEW_GAME && !s_confirm) {
@@ -162,41 +170,61 @@ MenuAction menu_input(u32 down)
     return MENU_NONE;
 }
 
+// Focus for the setting rows, which sit on the paper rather than being buttons.
+static void draw_row(float y, bool sel)
+{
+    if (!sel)
+        return;
+    gfx_rrect(BTN_X, y, BTN_W, BTN_H, BTN_H / 2, T_PARCH_EDGE);
+    gfx_rrect_line(BTN_X, y, BTN_W, BTN_H, BTN_H / 2, 1, T_BRASS_DARK);
+}
+
 static void draw_volume(float y, bool sel, const char* label, int vol)
 {
-    u32 tc = sel ? C_TEXT : C_TEXT_DIM;
-    gfx_text(BTN_X + 10, y + 6, 13, tc, TEXT_LEFT, "%s", label);
-    gfx_text(BTN_X + 64, y + 6, 13, sel ? C_GOLD : C_TEXT_DIM, TEXT_LEFT, "‹");
-    gfx_text(BTN_X + BTN_W - 10, y + 6, 13, sel ? C_GOLD : C_TEXT_DIM, TEXT_RIGHT, "›");
-    // 10-segment bar between the arrows
-    float x0 = BTN_X + 76, seg = 8.4f;
-    for (int i = 0; i < VOLUME_MAX / VOLUME_STEP; i++) {
-        bool on = i < vol / VOLUME_STEP;
-        gfx_rect(x0 + i * seg, y + 8, seg - 2, 10, on ? (sel ? C_GOLD : C_GOLD_DIM) : C_SHADOW);
-    }
+    draw_row(y, sel);
+    gfx_text(BTN_X + 10, y + 5, 13, sel ? T_INK : T_INK_DIM, TEXT_LEFT, "%s", label);
+    u32 arrow = sel ? T_INK_RED : T_INK_DIM;
+    gfx_text(BTN_X + 66, y + 5, 13, arrow, TEXT_LEFT, "\u2039");
+    gfx_text(BTN_X + BTN_W - 8, y + 5, 13, arrow, TEXT_RIGHT, "\u203a");
+    ui_slider(BTN_X + 78, y + 9, BTN_W - 98, (float)vol / VOLUME_MAX, sel);
+}
+
+static void draw_toggle(float y, bool sel, const char* label, bool on)
+{
+    draw_row(y, sel);
+    gfx_text(BTN_X + 10, y + 5, 13, sel ? T_INK : T_INK_DIM, TEXT_LEFT, "%s", label);
+    // A small brass switch: the knob sits right when on.
+    float sx = BTN_X + BTN_W - 42, sy = y + 5;
+    gfx_rrect(sx, sy, 30, 12, 6, on ? T_BRASS_DARK : T_WELL_LIP);
+    gfx_rrect(sx + 1, sy + 1, 28, 10, 5, on ? T_BRASS : T_WELL);
+    gfx_circle(on ? sx + 23 : sx + 7, sy + 6, 5, sel ? T_BRASS_LIGHT : T_PARCH);
+    gfx_text(sx - 6, y + 5, 12, sel ? T_INK_RED : T_INK_DIM, TEXT_RIGHT, on ? "On" : "Off");
 }
 
 void menu_draw(void)
 {
     if (!s_open)
         return;
-    gfx_rect(0, 0, BOTTOM_W, SCREEN_H, RGBA(8, 6, 16, 170));
-    gfx_panel(PANEL_X, PANEL_Y, PANEL_W, PANEL_H, C_PANEL, C_PANEL_LN);
+    ui_scrim(BOTTOM_W, SCREEN_H);
+    ui_dialog(PANEL_X, PANEL_Y, PANEL_W, PANEL_H);
     if (s_confirm) {
-        gfx_text(160, PANEL_Y + 30, 13, C_GOLD, TEXT_CENTER, "Start over?");
-        gfx_text(160, PANEL_Y + 52, 12, C_TEXT_BODY, TEXT_CENTER, "All your discoveries will be lost.");
+        gfx_text(160, PANEL_Y + 30, 13, T_INK_RED, TEXT_CENTER, "Start over?");
+        gfx_text(160, PANEL_Y + 52, 12, T_INK, TEXT_CENTER, "All your discoveries will be lost.");
     } else {
-        gfx_text(160, PANEL_Y + 9, 13, C_GOLD, TEXT_CENTER, "PAUSED");
+        gfx_text(160, PANEL_Y + 20, 13, T_INK_RED, TEXT_CENTER, "PAUSED");
     }
     for (int i = 0; i < item_count(); i++) {
         const MenuItem* it = &items()[i];
         bool sel = i == s_sel;
         float y = btn_y(i);
-        gfx_panel(BTN_X, y, BTN_W, BTN_H, sel ? C_SLOT : C_TRAY, sel ? C_GOLD : C_PANEL_LN);
         int* v = volume_of(it);
-        if (v)
+        if (v) {
             draw_volume(y, sel, it->label, *v);
-        else
-            gfx_text(160, y + 5, 14, sel ? C_TEXT : C_TEXT_DIM, TEXT_CENTER, "%s", it->label);
+        } else if (it->kind == ITEM_MOTION) {
+            draw_toggle(y, sel, it->label, s_settings->reduce_motion);
+        } else {
+            int flags = (sel ? UI_FOCUS : 0) | (it->action == MENU_NEW_GAME ? UI_DANGER : 0);
+            ui_button(UI_ID_MENU0 + i, BTN_X, y, BTN_W, BTN_H, it->label, 14, flags);
+        }
     }
 }

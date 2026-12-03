@@ -197,14 +197,15 @@ test: $(GENERATED) | $(BUILD)
 
 #---------------------------------------------------------------------------------
 # CIA (installable with FBI and similar; shows on the HOME menu with a banner).
-# Uses makerom + bannertool from devkitPro's tools; art comes from tools/make_app_art.py.
+# Uses makerom + bannertool from devkitPro's tools. The animated 3D banner, cia/banner.bnr,
+# is made by tools/gen_banner.py (run it again when the art changes); the icon art by
+# tools/make_app_art.py.
 #---------------------------------------------------------------------------------
 VERSION_PARTS	:=	$(subst ., ,$(APP_VERSION))
 
 cia: all
-	@bannertool makebanner -i cia/banner.png -a cia/banner.wav -o $(BUILD)/banner.bnr > /dev/null
 	@bannertool makesmdh -s "$(APP_TITLE)" -l "$(APP_DESCRIPTION)" -p "$(APP_AUTHOR)" -i icon.png 		-o $(BUILD)/icon.icn > /dev/null
-	@makerom -f cia -o $(TARGET).cia -elf $(TARGET).elf -rsf cia/app.rsf -target t -exefslogo 		-icon $(BUILD)/icon.icn -banner $(BUILD)/banner.bnr 		-major $(word 1,$(VERSION_PARTS)) -minor $(word 2,$(VERSION_PARTS)) -micro $(word 3,$(VERSION_PARTS)) 		-DAPP_TITLE="$(APP_TITLE)" -DAPP_PRODUCT_CODE="$(APP_PRODUCT_CODE)" 		-DAPP_UNIQUE_ID="$(APP_UNIQUE_ID)" -DAPP_ROMFS="$(ROMFS)"
+	@makerom -f cia -o $(TARGET).cia -elf $(TARGET).elf -rsf cia/app.rsf -target t -exefslogo 		-icon $(BUILD)/icon.icn -banner cia/banner.bnr 		-major $(word 1,$(VERSION_PARTS)) -minor $(word 2,$(VERSION_PARTS)) -micro $(word 3,$(VERSION_PARTS)) 		-DAPP_TITLE="$(APP_TITLE)" -DAPP_PRODUCT_CODE="$(APP_PRODUCT_CODE)" 		-DAPP_UNIQUE_ID="$(APP_UNIQUE_ID)" -DAPP_ROMFS="$(ROMFS)"
 	@echo built ... $(TARGET).cia
 
 #---------------------------------------------------------------------------------

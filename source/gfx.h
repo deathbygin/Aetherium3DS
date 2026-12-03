@@ -42,5 +42,17 @@ static inline u32 gfx_rgb24(u32 rgb)
 
 void gfx_rect(float x, float y, float w, float h, u32 color);
 void gfx_vgradient(float x, float y, float w, float h, u32 top, u32 bottom);
-// Filled panel with a 1 px border.
-void gfx_panel(float x, float y, float w, float h, u32 fill, u32 border);
+// Rounded rectangle (radius r, pixel-exact corners), filled or as a t px outline.
+void gfx_rrect(float x, float y, float w, float h, float r, u32 color);
+void gfx_rrect_line(float x, float y, float w, float h, float r, float t, u32 color);
+void gfx_circle(float cx, float cy, float r, u32 color);
+void gfx_triangle(float x0, float y0, float x1, float y1, float x2, float y2, u32 color);
+// Static UI art from ui_art.t3x (UI_ART_* in ui.h), drawn 1:1 with its top-left at (x, y).
+void gfx_art(int index, float x, float y);
+// The part (sx, sy, w, h) of an art image, drawn with its top-left at (x, y).
+void gfx_art_part(int index, float sx, float sy, float w, float h, float x, float y);
+// Title logo `index` (logo.t3x, tools/gen_logo.py), centred on cx with its top at y.
+// Returns its height.
+float gfx_logo(int index, float cx, float y);
+// Width in pixels of a single line of text at `size`.
+float gfx_text_width(float size, const char* str);

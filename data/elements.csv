@@ -99,3 +99,403 @@ bread,Bread,people,0,Wheat that met the fire and became dinner.
 window,Window,people,0,"Glass in a house, to let the sun in."
 village,Village,people,0,Houses that decided to be neighbours.
 city,City,people,0,A village that never stopped growing.
+hill,Hill,earth,0,A mountain that never quite committed.
+valley,Valley,earth,0,The low ground a river carved between mountains.
+canyon,Canyon,earth,0,"A river's patient work, a thousand years deep."
+cliff,Cliff,earth,0,Where the land stops abruptly at the sea.
+dune,Dune,earth,0,A hill of sand that wanders with the wind.
+boulder,Boulder,earth,0,A stone too big to skip.
+pebble,Pebble,earth,0,A stone the river has rounded smooth.
+gravel,Gravel,earth,0,Lots of pebbles keeping each other company.
+soil,Soil,earth,0,Earth that worms have made rich and dark.
+peat,Peat,earth,0,"Old moss pressed into a soggy, burnable mat."
+sinkhole,Sinkhole,earth,0,The ground's sudden trapdoor.
+stalactite,Stalactite,earth,0,"Stone icicles, dripping slowly in caves."
+crater,Crater,earth,0,A dent left by a falling star.
+bone,Bone,animal,0,Sun-bleached and sturdy.
+fossil,Fossil,earth,0,A bone that turned to stone over ages.
+ore,Ore,earth,0,Rock with metal hiding inside.
+iron,Iron,material,0,"Strong, grey and a little bit magnetic."
+copper,Copper,material,0,A warm metal that turns green with age.
+tin,Tin,material,0,"A soft, silvery metal found in river sand."
+gold,Gold,material,0,"Shiny, heavy and much admired."
+silver,Silver,material,0,"Gold's cooler, moonlit cousin."
+bronze,Bronze,material,0,"Copper and tin, stronger together."
+steel,Steel,material,0,Iron that learned a trick from coal.
+rust,Rust,material,0,What iron gets for staying out in the rain.
+limestone,Limestone,material,0,"Ancient reefs, pressed into pale stone."
+marble,Marble,material,0,Limestone that was squeezed into elegance.
+chalk,Chalk,material,0,Soft white stone that loves to leave marks.
+cement,Cement,material,0,"Baked limestone, ready to set like rock."
+concrete,Concrete,material,0,"Cement, gravel and water: instant stone."
+granite,Granite,material,0,Speckled stone from deep underground.
+slate,Slate,material,0,"Clay pressed into thin, splitting sheets."
+sandstone,Sandstone,material,0,Sand that stuck together for good.
+flint,Flint,material,0,Hard stone that throws sparks when struck.
+ruby,Ruby,material,0,A crystal with a fire inside.
+sapphire,Sapphire,material,0,A crystal the colour of a clear sky.
+emerald,Emerald,material,0,A crystal as green as spring grass.
+amethyst,Amethyst,material,0,Purple crystals hiding in hollow rocks.
+quartz,Quartz,material,0,"Clear crystal, as common as sand."
+resin,Resin,material,0,Sticky golden sap from a wounded tree.
+amber,Amber,material,0,"Resin turned to stone, sometimes with a guest."
+oil,Oil,material,0,"Ancient algae, pressed into black fuel."
+tar,Tar,material,0,"Thick, black and very sticky."
+sulfur,Sulfur,material,0,Yellow crystals with a rotten-egg smell.
+pumice,Pumice,material,0,Lava so full of air it floats.
+magnet,Magnet,material,0,Iron that pulls other iron close.
+ocean,Ocean,water,0,More sea than anyone could cross by swimming.
+reef,Reef,water,0,A bustling city of coral.
+lagoon,Lagoon,water,0,Calm sea water fenced in by sand.
+delta,Delta,water,0,Where a river fans out to meet the sea.
+spring,Spring,water,0,Water bubbling up from underground.
+pond,Pond,water,0,A lake that likes to keep things small.
+tsunami,Tsunami,water,0,A wave pushed by an earthquake.
+flood,Flood,water,0,A river that left its bed.
+whirlpool,Whirlpool,water,0,Water spinning down an invisible drain.
+dew,Dew,water,0,Morning mist that settled on the grass.
+frost,Frost,weather,0,Dew that froze overnight.
+hail,Hail,weather,0,Rain that came down as ice pellets.
+thunder,Thunder,weather,0,Lightning's booming voice.
+drought,Drought,weather,0,Too much sun and not enough rain.
+hurricane,Hurricane,weather,0,A storm that grew up over warm seas.
+sandstorm,Sandstorm,weather,0,Wind carrying the desert with it.
+avalanche,Avalanche,weather,0,Snow sliding down a mountain at speed.
+icicle,Icicle,water,0,Dripping water caught frozen mid-fall.
+snowball,Snowball,weather,0,"Snow, packed tight and ready to throw."
+snowman,Snowman,people,0,A cold friend who melts in spring.
+wildfire,Wildfire,fire,0,Fire that got loose in the forest.
+fog,Fog,weather,0,A cloud lying down on the ground.
+sunset,Sunset,sky,0,The sun painting the clouds on its way down.
+aurora,Aurora,sky,0,Curtains of light dancing over the poles.
+planet,Planet,sky,0,A world circling a star.
+comet,Comet,sky,0,A dirty snowball with a glowing tail.
+space,Space,sky,0,Where the sky runs out.
+galaxy,Galaxy,sky,0,Billions of stars in one great swirl.
+nebula,Nebula,sky,0,A glowing cloud where stars are born.
+black_hole,Black Hole,sky,0,A star that collapsed into pure gravity.
+constellation,Constellation,sky,0,Stars joined up into pictures.
+asteroid,Asteroid,sky,0,A mountain-sized rock adrift in space.
+night,Night,sky,0,The sky with its lights turned down.
+sprout,Sprout,life,0,A seed taking its first sip.
+vine,Vine,life,0,A plant that climbs whatever it can.
+bush,Bush,life,0,A tree that stayed low and wide.
+fern,Fern,life,0,An ancient plant that loves the damp.
+reed,Reed,life,0,Tall grass with its feet in the river.
+bamboo,Bamboo,life,0,Grass that grows as tall as a tree.
+lily,Lily,life,0,A flower that floats on the pond.
+rose,Rose,life,0,A lovely flower with sharp opinions.
+sunflower,Sunflower,life,0,A flower that turns to face the sun.
+pine,Pine,life,0,An evergreen tree that shrugs off snow.
+palm_tree,Palm Tree,life,0,A tree that loves the beach life.
+willow,Willow,life,0,A tree weeping gracefully over the water.
+root,Root,life,0,The hidden half of a tree.
+leaf,Leaf,life,0,"A tree's solar panel, blown free."
+pinecone,Pinecone,life,0,A pine tree's seed box.
+seaweed,Seaweed,life,0,Algae that grew up big in the sea.
+flytrap,Flytrap,life,0,A plant that bites back.
+pollen,Pollen,life,0,"Flower dust, carried off on the breeze."
+jungle,Jungle,life,0,A forest that never dries out.
+meadow,Meadow,life,0,Grass sprinkled with wildflowers.
+garden,Garden,life,0,Flowers that someone looks after.
+orchard,Orchard,life,0,Rows of trees heavy with fruit.
+savanna,Savanna,earth,0,Golden grassland with lonely trees.
+tundra,Tundra,earth,0,Frozen plain where only moss gets by.
+hay,Hay,life,0,Grass dried in the sun for winter.
+herb,Herb,life,0,A small plant with a big smell.
+cotton,Cotton,life,0,A plant that grows little clouds.
+sugarcane,Sugarcane,life,0,A sweet reed you can chew.
+mold,Mold,life,0,Fuzzy guests on forgotten bread.
+apple,Apple,life,0,The fruit that keeps falling on people.
+coconut,Coconut,life,0,A fruit with a hard hat.
+berry,Berry,life,0,"Small, round and sweet."
+grape,Grape,life,0,Fruit that grows in bunches on vines.
+orange,Orange,life,0,"A fruit named after its colour, or vice versa."
+pumpkin,Pumpkin,life,0,A giant fruit from a sprawling vine.
+tomato,Tomato,life,0,A fruit that pretends to be a vegetable.
+carrot,Carrot,life,0,An orange root with leafy hair.
+potato,Potato,life,0,A lumpy treasure grown underground.
+corn,Corn,life,0,Golden kernels wrapped in green.
+rice,Rice,life,0,Grain grown in flooded fields.
+bean,Bean,life,0,"A seed in a pod, ready to sprout."
+wolf,Wolf,animal,0,A wild hunter that sings to the moon.
+dog,Dog,animal,0,A wolf that decided people were alright.
+mouse,Mouse,animal,0,"Small, quick and fond of grain."
+cat,Cat,animal,0,"Keeps the mice in check, on its own terms."
+cow,Cow,animal,0,"A big, gentle grass-eater."
+horse,Horse,animal,0,A fast runner of the open meadow.
+sheep,Sheep,animal,0,A walking cloud of wool.
+goat,Goat,animal,0,Climbs anything and eats everything.
+pig,Pig,animal,0,Happiest in a puddle of mud.
+chicken,Chicken,animal,0,A bird that prefers the farmyard.
+duck,Duck,animal,0,"Swims, flies and quacks about it."
+owl,Owl,animal,0,A wise-looking bird of the night.
+eagle,Eagle,animal,0,Rules the mountain skies.
+penguin,Penguin,animal,0,A bird that swapped flying for swimming.
+parrot,Parrot,animal,0,A colourful bird with a lot to say.
+seagull,Seagull,animal,0,A loud bird that loves your lunch.
+bat,Bat,animal,0,"A mouse with wings, upside down in a cave."
+snake,Snake,animal,0,A lizard that gave up on legs.
+crocodile,Crocodile,animal,0,A lizard that lurks in rivers.
+dinosaur,Dinosaur,animal,0,A fossil brought back to life.
+spider,Spider,animal,0,Eight legs and a lot of patience.
+web,Web,animal,0,A spider's silky trap.
+ant,Ant,animal,0,"Tiny, tireless and very organised."
+anthill,Anthill,animal,0,An ant city with many tunnels.
+beetle,Beetle,animal,0,An insect in shiny armour.
+dragonfly,Dragonfly,animal,0,A darting insect of the pond.
+caterpillar,Caterpillar,animal,0,A hungry little leaf-muncher.
+firefly,Firefly,animal,0,A beetle with its own lantern.
+scorpion,Scorpion,animal,0,A desert spider with a stinging tail.
+shell,Shell,animal,0,A seaside home someone left behind.
+snail,Snail,animal,0,"Carries its house everywhere, slowly."
+crab,Crab,animal,0,Walks sideways and pinches.
+octopus,Octopus,animal,0,Eight arms and a clever mind.
+jellyfish,Jellyfish,animal,0,A see-through drifter that stings.
+shark,Shark,animal,0,The ocean's sharp-toothed patrol.
+dolphin,Dolphin,animal,0,A playful whale-cousin that leaps waves.
+seal,Seal,animal,0,A sleek swimmer that lounges on ice.
+starfish,Starfish,animal,0,A star that fell into the sea.
+seahorse,Seahorse,animal,0,A tiny horse that gallops underwater.
+bear,Bear,animal,0,"A big, furry forest wanderer."
+polar_bear,Polar Bear,animal,0,A bear dressed for the snow.
+fox,Fox,animal,0,"A clever, bushy-tailed hunter."
+rabbit,Rabbit,animal,0,A long-eared carrot fan.
+squirrel,Squirrel,animal,0,A tree-climbing nut collector.
+monkey,Monkey,animal,0,A swinging resident of the jungle.
+lion,Lion,animal,0,A big cat that rules the savanna.
+elephant,Elephant,animal,0,"Huge, wise and never forgets."
+giraffe,Giraffe,animal,0,Eats from the top of the tree.
+zebra,Zebra,animal,0,A horse in a striped jumper.
+camel,Camel,animal,0,A horse built for the desert.
+mole,Mole,animal,0,A digger who lives in the soil.
+beaver,Beaver,animal,0,Nature's dam builder.
+nest,Nest,animal,0,A cosy bird house made of twigs.
+feather,Feather,animal,0,Light enough to float on a breeze.
+pearl,Pearl,material,0,"A shell's treasure, made from sand."
+wool,Wool,material,0,A sheep's warm winter coat.
+milk,Milk,people,0,"A cow's gift, fresh from the farm."
+leather,Leather,material,0,"Tough hide, tanned to last."
+silk,Silk,material,0,Smooth thread spun by caterpillars.
+honey,Honey,people,0,Sweet gold made by busy bees.
+beehive,Beehive,animal,0,A buzzing home full of honeycomb.
+wax,Wax,material,0,Honeycomb melted down into a soft block.
+tortoise,Tortoise,animal,0,A turtle that prefers dry land.
+hedgehog,Hedgehog,animal,0,A small ball of prickles.
+kangaroo,Kangaroo,animal,0,Hops about with a pocket for its baby.
+flamingo,Flamingo,animal,0,A pink bird balancing on one leg.
+swan,Swan,animal,0,A graceful bird of the lake.
+peacock,Peacock,animal,0,A bird showing off its rainbow tail.
+ladybug,Ladybug,animal,0,"A spotted beetle, welcome in gardens."
+moth,Moth,animal,0,"A butterfly of the night, drawn to light."
+panda,Panda,animal,0,A bear that only eats bamboo.
+koala,Koala,animal,0,Sleeps in trees most of the day.
+otter,Otter,animal,0,A playful swimmer of rivers.
+deer,Deer,animal,0,A shy grazer with branching antlers.
+farmer,Farmer,people,0,Grows the food everyone else eats.
+fisher,Fisher,people,0,Patient person with a line in the water.
+sailor,Sailor,people,0,Lives by the wind and the waves.
+miner,Miner,people,0,Works deep underground.
+blacksmith,Blacksmith,people,0,Hammers hot iron into shape.
+baker,Baker,people,0,Up before dawn to make the bread.
+builder,Builder,people,0,Turns bricks into homes.
+hunter,Hunter,people,0,Tracks animals through the forest.
+doctor,Doctor,people,0,Helps people get well again.
+astronaut,Astronaut,people,0,A human who went to space.
+pilot,Pilot,people,0,Flies the planes.
+lumberjack,Lumberjack,people,0,Fells trees for timber.
+shepherd,Shepherd,people,0,Watches over the flock.
+beekeeper,Beekeeper,people,0,"Looks after bees, carefully."
+astronomer,Astronomer,people,0,Spends nights looking at the stars.
+artist,Artist,people,0,Makes the world a bit more colourful.
+knight,Knight,people,0,A rider in shining armour.
+explorer,Explorer,people,0,Always heading off the map.
+flour,Flour,people,0,Wheat ground into fine powder.
+dough,Dough,people,0,"Flour and water, ready to become bread."
+cake,Cake,people,0,A sweet bake for special days.
+cookie,Cookie,people,0,"Small, sweet and crumbly."
+pie,Pie,people,0,Fruit tucked under a pastry blanket.
+pizza,Pizza,people,0,Flat bread with everything on top.
+pasta,Pasta,people,0,Flour and egg rolled into noodles.
+pancake,Pancake,people,0,A flat cake fried in a pan.
+sugar,Sugar,people,0,Sweet crystals from sugarcane.
+cheese,Cheese,people,0,Milk that was patient and a bit moldy.
+butter,Butter,people,0,Milk churned until it gave up.
+ice_cream,Ice Cream,people,0,Milk that got a brain freeze.
+sandwich,Sandwich,people,0,A meal between two slices.
+meat,Meat,people,0,A hearty meal from the hunt.
+bacon,Bacon,people,0,Sizzling strips from the pig.
+burger,Burger,people,0,"Meat in a bun, piled high."
+omelette,Omelette,people,0,"Eggs, scrambled and folded."
+soup,Soup,people,0,Vegetables warming up in a pot.
+salad,Salad,people,0,"Fresh leaves, tossed together."
+juice,Juice,people,0,"Fruit, squeezed."
+jam,Jam,people,0,Fruit cooked with lots of sugar.
+wine,Wine,people,0,Grapes left to think in a jar.
+popcorn,Popcorn,people,0,Corn that exploded with joy.
+sushi,Sushi,people,0,Rice and fish rolled together.
+candy,Candy,people,0,Sugar melted into sweets.
+syrup,Syrup,people,0,Sugar dissolved into sticky gold.
+tea,Tea,people,0,Herbs steeped in hot water.
+coffee,Coffee,people,0,"Roasted beans, brewed for the morning."
+chocolate,Chocolate,people,0,Roasted beans and sugar.
+fries,Fries,people,0,"Potato sticks, fried golden."
+roast,Roast,people,0,Meat cooked slowly over the fire.
+stew,Stew,people,0,Meat and vegetables simmered together.
+toast,Toast,people,0,Bread that went near the fire.
+rope,Rope,material,0,"Twisted grass, strong enough to pull."
+thread,Thread,material,0,Cotton spun into a fine line.
+fabric,Fabric,material,0,Thread woven into cloth.
+clothes,Clothes,people,0,Fabric shaped to fit people.
+paper,Paper,material,0,"Wood pulp, pressed thin and dried."
+book,Book,people,0,Paper full of ideas.
+ink,Ink,material,0,Soot and water for writing.
+pen,Pen,people,0,A feather dipped in ink.
+paint,Paint,material,0,Colour you can brush on.
+brush,Brush,people,0,Wool bound to a stick.
+painting,Painting,people,0,"Paint on fabric, a picture to keep."
+candle,Candle,people,0,Wax wrapped round a thread.
+soap,Soap,material,0,Ash and oil that make things clean.
+basket,Basket,people,0,Reeds woven into a carrier.
+barrel,Barrel,people,0,Wooden staves held by metal hoops.
+nail,Nail,material,0,A small spike that holds things together.
+chain,Chain,material,0,Iron rings linked in a line.
+wire,Wire,material,0,Copper pulled into a long thin line.
+coin,Coin,people,0,A small disc of gold you can trade.
+ring,Ring,people,0,A golden circle with a sparkle.
+necklace,Necklace,people,0,Pearls strung on a thread.
+mirror,Mirror,people,0,Glass backed with silver.
+bottle,Bottle,people,0,Glass that holds water.
+plastic,Plastic,material,0,Oil made into something new.
+rubber,Rubber,material,0,Tree resin cooked with sulfur.
+gunpowder,Gunpowder,material,0,A loud mix of sulfur and coal.
+fireworks,Fireworks,fire,0,Gunpowder painting the sky.
+porcelain,Porcelain,material,0,Fine pottery fired very hot.
+charcoal,Charcoal,material,0,"Wood burnt slowly, with little air."
+plank,Plank,material,0,Wood cut flat and straight.
+axe,Axe,people,0,"Iron head, wooden handle, falling trees."
+saw,Saw,people,0,A toothed blade for cutting wood.
+shovel,Shovel,people,0,"For digging holes, one scoop at a time."
+pickaxe,Pickaxe,people,0,A pointed tool for breaking rock.
+scythe,Scythe,people,0,A curved blade for cutting wheat.
+plow,Plow,people,0,Turns the soil ready for seeds.
+fishing_rod,Fishing Rod,people,0,"A line, a hook and a lot of patience."
+net,Net,people,0,Rope knotted into a catching web.
+bow,Bow,people,0,Bent wood and a taut string.
+arrow,Arrow,people,0,A feathered shaft that flies straight.
+knife,Knife,people,0,A sharp steel blade.
+needle,Needle,people,0,A tiny spike with an eye for thread.
+scissors,Scissors,people,0,Two knives working together.
+bucket,Bucket,people,0,A metal pail for carrying water.
+well,Well,people,0,A brick-lined hole down to water.
+ladder,Ladder,people,0,Wooden steps that lean on things.
+lantern,Lantern,people,0,A candle in a glass house.
+sundial,Sundial,people,0,Tells the time with a shadow.
+gear,Gear,material,0,A toothed wheel that turns others.
+clock,Clock,people,0,Gears counting the hours.
+compass,Compass,people,0,A magnet needle that points north.
+map,Map,people,0,"The world, folded onto paper."
+chair,Chair,people,0,Wood shaped for sitting.
+bed,Bed,people,0,A soft place to sleep.
+table,Table,people,0,A flat wooden top on four legs.
+door,Door,people,0,A wooden way in and out.
+fence,Fence,people,0,Wooden posts keeping animals in.
+umbrella,Umbrella,people,0,A fabric roof you carry.
+kite,Kite,people,0,Paper that dances on the wind.
+balloon,Balloon,people,0,Rubber full of air and joy.
+ball,Ball,people,0,Leather stuffed round and bouncy.
+drum,Drum,people,0,Leather stretched over wood: boom!
+flute,Flute,people,0,Bamboo that sings when you blow.
+bell,Bell,people,0,Bronze that rings when struck.
+statue,Statue,people,0,A person carved in marble.
+vase,Vase,people,0,Pottery that holds flowers.
+glasses,Glasses,people,0,Two lenses that help you see.
+lens,Lens,material,0,Curved glass that bends light.
+telescope,Telescope,people,0,A tube of lenses aimed at the stars.
+microscope,Microscope,people,0,Lenses for very small things.
+torch,Torch,fire,0,A stick with fire on the end.
+flag,Flag,people,0,Fabric that waves in the wind.
+tent,Tent,people,0,A fabric house you can carry.
+anchor,Anchor,people,0,Iron that keeps a boat in place.
+oar,Oar,people,0,A wooden paddle for rowing.
+abacus,Abacus,people,0,Pebbles on rods for counting.
+armor,Armor,people,0,Steel plates for brave people.
+sword,Sword,people,0,A long blade of steel.
+shield,Shield,people,0,A wooden guard with an iron rim.
+medicine,Medicine,people,0,Herbs that help you heal.
+bandage,Bandage,people,0,A strip of cloth for a scrape.
+crown,Crown,people,0,A golden ring for a royal head.
+key,Key,people,0,A small iron shape that opens doors.
+hourglass,Hourglass,people,0,"Time running out, grain by grain."
+letter,Letter,people,0,A message written on paper.
+wall,Wall,people,0,Bricks stacked in a long line.
+tower,Tower,people,0,A wall that grew upwards.
+castle,Castle,people,0,"Walls and towers, fit for a king."
+road,Road,people,0,Gravel and tar laid for travel.
+bridge,Bridge,people,0,A way across the river.
+tunnel,Tunnel,people,0,A road straight through a mountain.
+mine,Mine,people,0,A cave dug for treasure.
+lighthouse,Lighthouse,people,0,A tower that guides ships home.
+windmill,Windmill,people,0,Wind turning a wheel to grind grain.
+watermill,Watermill,people,0,A river turning a wheel.
+barn,Barn,people,0,A big wooden house for the farm.
+greenhouse,Greenhouse,people,0,A glass house for plants.
+igloo,Igloo,people,0,A snug house made of snow.
+hut,Hut,people,0,A small house with a straw roof.
+pyramid,Pyramid,people,0,A giant stone tomb in the desert.
+market,Market,people,0,Where coins become food and goods.
+library,Library,people,0,A house full of books.
+museum,Museum,people,0,A house for old and amazing things.
+hospital,Hospital,people,0,A house where doctors work.
+factory,Factory,people,0,A house full of machines.
+harbor,Harbor,people,0,A safe place for boats to rest.
+park,Park,people,0,Trees and grass in the middle of a city.
+fountain,Fountain,people,0,A statue that splashes water.
+chimney,Chimney,people,0,A brick tower for smoke.
+skyscraper,Skyscraper,people,0,A tower that tickles the clouds.
+ruins,Ruins,people,0,What is left of a castle.
+oven,Oven,people,0,A brick box that bakes.
+forge,Forge,fire,0,A roaring fire for working metal.
+dam,Dam,people,0,A wall that holds back a river.
+bakery,Bakery,people,0,A shop that smells of fresh bread.
+school,School,people,0,A house for learning.
+aquarium,Aquarium,people,0,A glass box full of fish.
+zoo,Zoo,people,0,A park full of animals.
+palace,Palace,people,0,A castle for a king and queen.
+observatory,Observatory,people,0,A domed house for a telescope.
+station,Station,people,0,Where trains stop to rest.
+airport,Airport,people,0,Where planes come and go.
+cart,Cart,people,0,A wooden box on wheels.
+carriage,Carriage,people,0,A cart pulled by horses.
+bicycle,Bicycle,people,0,Two wheels and a lot of pedalling.
+engine,Engine,people,0,Steam turned into motion.
+car,Car,people,0,A cart that pulls itself.
+railway,Railway,people,0,Iron rails laid along a road.
+train,Train,people,0,An engine pulling carts on rails.
+ship,Ship,people,0,A boat with an engine inside.
+submarine,Submarine,people,0,A ship that likes to go under.
+plane,Plane,people,0,An engine with wings.
+helicopter,Helicopter,people,0,A plane with a windmill on top.
+rocket,Rocket,people,0,An engine pointed at space.
+satellite,Satellite,sky,0,A machine circling the planet.
+blimp,Blimp,people,0,A balloon with an engine.
+sled,Sled,people,0,Slides downhill on snow.
+raft,Raft,people,0,Logs tied with rope.
+tractor,Tractor,people,0,A car for the farm.
+canoe,Canoe,people,0,A small boat for one paddler.
+electricity,Electricity,fire,0,"Lightning, tamed and put in wires."
+battery,Battery,people,0,Electricity saved for later.
+light_bulb,Light Bulb,people,0,Electricity glowing in glass.
+solar_panel,Solar Panel,people,0,Catches sunlight and makes power.
+wind_turbine,Wind Turbine,people,0,A windmill that makes electricity.
+radio,Radio,people,0,Catches voices from the air.
+telephone,Telephone,people,0,Talk to someone far away.
+television,Television,people,0,A radio with pictures.
+computer,Computer,people,0,An abacus that runs on electricity.
+robot,Robot,people,0,A computer with arms and legs.
+camera,Camera,people,0,Catches a moment on film.
+motorcycle,Motorcycle,people,0,A bicycle with an engine.
+bus,Bus,people,0,A car big enough for a crowd.
+fridge,Fridge,people,0,A cold box that keeps food fresh.
+power_plant,Power Plant,people,0,A factory that makes electricity.
+laser,Laser,fire,0,Light squeezed into a single beam.

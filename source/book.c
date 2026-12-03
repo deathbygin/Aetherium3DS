@@ -6,15 +6,15 @@
 
 #include "audio.h"
 #include "codex.h"
-#include "colors.h"
+#include "ui.h"
 
 // Grid on the bottom screen
 #define COLS      7
 #define CELL      40
 #define GRID_X    20
-#define GRID_Y    26
+#define GRID_Y    28
 #define GRID_ROWS 4                       // rows visible
-#define GRID_H    (GRID_ROWS * CELL)      // 160 -> ends at y 186
+#define GRID_H    (GRID_ROWS * CELL)      // 160 -> ends at y 188
 #define BAR_Y     196
 #define BAR_H     36
 #define SORT_X    6
@@ -32,7 +32,6 @@ static CodexSort s_sort = SORT_FOUND;
 static ElementId s_list[ELEMENT_COUNT];
 static int s_sel;
 static float s_scroll;  // px scrolled down
-static float s_time;
 
 // touch state
 static bool s_touching, s_scrolling;
@@ -129,6 +128,7 @@ static int cell_at(float px, float py)
 
 static BookAction place_selected(ElementId* placed)
 {
+    ui_press(UI_ID_BOOK_PLACE);
     if (!game_has(s_game, selected())) {
         audio_play(SFX_FIZZLE);  // not discovered yet
         return BOOK_NONE;
@@ -140,6 +140,7 @@ static BookAction place_selected(ElementId* placed)
 
 static void cycle_sort(void)
 {
+    ui_press(UI_ID_BOOK_SORT);
     s_sort = (CodexSort)((s_sort + 1) % SORT_COUNT);
     audio_play(SFX_CLICK);
     rebuild(selected());
@@ -150,6 +151,7 @@ BookAction book_input(u32 down, u32 held, u32 up, ElementId* placed)
     if (!s_open)
         return BOOK_NONE;
     if (down & (KEY_B | KEY_X | KEY_START)) {
+        ui_press(UI_ID_BOOK_CLOSE);
         s_open = false;
         audio_play(SFX_CLICK);
         return BOOK_CLOSE;
@@ -211,13 +213,13 @@ BookAction book_input(u32 down, u32 held, u32 up, ElementId* placed)
 
 void book_update(float dt)
 {
-    s_time += dt;
+    (void)dt;
 }
 
 // --- Bottom screen -----------------------------------------------------------------
 void book_draw_bottom(void)
 {
-    gfx_rect(0, 0, BOTTOM_W, SCREEN_H, C_WORK);
+    ui_mat();
 
     ElementId hint = s_hints ? s_hints->target : ELEMENT_NONE;
     for (int i = 0; i < ELEMENT_COUNT; i++) {
@@ -228,40 +230,31 @@ void book_draw_bottom(void)
             continue;  // off the visible grid
         ElementId e = s_list[i];
         bool known = game_has(s_game, e);
-        bool sel = i == s_sel;
-        u32 border = sel ? C_GOLD : (e == hint ? C_GOLD_DIM : C_PANEL_LN);
-        gfx_panel(x + 2, y + 2, CELL - 4, CELL - 4, known ? C_SLOT : C_TRAY, border);
+        int flags = (i == s_sel ? UI_FOCUS : 0) | (e == hint ? UI_TARGET : 0);
+        ui_well(UI_ID_NONE, x + 2, y + 2, CELL - 4, CELL - 4, flags);
         if (known)
             gfx_icon(e, x + 4, y + 4, 1.0f);
         else
-            gfx_text(x + CELL / 2, y + 10, 16, e == hint ? C_GOLD : C_TEXT_HINT, TEXT_CENTER, "?");
+            gfx_text(x + CELL / 2, y + 10, 16, e == hint ? T_BRASS_LIGHT : T_WELL_LIP, TEXT_CENTER, "?");
     }
-    // Cover rows that scroll past the grid edges, then draw the chrome on top.
-    gfx_rect(0, GRID_Y - 4, BOTTOM_W, 4, C_WORK);
-    gfx_rect(0, GRID_Y + GRID_H, BOTTOM_W, BAR_Y - GRID_Y - GRID_H, C_WORK);
-    gfx_rect(0, 0, BOTTOM_W, GRID_Y - 4, C_WORK);
-    gfx_text(10, 5, 13, C_GOLD, TEXT_LEFT, "ENCYCLOPEDIA");
-    gfx_text(310, 6, 12, C_TEXT_DIM, TEXT_RIGHT, "%d / %d", s_game->count, ELEMENT_COUNT);
+    // Cover rows that scroll past the grid edges with the mat again, then the controls.
+    ui_mat_part(0, 0, BOTTOM_W, GRID_Y);
+    ui_mat_part(0, GRID_Y + GRID_H, BOTTOM_W, BAR_Y - GRID_Y - GRID_H);
+    char note[16];
+    snprintf(note, sizeof(note), "%d / %d", s_game->count, ELEMENT_COUNT);
+    ui_ribbon(6, 4, BOTTOM_W - 12, 18, "ENCYCLOPEDIA", note);
 
-    // Scroll bar
-    if (max_scroll() > 0) {
-        float track = GRID_H;
-        float knob = track * GRID_ROWS / total_rows();
-        float ky = GRID_Y + (track - knob) * (s_scroll / max_scroll());
-        gfx_rect(BOTTOM_W - 8, GRID_Y, 3, track, C_TRAY);
-        gfx_rect(BOTTOM_W - 8, ky, 3, knob, C_TEXT_HINT);
-    }
+    if (max_scroll() > 0)
+        ui_scrollbar(BOTTOM_W - 13, GRID_Y, GRID_H, s_scroll / max_scroll(), GRID_ROWS / (float)total_rows());
 
-    // Bottom bar
-    gfx_rect(0, BAR_Y - 4, BOTTOM_W, SCREEN_H - BAR_Y + 4, C_TRAY);
-    gfx_rect(0, BAR_Y - 4, BOTTOM_W, 1, C_PANEL_LN);
-    gfx_panel(SORT_X, BAR_Y, SORT_W, BAR_H - 4, C_SLOT, C_PANEL_LN);
-    gfx_text(SORT_X + SORT_W / 2, BAR_Y + 8, 13, C_TEXT, TEXT_CENTER, "Sort: %s", codex_sort_name(s_sort));
-    bool can_place = game_has(s_game, selected());
-    gfx_panel(PLACE_X, BAR_Y, PLACE_W, BAR_H - 4, can_place ? C_SLOT : C_TRAY, C_PANEL_LN);
-    gfx_text(PLACE_X + PLACE_W / 2, BAR_Y + 8, 13, can_place ? C_TEXT : C_TEXT_HINT, TEXT_CENTER, "Place");
-    gfx_panel(CLOSE_X, BAR_Y, CLOSE_W, BAR_H - 4, C_SLOT, C_PANEL_LN);
-    gfx_text(CLOSE_X + CLOSE_W / 2, BAR_Y + 8, 13, C_TEXT, TEXT_CENTER, "Close");
+    // Bottom bar on the shelf
+    ui_shelf();
+    char sort_label[24];
+    snprintf(sort_label, sizeof(sort_label), "Sort: %s", codex_sort_name(s_sort));
+    ui_button(UI_ID_BOOK_SORT, SORT_X, BAR_Y + 2, SORT_W, BAR_H - 8, sort_label, 13, 0);
+    ui_button(UI_ID_BOOK_PLACE, PLACE_X, BAR_Y + 2, PLACE_W, BAR_H - 8, "Place", 13,
+              game_has(s_game, selected()) ? UI_ACCENT : UI_DISABLED);
+    ui_button(UI_ID_BOOK_CLOSE, CLOSE_X, BAR_Y + 2, CLOSE_W, BAR_H - 8, "Close", 13, 0);
 }
 
 // --- Top screen -------------------------------------------------------------------
@@ -295,59 +288,57 @@ static void join_recipes(char* out, size_t cap, const int* idx, int shown, int t
 
 void book_draw_top(void)
 {
-    gfx_vgradient(0, 0, TOP_W, SCREEN_H, C_TOP_A, C_TOP_B);
-    gfx_text(10, 5, 16, C_GOLD, TEXT_LEFT, "AETHERIUM");
-    gfx_text(390, 6, 13, C_TEXT_DIM, TEXT_RIGHT, "%d / %d discovered", s_game->count, ELEMENT_COUNT);
-    gfx_rect(10, 27, 380, 3, C_RULE);
-    gfx_rect(10, 27, 380.0f * s_game->count / ELEMENT_COUNT, 3, C_GOLD);
-    gfx_panel(20, 38, 360, 170, C_PANEL, C_PANEL_LN);
+    ui_desk();
+    char note[32];
+    snprintf(note, sizeof(note), "%d / %d discovered", s_game->count, ELEMENT_COUNT);
+    ui_header("ENCYCLOPEDIA", note, (float)s_game->count / ELEMENT_COUNT);
+    ui_card(TOP_CARD_X, TOP_CARD_Y, TOP_CARD_W, TOP_CARD_H, 0);
 
     ElementId e = selected();
     const ElementInfo* info = &g_elements[e];
-    const CategoryInfo* cat = &g_categories[info->category];
     float icx = 72, icy = 92, x = 124;
+    ui_icon_disc(icx, icy);
 
     if (!game_has(s_game, e)) {
-        gfx_icon_silhouette(e, icx, icy, 2.0f, RGB(62, 56, 110));
-        gfx_text(icx, icy - 12, 22, C_TEXT_DIM, TEXT_CENTER, "?");
-        gfx_text(x, 50, 24, C_TEXT_DIM, TEXT_LEFT, "???");
-        gfx_rect(x, 84, 10, 10, gfx_rgb24(cat->color));
-        gfx_text(x + 15, 82, 12, C_TEXT_DIM, TEXT_LEFT, "%s", cat->name);
-        gfx_text(x, 104, 13, C_TEXT_BODY, TEXT_LEFT, "Not discovered yet.");
+        gfx_icon_silhouette(e, icx, icy, 2.0f, T_PARCH_RIM);
+        gfx_text(icx, icy - 12, 22, T_PARCH, TEXT_CENTER, "?");
+        gfx_text(x, 50, 24, T_INK_DIM, TEXT_LEFT, "???");
+        ui_chip(x, 82, info->category);
+        gfx_text(x, 104, 13, T_INK, TEXT_LEFT, "Not discovered yet.");
         if (s_hints && s_hints->target == e)
-            gfx_text(x, 124, 13, C_GOLD, TEXT_LEFT, "Your current hint points here!");
+            gfx_text(x, 124, 13, T_INK_RED, TEXT_LEFT, "Your current hint points here!");
     } else {
         gfx_icon_centered(e, icx, icy, 2.0f);
-        gfx_text(x, 50, 24, C_TEXT, TEXT_LEFT, "%s", info->name);
-        gfx_rect(x, 84, 10, 10, gfx_rgb24(cat->color));
-        gfx_text(x + 15, 82, 12, C_TEXT_DIM, TEXT_LEFT, "%s", cat->name);
-        gfx_text_wrap(x, 100, 13, C_TEXT_BODY, 240, info->description);
+        gfx_text(x, 50, 24, T_INK, TEXT_LEFT, "%s", info->name);
+        ui_chip(x, 82, info->category);
+        gfx_text_wrap(x, 100, 13, T_INK, 244, info->description);
 
         char line[160];
         int idx[8];
-        gfx_text(36, 140, 11, C_GOLD, TEXT_LEFT, "MADE FROM");
+        gfx_rect(36, 134, 328, 1, T_PARCH_EDGE);
+        gfx_text(36, 140, 11, T_INK_RED, TEXT_LEFT, "MADE FROM");
         if (info->flags & ELEMENT_BASE) {
-            gfx_text(110, 139, 13, C_RECIPE, TEXT_LEFT, "Base element");
+            gfx_text(110, 139, 13, T_INK, TEXT_LEFT, "Base element");
         } else {
             int found = codex_found_recipes_for(s_game, e, idx, 8);
             int total = codex_total_recipes_for(e);
             join_recipes(line, sizeof(line), idx, found < 8 ? found : 8, found, e, false);
-            gfx_text(110, 139, 13, C_RECIPE, TEXT_LEFT, "%s", line);
+            gfx_text(110, 139, 13, T_INK, TEXT_LEFT, "%s", line);
             if (total > found)
-                gfx_text(110, 155, 11, C_TEXT_HINT, TEXT_LEFT, "%d more recipe%s to find",
+                gfx_text(110, 155, 11, T_INK_DIM, TEXT_LEFT, "%d more recipe%s to find",
                          total - found, total - found == 1 ? "" : "s");
         }
-        gfx_text(36, 174, 11, C_GOLD, TEXT_LEFT, "USED IN");
+        gfx_text(36, 174, 11, T_INK_RED, TEXT_LEFT, "USED IN");
         int uses = codex_found_uses_of(s_game, e, idx, 8);
         if (uses == 0) {
-            gfx_text(110, 173, 13, C_TEXT_HINT, TEXT_LEFT,
+            gfx_text(110, 173, 13, T_INK_DIM, TEXT_LEFT,
                      (info->flags & ELEMENT_TERMINAL) ? "Nothing (for now)" : "Nothing found yet");
         } else {
             join_recipes(line, sizeof(line), idx, uses < 8 ? uses : 8, uses, e, true);
-            gfx_text(110, 173, 13, C_RECIPE, TEXT_LEFT, "%s", line);
+            gfx_text(110, 173, 13, T_INK, TEXT_LEFT, "%s", line);
         }
     }
 
-    gfx_text(200, 220, 11, C_TEXT_HINT, TEXT_CENTER,
-             "D-pad: browse   A: place   Y: sort   B: close   (tap twice to place)");
+    ui_text_shadow(200, TOP_FOOTER_Y + 1, 11, T_CREAM_DIM, TEXT_CENTER,
+                   "D-pad: browse   A: place   Y: sort   B: close   (tap twice to place)");
 }

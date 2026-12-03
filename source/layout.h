@@ -25,9 +25,23 @@
 
 #define WS_MAX_ITEMS 24
 
+// Top screen: ribbon header, progress tube, the paper card and the line below it.
+#define LAYOUT_RIBBON_X    8
+#define LAYOUT_RIBBON_Y    4
+#define LAYOUT_RIBBON_W    384
+#define LAYOUT_RIBBON_H    18
+#define LAYOUT_PROGRESS_X  24
+#define LAYOUT_PROGRESS_Y  25
+#define LAYOUT_PROGRESS_W  352
+#define TOP_CARD_X         14
+#define TOP_CARD_Y         36
+#define TOP_CARD_W         372
+#define TOP_CARD_H         170
+#define TOP_FOOTER_Y       216  // message / controls line on the wood
+
 // Button row along the top of the workspace.
 #define BTN_ROW_Y 4
-#define BTN_ROW_H 18
+#define BTN_ROW_H 20
 #define BOOK_X    4
 #define BOOK_W    88
 #define HINT_X    96

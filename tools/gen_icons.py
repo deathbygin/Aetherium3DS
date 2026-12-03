@@ -1,7 +1,7 @@
 """Draws the Style A icon for every element that has no hand-made final icon.
 
 Final icons: gfx/icons/<id>.png (hand-made or hand-touched; always win).
-Drawn icons: gfx/icons_gen/<id>.png, from the designs in tools/icon_art.py.
+Drawn icons: gfx/icons_gen/<id>.png, from the designs in tools/icon_art*.py.
 Every element must have one or the other: there is no letter placeholder any more.
 
 Also writes art/icons_preview.png: every icon at 1x and 3x on the game's
@@ -16,7 +16,7 @@ import sys
 from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from icon_art import ICONS  # noqa: E402
+from icon_art import load_all  # noqa: E402
 from icon_lib import render  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -52,6 +52,7 @@ def preview(entries):
 
 
 def main():
+    ICONS = load_all()
     os.makedirs(GEN, exist_ok=True)
     made, problems, entries = 0, [], []
     for e in read("elements.csv"):
@@ -64,7 +65,7 @@ def main():
             entries.append((e["name"], Image.open(final).convert("RGBA"), True))
             continue
         if eid not in ICONS:
-            problems.append(f"{eid}: no design in tools/icon_art.py and no gfx/icons/{eid}.png")
+            problems.append(f"{eid}: no design in tools/icon_art*.py and no gfx/icons/{eid}.png")
             continue
         img, warnings = render(ICONS[eid]())
         problems += [f"{eid}: {w}" for w in warnings]

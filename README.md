@@ -47,12 +47,33 @@ Game content lives in `data/`:
 a recipe that yields one of its own ingredients, an element with no recipe or one that can't be reached from the base
 elements, a name over 14 characters, a description over 64 characters, or a missing icon. Dead-end elements produce a warning.
 
-**Icons:** every element has a drawn Style A icon. Most are designed in code in `tools/icon_art.py` (shapes and
-colours, rendered by `tools/icon_lib.py`) and written to `gfx/icons_gen/`. A hand-made `gfx/icons/<id>.png` always
+**Icons:** every element has a drawn Style A icon. Most are designed in code in `tools/icon_art*.py` (shapes and
+colours, rendered by `tools/icon_lib.py`) and written to `gfx/icons_gen/`. `icon_art.py` holds the palette, the
+shared helpers and the first 100; the rest are split by theme: `icon_art_world.py` (land, rocks, water, weather, sky),
+`icon_art_life.py` (plants and crops), `icon_art_creatures.py` (animals), `icon_art_people.py` (workers, food),
+`icon_art_things.py` (crafts and tools) and `icon_art_places.py` (buildings, transport, machines). A hand-made `gfx/icons/<id>.png` always
 wins (Fire, Water, Steam and Life are hand-finished). After adding or changing an element, add its design to
-`icon_art.py`, run `python tools/gen_icons.py` with Windows Python (needs Pillow + numpy), then `make`.
+the matching `icon_art*.py`, run `python tools/gen_icons.py` with Windows Python (needs Pillow + numpy), then `make`.
 `gen_icons.py` also writes `art/icons_preview.png`, a sheet of every icon at 3× and 1× for review.
 There are no letter placeholders: an element without a design or a final icon fails the build.
+
+**Text:** text of size 16 and below is drawn with an original pixel font (7 px capitals, 1:1, no scaling), so it stays
+sharp on the 3DS screens; larger text (titles, element names) uses the system font. The glyphs are drawn in
+`tools/gen_pixel_font.py`, which writes `gfx/font_px.png`, `source/pxfont_glyphs.h` and `art/font_px_preview.png`.
+To add a character, draw it there, add it to `CHARS`, run the script with Windows Python, then `make`.
+
+**Look (the "Alchemist's Workbench" theme):** the top screen is a wooden desk with paper cards, the bottom screen a
+felt work mat with a shelf for the toolbar; buttons are leather pills with brass rims, slots are recessed wells.
+Every colour, radius and timing is a token in `source/theme.h`, and screens draw only through the components in
+`source/ui.c` (cards, ribbons, buttons, wells, fields, sliders, dialogs), so nothing is styled one-off. The wood,
+felt and shelf textures are made by `python tools/gen_ui_art.py` (writes `gfx/ui/*.png` and `gfx/ui_art.t3s`).
+How the direction was chosen: `art/UI_DIRECTIONS.md`.
+
+**Title logo:** "Aetherium" on the title screen is an original hand-drawn script, not a font: the pen paths are
+placed by hand in `tools/gen_logo.py` and drawn with a broad calligraphy nib (cream with an oxblood edge and a
+soft drop shadow). The script writes `gfx/logo/logo.png` and `gfx/logo.t3s`; run it with Windows Python, then
+`make`. It can also draw three other styles (`art/logo_preview.png`, `art/logo_options.png`); change `CHOSEN` to
+switch.
 
 ## Run
 
@@ -66,6 +87,7 @@ The game opens on a title screen; tap or press A to continue, START to quit.
 
 1. Bump `APP_VERSION` in the `Makefile` (it is shown on the title screen and stored in the CIA).
 2. If the base element icons changed, run `python tools/make_app_art.py` (icon.png, CIA banner and jingle).
+   Then run `python tools/gen_banner.py` to rebuild the animated 3D HOME Menu banner (`cia/banner.bnr`: the elements orbiting the sun; preview in `art/banner_preview.gif`).
 3. `make test`, then `make cia`, and ship `Aetherium3DS.3dsx` and `Aetherium3DS.cia`.
 
 The CIA is built by `makerom` and `bannertool` (both in devkitPro's tools) from `cia/app.rsf`, `cia/banner.png`,
@@ -86,7 +108,7 @@ versions so that a new CIA installs over the old one.
 | R, or tap Palette | Open the Palette page (see below) |
 | X, or tap Encyclopedia | Open the Encyclopedia (D-pad browse, A place, Y sort, B close) |
 | Y, or tap Hint | Use a hint |
-| START | Menu: Resume, Music and Sounds volume (Left/Right or tap either half), Start over, Save & quit |
+| START | Menu: Resume, Music and Sounds volume (Left/Right or tap either half), Reduce motion (no drifting dust, glints or pulsing; smaller bursts), Start over, Save & quit |
 
 The toolbar at the bottom has 5 element slots and the Palette button. New discoveries fill empty slots.
 The **Palette page** lists every discovered element:
@@ -117,15 +139,16 @@ Progress is saved automatically to `sdmc:/3ds/Aetherium3DS/save.dat`. In Azahar,
 | `palette.c` | Toolbar slots and name search (plain C, tested) |
 | `wav.c` | WAV parser (plain C, tested) |
 | `audio.c` | Sound effects and music through ndsp |
-| `settings.h` | Volume settings (saved in the save file) |
+| `settings.h` | Volume and Reduce motion settings (saved in the save file as `settings=music,sfx,motion`) |
 | `book.c` | Encyclopedia screen (grid + detail view) |
 | `palpage.c` | Palette page: all discovered elements, sort, search, drag to a toolbar slot |
-| `title.c` | Title screen and the star field |
-| `menu.c` | START menu with volume settings |
+| `title.c` | Title screen: the script logo and the orbiting base elements |
+| `menu.c` | START menu with volume and motion settings |
 | `play.c` | Bottom screen: palette toolbar, drag & drop, cursor, drop resolution |
-| `ui_top.c` | Top screen: progress, discovery panel, messages |
+| `ui_top.c` | Top screen: progress, discovery card, messages |
+| `theme.h`, `ui.c` | Design tokens and the shared UI components (press and focus animations, reduced motion) |
 | `fx.c` | Particle bursts |
-| `gfx.c`, `colors.h`, `layout.h` | Drawing helpers, palette, layout constants |
+| `gfx.c`, `layout.h` | Drawing helpers (rounded shapes, art sheet), pixel-font and system-font text, layout constants |
 
 ## Layout
 
@@ -138,4 +161,4 @@ Progress is saved automatically to `sdmc:/3ds/Aetherium3DS/save.dat`. In Azahar,
 | `cia/` | CIA spec (`app.rsf`), HOME menu banner and jingle |
 | `tests/` | Host unit tests (`make test`) |
 | `art/` | Style guide and Phase 0 style samples |
-| `tools/` | Python helpers: `gen_elements.py` (data pipeline), `gen_icons.py` + `icon_lib.py` + `icon_art.py` (icons), `art_explore.py` (style samples), `make_app_art.py` (48×48 `icon.png`, CIA banner), `gen_audio.py` (sounds and music) |
+| `tools/` | Python helpers: `gen_elements.py` (data pipeline), `gen_icons.py` + `icon_lib.py` + `icon_art*.py` (icons), `art_explore.py` (style samples), `gen_pixel_font.py` (small-text font), `make_app_art.py` (48×48 `icon.png`, CIA banner), `gen_audio.py` (sounds and music), `gen_ui_art.py` (wood, felt and shelf textures), `gen_logo.py` (title logo), `ui_mockups.py` (the UI direction previews), `make_recipe_sheet.py` (`art/element_recipes.png`) |

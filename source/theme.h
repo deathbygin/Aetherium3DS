@@ -1,0 +1,76 @@
+#pragma once
+// Theme tokens: the "Alchemist's Workbench" look (see art/UI_DIRECTIONS.md).
+// Screens never use raw colours or shape numbers: they take them from here, or draw
+// through the components in ui.h, which take them from here.
+#include "gfx.h"
+
+// --- Surfaces ---------------------------------------------------------------------------
+#define T_WOOD          RGB(58, 36, 23)     // the desk (top screen; also wood.png)
+#define T_WOOD_DARK     RGB(35, 21, 9)
+#define T_FELT          RGB(34, 54, 45)     // the work mat (bottom screen; also felt.png)
+#define T_PARCH         RGB(232, 214, 174)  // paper cards
+#define T_PARCH_EDGE    RGB(205, 179, 134)  // ruled inner frame, folded corner
+#define T_PARCH_RIM     RGB(140, 106, 62)   // card outline
+#define T_BRASS         RGB(212, 165, 69)
+#define T_BRASS_LIGHT   RGB(243, 215, 136)
+#define T_BRASS_DARK    RGB(138, 100, 36)
+#define T_LEATHER       RGB(90, 58, 36)     // buttons
+#define T_LEATHER_DARK  RGB(68, 42, 25)     // pressed buttons
+#define T_LEATHER_DIM   RGB(62, 44, 32)     // disabled buttons
+#define T_WELL          RGB(30, 20, 13)     // recessed slots
+#define T_WELL_DEEP     RGB(18, 11, 6)
+#define T_WELL_LIP      RGB(107, 74, 46)
+#define T_SEAL          RGB(168, 50, 42)    // wax seal on dialogs
+#define T_SEAL_DARK     RGB(110, 29, 23)
+#define T_SEAL_LIGHT    RGB(201, 85, 75)
+
+// --- Ink ----------------------------------------------------------------------------------
+// On paper:
+#define T_INK           RGB(58, 42, 28)
+#define T_INK_DIM       RGB(122, 99, 74)
+#define T_INK_RED       RGB(142, 47, 34)    // headings, recipes, emphasis
+// On wood, felt and leather:
+#define T_CREAM         RGB(246, 231, 198)
+#define T_CREAM_DIM     RGB(205, 187, 152)
+#define T_CREAM_FAINT   RGB(160, 140, 110)
+#define T_GLOW          RGB(243, 215, 136)  // messages and highlights (brass light)
+#define T_DANGER        RGB(194, 71, 58)    // rim of destructive buttons
+#define T_DANGER_INK    RGB(244, 201, 180)
+
+// --- Effects ------------------------------------------------------------------------------
+#define T_SHADOW        RGBA(0, 0, 0, 100)  // drop shadows under cards and buttons
+#define T_SHADOW_SOFT   RGBA(0, 0, 0, 60)
+#define T_SCRIM         RGBA(24, 12, 4, 165)  // behind dialogs
+#define T_FADE(a)       RGBA(14, 8, 3, (a))   // scene fades
+#define T_OUTLINE       RGB(24, 18, 34)     // matches the icon outline (cursor)
+#define T_TEXT_SHADOW   RGBA(0, 0, 0, 170)
+#define T_GLOW_A(a)     RGBA(243, 215, 136, (a))  // fading messages
+#define T_RAYS_A(a)     RGBA(212, 165, 69, (a))   // discovery rays
+#define T_CANDLE_A(a)   RGBA(255, 196, 110, (a))  // the title orb's glow
+#define T_CANDLE_CORE   RGBA(255, 241, 200, 235)
+#define T_MOTE_A(a)     RGBA(255, 228, 170, (a))  // dust motes over the desk
+#define T_SHEEN_A(a)    RGBA(255, 250, 220, (a))  // glints and knob highlights on brass
+#define T_INSET         RGBA(0, 0, 0, 90)         // inner shadow of a pressed button
+#define T_CHIP_INK      RGB(255, 244, 222)        // text on category chips
+// 0xRRGGBB values for fx_burst
+#define T_RGB_DUST      0xB89A72  // removed items puff into wood dust
+#define T_RGB_SPARK     0xFFF1C8  // pale sparks in every burst
+#define T_RGB_CHIP_EDGE 0x000000  // category chips: rim darkened towards this
+#define T_RGB_CHIP_FILL 0x281408  // and the fill, slightly
+
+// --- Shape --------------------------------------------------------------------------------
+#define T_R_CARD        5   // corner radius of paper cards
+#define T_R_SLOT        8   // slots and wells
+#define T_R_PANEL       8   // the Palette button and other brass plates
+#define T_SHADOW_Y      3   // card shadow offset
+#define T_BTN_SHADOW_Y  2   // button shadow offset
+#define T_PRESS_DEPTH   1   // how far a pressed button sinks
+#define T_DOG_EAR       10  // folded corner on cards
+#define T_PIN_R         3   // brass pins on cards
+
+// --- Motion -------------------------------------------------------------------------------
+#define T_PRESS_IN      0.04f  // s to press down
+#define T_PRESS_OUT     0.12f  // s to spring back
+#define T_FOCUS_TIME    0.15f  // s for focus glow to fade in or out
+#define T_GLINT_PERIOD  2.6f   // s between brass glints on the focused control
+#define T_MOTES         18     // dust motes drifting over the desk

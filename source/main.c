@@ -5,7 +5,8 @@
 // Encyclopedia: both screens (book.c). START menu: menu.c.
 // Progress is saved to the SD card (save.c) on every new discovery or recipe,
 // when a hint is used, WS_SAVE_DELAY seconds after the workspace changes, and
-// when the app is suspended or closed. Volume changes are saved when the menu closes.
+// when the app is suspended or closed. Settings changes are saved when the menu closes.
+// The look comes from theme.h and the components in ui.c.
 // Sounds and music: audio.c (ndsp); the game runs silently if the DSP is unavailable.
 #include <3ds.h>
 #include <citro2d.h>
@@ -13,7 +14,6 @@
 
 #include "audio.h"
 #include "book.h"
-#include "colors.h"
 #include "game.h"
 #include "gfx.h"
 #include "hints.h"
@@ -22,7 +22,9 @@
 #include "palpage.h"
 #include "play.h"
 #include "save.h"
+#include "theme.h"
 #include "title.h"
+#include "ui.h"
 #include "ui_top.h"
 
 #define FRAME_DT      (1.0f / 60.0f)
@@ -112,6 +114,7 @@ static void start_game(void)
     s_had_save = status == SAVE_OK;
     s_settings = s_save.settings;  // defaults unless loaded
     audio_set_volumes(s_settings.music_vol, s_settings.sfx_vol);
+    ui_set_reduced_motion(s_settings.reduce_motion);
     if (status == SAVE_OK) {
         s_game = s_save.game;
         s_hints = s_save.hints;
@@ -205,7 +208,7 @@ int main(void)
     romfsInit();
     gfxInitDefault();
     C3D_Init(C3D_DEFAULT_CMDBUF_SIZE);
-    C2D_Init(C2D_DEFAULT_MAX_OBJECTS);
+    C2D_Init(8192);  // the themed screens draw many small shapes
     C2D_Prepare();
 
     C3D_RenderTarget* top = C2D_CreateScreenTarget(GFX_TOP, GFX_LEFT);
@@ -216,6 +219,7 @@ int main(void)
         rc = fatal("icon sheet missing or out of date.");
     } else {
         audio_init();
+        ui_init();
         start_game();
         title_init(&s_game, s_had_save);
         audio_music_start();
@@ -231,6 +235,7 @@ int main(void)
             if (s_fade_dir > 0) {
                 down = held = up = 0;  // no input while fading out
             }
+            ui_input(down, held);
             if (!in_game) {
                 switch (title_input(down)) {
                 case TITLE_START: s_fade_dir = +1; break;
@@ -246,6 +251,7 @@ int main(void)
                     case MENU_QUIT:     quit = true; break;
                     case MENU_SETTINGS:
                         audio_set_volumes(s_settings.music_vol, s_settings.sfx_vol);
+                        ui_set_reduced_motion(s_settings.reduce_motion);
                         audio_play(SFX_CLICK);  // a sample of the new sound volume
                         s_settings_dirty = true;
                         break;
@@ -307,12 +313,13 @@ int main(void)
                     s_fade_dir = 0;
                 }
             }
-            u32 veil = RGBA(8, 6, 16, (u8)(255 * s_fade));
+            u32 veil = T_FADE((u8)(255 * s_fade));
+            ui_update(FRAME_DT);
 
             C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
             gfx_begin_frame();
 
-            C2D_TargetClear(top, C_TOP_B);
+            C2D_TargetClear(top, T_WOOD_DARK);
             C2D_SceneBegin(top);
             if (s_scene == SCENE_TITLE)
                 title_draw_top();
@@ -325,7 +332,7 @@ int main(void)
             if (s_fade > 0)
                 gfx_rect(0, 0, TOP_W, SCREEN_H, veil);
 
-            C2D_TargetClear(bottom, C_WORK);
+            C2D_TargetClear(bottom, T_FELT);
             C2D_SceneBegin(bottom);
             if (s_scene == SCENE_TITLE) {
                 title_draw_bottom();

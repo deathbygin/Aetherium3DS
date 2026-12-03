@@ -4,8 +4,7 @@
 #include <stdarg.h>
 #include <stdio.h>
 
-#include "colors.h"
-#include "title.h"
+#include "ui.h"
 
 #define TOAST_TIME 2.8f
 #define POP_TIME   0.4f
@@ -19,7 +18,6 @@ static ElementId s_result, s_a, s_b;
 static float s_anim;  // seconds since the panel changed
 static char s_toast[96];
 static float s_toast_t;
-static float s_time;  // for the background stars
 
 void ui_top_init(const GameState* g, const HintState* h)
 {
@@ -80,28 +78,26 @@ static void draw_hint(void)
 {
     const ElementInfo* e = &g_elements[s_result];
     float icx = 72, icy = 122;
-    gfx_text(200, 46, 13, C_GOLD, TEXT_CENTER, "HINT");
-    float pulse = 0.5f + 0.5f * sinf(s_anim * 3.0f);
-    gfx_icon_silhouette(s_result, icx, icy, 2.0f,
-                        RGB((u8)(62 + 30 * pulse), (u8)(56 + 26 * pulse), (u8)(110 + 40 * pulse)));
-    gfx_text(icx, icy - 12, 22, C_GOLD, TEXT_CENTER, "?");
+    gfx_text(200, 44, 13, T_INK_RED, TEXT_CENTER, "HINT");
+    ui_icon_disc(icx, icy);
+    gfx_icon_silhouette(s_result, icx, icy, 2.0f, ui_mix(T_PARCH_RIM, T_INK_DIM, ui_pulse(3.0f)));
+    gfx_text(icx, icy - 12, 22, T_PARCH, TEXT_CENTER, "?");
 
     float x = 124;
-    gfx_text(x, 64, 13, C_TEXT_DIM, TEXT_LEFT, "You can make");
-    gfx_text(x, 80, 24, C_TEXT, TEXT_LEFT, "%s", e->name);
-    gfx_text(x, 116, 13, C_TEXT_DIM, TEXT_LEFT, "Try combining:");
+    gfx_text(x, 64, 13, T_INK_DIM, TEXT_LEFT, "You can make");
+    gfx_text(x, 80, 24, T_INK, TEXT_LEFT, "%s", e->name);
+    gfx_text(x, 116, 13, T_INK_DIM, TEXT_LEFT, "Try combining:");
     if (s_b != ELEMENT_NONE)
-        gfx_text(x, 134, 16, C_RECIPE, TEXT_LEFT, "%s + %s", g_elements[s_a].name, g_elements[s_b].name);
+        gfx_text(x, 134, 16, T_INK_RED, TEXT_LEFT, "%s + %s", g_elements[s_a].name, g_elements[s_b].name);
     else
-        gfx_text(x, 134, 16, C_RECIPE, TEXT_LEFT, "%s + ?", g_elements[s_a].name);
+        gfx_text(x, 134, 16, T_INK_RED, TEXT_LEFT, "%s + ?", g_elements[s_a].name);
     if (s_b == ELEMENT_NONE)
-        gfx_text(x, 166, 11, C_TEXT_HINT, TEXT_LEFT, "Use another hint to see the whole recipe.");
+        gfx_text(x, 166, 11, T_INK_DIM, TEXT_LEFT, "Use another hint to see the whole recipe.");
 }
 
 void ui_top_update(float dt)
 {
     s_anim += dt;
-    s_time += dt;
     if (s_toast_t > 0)
         s_toast_t -= dt;
 }
@@ -127,32 +123,33 @@ static void draw_rays(float cx, float cy, float r, float angle, u32 inner, u32 o
 
 static void draw_welcome(void)
 {
-    gfx_text(200, 56, 13, C_GOLD, TEXT_CENTER, "COMBINE THE ELEMENTS");
+    gfx_text(200, 56, 13, T_INK_RED, TEXT_CENTER, "COMBINE THE ELEMENTS");
     static const ElementId base[] = { EL_FIRE, EL_WATER, EL_EARTH, EL_AIR };
     for (int i = 0; i < 4; i++) {
         float x = 200 - 2 * 56 + i * 56 + 28;
         gfx_icon_centered(base[i], x, 104, 1.0f);
-        gfx_text(x, 124, 11, C_TEXT_DIM, TEXT_CENTER, "%s", g_elements[base[i]].name);
+        gfx_text(x, 124, 11, T_INK_DIM, TEXT_CENTER, "%s", g_elements[base[i]].name);
     }
-    gfx_text(200, 150, 13, C_TEXT_BODY, TEXT_CENTER, "Drag an element from the tray onto another");
-    gfx_text(200, 167, 13, C_TEXT_BODY, TEXT_CENTER, "one on the workspace to see what they make.");
+    gfx_text(200, 150, 13, T_INK, TEXT_CENTER, "Drag an element up from the palette onto");
+    gfx_text(200, 167, 13, T_INK, TEXT_CENTER, "another one to see what they make.");
 }
 
 static void draw_result(void)
 {
     const ElementInfo* e = &g_elements[s_result];
-    const CategoryInfo* cat = &g_categories[e->category];
     bool is_new = s_mode == TOP_NEW;
     float icx = 72, icy = 122;
 
     if (is_new) {
-        gfx_text(200, 46, 13, C_GOLD, TEXT_CENTER, "NEW DISCOVERY!");
+        gfx_text(200, 44, 13, T_INK_RED, TEXT_CENTER, "NEW DISCOVERY!");
         float glow = s_anim < 1.0f ? 1.0f : 0.6f;
-        draw_rays(icx, icy, 50, s_anim * 0.6f, RGBA(238, 214, 150, (u8)(150 * glow)), RGBA(238, 214, 150, 0));
+        float spin = ui_motion() ? s_anim * 0.6f : 0;
+        draw_rays(icx, icy, 54, spin, T_RAYS_A((u8)(170 * glow)), T_RAYS_A(0));
     } else {
-        gfx_text(200, 46, 12, C_TEXT_DIM, TEXT_CENTER,
+        gfx_text(200, 44, 12, T_INK_DIM, TEXT_CENTER,
                  s_mode == TOP_LATEST ? "LATEST DISCOVERY" : "ALREADY DISCOVERED");
     }
+    ui_icon_disc(icx, icy);
 
     float scale = 2.0f;
     if (is_new && s_anim < POP_TIME)
@@ -161,25 +158,20 @@ static void draw_result(void)
         gfx_icon_centered(s_result, icx, icy, scale);
 
     float x = 124;
-    gfx_text(x, 64, 24, C_TEXT, TEXT_LEFT, "%s", e->name);
-    gfx_rect(x, 96, 10, 10, gfx_rgb24(cat->color));
-    gfx_text(x + 15, 94, 12, C_TEXT_DIM, TEXT_LEFT, "%s", cat->name);
-    gfx_text(x, 114, 13, C_RECIPE, TEXT_LEFT, "%s + %s", g_elements[s_a].name, g_elements[s_b].name);
-    gfx_text_wrap(x, 138, 13, C_TEXT_BODY, 236, e->description);
+    gfx_text(x, 62, 24, T_INK, TEXT_LEFT, "%s", e->name);
+    ui_chip(x, 94, e->category);
+    gfx_text(x, 114, 13, T_INK_RED, TEXT_LEFT, "%s + %s", g_elements[s_a].name, g_elements[s_b].name);
+    gfx_text_wrap(x, 136, 13, T_INK, 244, e->description);
 }
 
 void ui_top_draw(void)
 {
-    gfx_vgradient(0, 0, TOP_W, SCREEN_H, C_TOP_A, C_TOP_B);
-    title_draw_stars(TOP_W, SCREEN_H, s_time, 0.45f);
-    gfx_text(10, 5, 16, C_GOLD, TEXT_LEFT, "AETHERIUM");
-    gfx_text(390, 6, 13, C_TEXT_DIM, TEXT_RIGHT, "%d / %d discovered", s_game->count, ELEMENT_COUNT);
+    ui_desk();
+    char note[32];
+    snprintf(note, sizeof(note), "%d / %d discovered", s_game->count, ELEMENT_COUNT);
+    ui_header("AETHERIUM", note, (float)s_game->count / ELEMENT_COUNT);
 
-    // Progress bar
-    gfx_rect(10, 27, 380, 3, C_RULE);
-    gfx_rect(10, 27, 380.0f * s_game->count / ELEMENT_COUNT, 3, C_GOLD);
-
-    gfx_panel(20, 38, 360, 170, C_PANEL, C_PANEL_LN);
+    ui_card(TOP_CARD_X, TOP_CARD_Y, TOP_CARD_W, TOP_CARD_H, 0);
     if (s_mode == TOP_WELCOME)
         draw_welcome();
     else if (s_mode == TOP_HINT)
@@ -189,10 +181,10 @@ void ui_top_draw(void)
 
     if (s_toast_t > 0) {
         u8 a = s_toast_t < 0.4f ? (u8)(255 * s_toast_t / 0.4f) : 255;
-        gfx_text(200, 218, 13, RGBA(238, 214, 150, a), TEXT_CENTER, "%s", s_toast);
+        ui_text_shadow(200, TOP_FOOTER_Y, 13, T_GLOW_A(a), TEXT_CENTER, "%s", s_toast);
     } else {
-        gfx_text(200, 220, 11, C_TEXT_HINT, TEXT_CENTER,
-                 "A: grab/drop   X: encyclopedia   Y: hint (%d)   R: palette   START: menu",
-                 s_hints ? s_hints->banked : 0);
+        ui_text_shadow(200, TOP_FOOTER_Y + 1, 11, T_CREAM_DIM, TEXT_CENTER,
+                       "A: grab/drop   X: encyclopedia   Y: hint (%d)   R: palette   START: menu",
+                       s_hints ? s_hints->banked : 0);
     }
 }

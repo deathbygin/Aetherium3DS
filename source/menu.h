@@ -10,7 +10,7 @@ typedef enum {
     MENU_RESUME,
     MENU_NEW_GAME,  // confirmed
     MENU_QUIT,
-    MENU_SETTINGS,  // a volume changed (the menu stays open); apply and save the settings
+    MENU_SETTINGS,  // a setting changed (the menu stays open); apply and save the settings
 } MenuAction;
 
 void menu_open(Settings* settings);  // the menu edits *settings in place

@@ -6,9 +6,8 @@
 
 #include "audio.h"
 #include "codex.h"
-#include "colors.h"
 #include "play.h"
-#include "title.h"
+#include "ui.h"
 
 // Header
 #define SEARCH_X  4
@@ -39,7 +38,6 @@ static ElementId s_list[ELEMENT_COUNT];
 static int s_count;
 static int s_sel;  // index into s_list
 static float s_scroll;
-static float s_time;
 static ElementId s_added = ELEMENT_NONE;
 static float s_added_t;
 static char s_msg[64];
@@ -145,6 +143,7 @@ static int cell_at(float px, float py)
 
 static PalPageAction close_page(void)
 {
+    ui_press(UI_ID_PAL_CLOSE);
     s_open = false;
     audio_play(SFX_CLICK);
     return PALPAGE_CLOSE;
@@ -174,6 +173,7 @@ static PalPageAction assign(int slot, ElementId e)
 
 static void cycle_sort(void)
 {
+    ui_press(UI_ID_PAL_SORT);
     s_sort = (CodexSort)((s_sort + 1) % SORT_COUNT);
     rebuild(selected());
     audio_play(SFX_CLICK);
@@ -316,8 +316,10 @@ PalPageAction palpage_input(u32 down, u32 held, u32 up, ElementId* added)
         if (down & (KEY_DUP | KEY_CPAD_UP))       move_sel(-COLS);
         if (down & KEY_Y)
             cycle_sort();
-        if (down & KEY_SELECT)
+        if (down & KEY_SELECT) {
+            ui_press(UI_ID_PAL_SEARCH);
             open_search();
+        }
         if ((down & KEY_A) && s_count > 0)
             return add(s_sel, added);
         if ((down & KEY_X) && s_count > 0) {
@@ -332,7 +334,6 @@ PalPageAction palpage_input(u32 down, u32 held, u32 up, ElementId* added)
 
 void palpage_update(float dt)
 {
-    s_time += dt;
     if (s_added_t > 0)
         s_added_t -= dt;
     if (s_msg_t > 0)
@@ -352,50 +353,51 @@ void palpage_update(float dt)
 }
 
 // --- Top screen --------------------------------------------------------------------
+#define PAL_CARD_H 128
+
 void palpage_draw_top(void)
 {
-    gfx_vgradient(0, 0, TOP_W, SCREEN_H, C_TOP_A, C_TOP_B);
-    title_draw_stars(TOP_W, SCREEN_H, s_time, 0.45f);
-    gfx_text(10, 5, 16, C_GOLD, TEXT_LEFT, "PALETTE");
-    gfx_text(390, 6, 13, C_TEXT_DIM, TEXT_RIGHT, "%d / %d discovered", s_game->count, ELEMENT_COUNT);
-    gfx_rect(10, 27, 380, 3, C_RULE);
-    gfx_rect(10, 27, 380.0f * s_game->count / ELEMENT_COUNT, 3, C_GOLD);
+    ui_desk();
+    char note[32];
+    snprintf(note, sizeof(note), "%d / %d discovered", s_game->count, ELEMENT_COUNT);
+    ui_header("PALETTE", note, (float)s_game->count / ELEMENT_COUNT);
 
-    gfx_panel(20, 38, 360, 118, C_PANEL, C_PANEL_LN);
+    ui_card(TOP_CARD_X, TOP_CARD_Y, TOP_CARD_W, PAL_CARD_H, 0);
     ElementId e = s_dragging ? s_drag_el : selected();
     if (e != ELEMENT_NONE) {
         const ElementInfo* info = &g_elements[e];
-        const CategoryInfo* cat = &g_categories[info->category];
-        gfx_icon_centered(e, 72, 97, 2.0f);
-        gfx_text(124, 48, 24, C_TEXT, TEXT_LEFT, "%s", info->name);
-        gfx_rect(124, 80, 10, 10, gfx_rgb24(cat->color));
-        gfx_text(139, 78, 12, C_TEXT_DIM, TEXT_LEFT, "%s", cat->name);
+        ui_icon_disc(72, 98);
+        gfx_icon_centered(e, 72, 98, 2.0f);
+        gfx_text(124, 48, 24, T_INK, TEXT_LEFT, "%s", info->name);
+        ui_chip(124, 80, info->category);
         int slot = palette_slot_of(s_pal, e);
         if (slot >= 0)
-            gfx_text(370, 78, 12, C_GOLD, TEXT_RIGHT, "In toolbar slot %d", slot + 1);
-        gfx_text_wrap(124, 100, 13, C_TEXT_BODY, 240, info->description);
+            gfx_text(370, 80, 12, T_INK_RED, TEXT_RIGHT, "In toolbar slot %d", slot + 1);
+        gfx_text_wrap(124, 100, 13, T_INK, 244, info->description);
     } else {
-        gfx_text(200, 88, 14, C_TEXT_DIM, TEXT_CENTER, "No elements match \"%s\".", s_query);
+        gfx_text(200, 94, 14, T_INK_DIM, TEXT_CENTER, "No elements match \"%s\".", s_query);
     }
 
+    float my = TOP_CARD_Y + PAL_CARD_H + 10;
     if (s_slot_pick >= 0)
-        gfx_text(200, 166, 14, C_GOLD, TEXT_CENTER, "Choose a toolbar slot: Left / Right, then A");
+        ui_text_shadow(200, my, 14, T_GLOW, TEXT_CENTER, "Choose a toolbar slot: Left / Right, then A");
     else if (s_dragging)
-        gfx_text(200, 166, 14, C_GOLD, TEXT_CENTER, "Drop it on a toolbar slot");
+        ui_text_shadow(200, my, 14, T_GLOW, TEXT_CENTER, "Drop it on a toolbar slot");
     else if (s_msg_t > 0)
-        gfx_text(200, 166, 14, RGBA(238, 214, 150, (u8)(s_msg_t < 0.4f ? 255 * s_msg_t / 0.4f : 255)), TEXT_CENTER,
-                 "%s", s_msg);
+        ui_text_shadow(200, my, 14, T_GLOW_A((u8)(s_msg_t < 0.4f ? 255 * s_msg_t / 0.4f : 255)), TEXT_CENTER,
+                       "%s", s_msg);
     else
-        gfx_text(200, 166, 13, C_TEXT_BODY, TEXT_CENTER, "Tap to add to the workspace. Hold and drag to the toolbar.");
+        ui_text_shadow(200, my, 13, T_CREAM, TEXT_CENTER, "Tap to add to the workspace. Hold and drag to the toolbar.");
 
-    gfx_text(200, 205, 11, C_TEXT_HINT, TEXT_CENTER, "D-pad: browse   A: add   X: put in toolbar   Y: sort");
-    gfx_text(200, 220, 11, C_TEXT_HINT, TEXT_CENTER, "SELECT: search   B: close");
+    ui_text_shadow(200, TOP_FOOTER_Y - 14, 11, T_CREAM_DIM, TEXT_CENTER,
+                   "D-pad: browse   A: add   X: put in toolbar   Y: sort");
+    ui_text_shadow(200, TOP_FOOTER_Y + 1, 11, T_CREAM_DIM, TEXT_CENTER, "SELECT: search   B: close");
 }
 
 // --- Bottom screen -----------------------------------------------------------------
 void palpage_draw_bottom(void)
 {
-    gfx_rect(0, 0, BOTTOM_W, SCREEN_H, C_WORK);
+    ui_mat();
 
     for (int i = 0; i < s_count; i++) {
         float x = GRID_X + (i % COLS) * CELL;
@@ -403,41 +405,35 @@ void palpage_draw_bottom(void)
         if (y + CELL <= GRID_Y || y >= GRID_Y + GRID_H)
             continue;
         ElementId e = s_list[i];
-        bool sel = i == s_sel;
-        bool flash = e == s_added && s_added_t > 0;
         bool held = s_dragging && e == s_drag_el;
-        u32 border = flash ? C_GOLD : sel ? C_GOLD_DIM : C_PANEL_LN;
-        gfx_panel(x + 2, y + 2, CELL - 4, CELL - 4, held ? C_TRAY : C_SLOT, border);
+        int flags = 0;
+        if (i == s_sel)
+            flags |= UI_FOCUS;
+        if (e == s_added && s_added_t > 0)
+            flags |= UI_TARGET;
+        if (palette_slot_of(s_pal, e) >= 0)
+            flags |= UI_MARKER;  // the element is on the toolbar
+        ui_well(UI_ID_NONE, x + 2, y + 2, CELL - 4, CELL - 4, flags);
         if (!held)
             gfx_icon(e, x + 4, y + 4, 1.0f);
-        if (palette_slot_of(s_pal, e) >= 0)
-            gfx_rect(x + CELL - 9, y + 5, 4, 4, C_GOLD);  // marks elements on the toolbar
     }
     if (s_count == 0)
-        gfx_text(160, 100, 13, C_TEXT_HINT, TEXT_CENTER, "No elements match \"%s\".", s_query);
+        ui_text_shadow(160, 100, 13, T_CREAM_DIM, TEXT_CENTER, "No elements match \"%s\".", s_query);
 
-    // Cover the rows scrolled past the edges, then the chrome
-    gfx_rect(0, 0, BOTTOM_W, GRID_Y, C_WORK);
-    gfx_rect(0, GRID_Y + GRID_H, BOTTOM_W, TRAY_Y - GRID_Y - GRID_H, C_WORK);
+    // Cover the rows scrolled past the edges with the mat again, then the controls
+    ui_mat_part(0, 0, BOTTOM_W, GRID_Y);
+    ui_mat_part(0, GRID_Y + GRID_H, BOTTOM_W, TRAY_Y - GRID_Y - GRID_H);
 
-    gfx_panel(SEARCH_X, HEAD_Y, SEARCH_W, HEAD_H, C_TRAY, s_query[0] ? C_GOLD_DIM : C_PANEL_LN);
-    if (s_query[0]) {
-        gfx_text(SEARCH_X + 6, HEAD_Y + 3, 12, C_TEXT, TEXT_LEFT, "%s", s_query);
-        gfx_text(SEARCH_X + SEARCH_W - 10, HEAD_Y + 2, 13, C_TEXT_DIM, TEXT_CENTER, "x");
-    } else {
-        gfx_text(SEARCH_X + 6, HEAD_Y + 3, 12, C_TEXT_HINT, TEXT_LEFT, "Search...");
-    }
-    gfx_panel(SORT_X, HEAD_Y, SORT_W, HEAD_H, C_TRAY, C_PANEL_LN);
-    gfx_text(SORT_X + SORT_W / 2, HEAD_Y + 3, 12, C_TEXT_DIM, TEXT_CENTER, "Sort: %s", codex_sort_name(s_sort));
-    gfx_panel(CLOSE_X, HEAD_Y, CLOSE_W, HEAD_H, C_TRAY, C_PANEL_LN);
-    gfx_text(CLOSE_X + CLOSE_W / 2, HEAD_Y + 3, 12, C_TEXT_DIM, TEXT_CENTER, "Close");
+    ui_field(UI_ID_PAL_SEARCH, SEARCH_X, HEAD_Y, SEARCH_W, HEAD_H, s_query[0] ? s_query : "Search...", !s_query[0]);
+    if (s_query[0])
+        gfx_text(SEARCH_X + SEARCH_W - 11, HEAD_Y + 3, 13, T_INK_RED, TEXT_CENTER, "x");
+    char sort_label[24];
+    snprintf(sort_label, sizeof(sort_label), "Sort: %s", codex_sort_name(s_sort));
+    ui_button(UI_ID_PAL_SORT, SORT_X, HEAD_Y, SORT_W, HEAD_H, sort_label, 12, 0);
+    ui_button(UI_ID_PAL_CLOSE, CLOSE_X, HEAD_Y, CLOSE_W, HEAD_H, "Close", 12, 0);
 
-    if (max_scroll() > 0) {
-        float knob = GRID_H * GRID_ROWS / (float)total_rows();
-        float ky = GRID_Y + (GRID_H - knob) * (s_scroll / max_scroll());
-        gfx_rect(BOTTOM_W - 14, GRID_Y, 3, GRID_H, C_TRAY);
-        gfx_rect(BOTTOM_W - 14, ky, 3, knob, C_TEXT_HINT);
-    }
+    if (max_scroll() > 0)
+        ui_scrollbar(BOTTOM_W - 15, GRID_Y, GRID_H, s_scroll / max_scroll(), GRID_ROWS / (float)total_rows());
 
     int hover = s_slot_pick;
     if (s_dragging)
@@ -448,7 +444,7 @@ void palpage_draw_bottom(void)
 
     if (s_dragging) {
         float x = (int)s_drag_x - ICON_SIZE / 2, y = (int)s_drag_y - ICON_SIZE / 2 - 6;
-        C2D_DrawEllipseSolid(x + 4, y + ICON_SIZE + 4, 0.5f, ICON_SIZE - 8, 6, C_SHADOW);
+        C2D_DrawEllipseSolid(x + 4, y + ICON_SIZE + 4, 0.5f, ICON_SIZE - 8, 6, T_SHADOW);
         gfx_icon(s_drag_el, x, y, 1.0f);
     }
 }

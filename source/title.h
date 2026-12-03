@@ -16,6 +16,3 @@ TitleAction title_input(u32 down);
 void title_update(float dt);
 void title_draw_top(void);
 void title_draw_bottom(void);
-
-// Twinkling star field, shared with the game's top screen. alpha scales every star.
-void title_draw_stars(float w, float h, float time, float alpha);

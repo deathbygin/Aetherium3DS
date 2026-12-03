@@ -13,8 +13,16 @@ ICONS = {}
 
 
 def icon(fn):
-    ICONS[fn.__name__.rstrip("_")] = fn
+    key = fn.__name__.rstrip("_")
+    assert key not in ICONS, f"two designs for {key}"
+    ICONS[key] = fn
     return fn
+
+
+def load_all():
+    """Every part of the icon designs (this file holds the first 100 and the shared helpers)."""
+    import icon_art_creatures, icon_art_life, icon_art_people, icon_art_places, icon_art_things, icon_art_world  # noqa
+    return ICONS
 
 
 # --- Palette -----------------------------------------------------------------------

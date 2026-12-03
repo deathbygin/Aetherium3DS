@@ -84,7 +84,8 @@ size_t save_serialize(const SaveData* d, char* buf, size_t cap)
     if (h->target != ELEMENT_NONE && !appendf(buf, cap, &n, "hint=%s,%d\n", g_elements[h->target].id, h->level))
         return 0;
 
-    if (!appendf(buf, cap, &n, "settings=%d,%d\npalette=", d->settings.music_vol, d->settings.sfx_vol))
+    if (!appendf(buf, cap, &n, "settings=%d,%d,%d\npalette=", d->settings.music_vol, d->settings.sfx_vol,
+                 d->settings.reduce_motion ? 1 : 0))
         return 0;
     for (int i = 0; i < PALETTE_SLOTS; i++) {
         ElementId e = d->palette.slot[i];
@@ -203,6 +204,12 @@ static void parse_settings(char* value, Settings* st)
         return;
     st->music_vol = settings_clamp_volume((int)(music < 0 ? 0 : music > 1000 ? 1000 : music));
     st->sfx_vol = settings_clamp_volume((int)(sfx < 0 ? 0 : sfx > 1000 ? 1000 : sfx));
+    if (*end == ',') {  // optional third value (newer saves)
+        char* motion_start = end + 1;
+        long motion = strtol(motion_start, &end, 10);
+        if (end != motion_start)
+            st->reduce_motion = motion != 0;
+    }
 }
 
 static void parse_palette(char* list, Palette* p)

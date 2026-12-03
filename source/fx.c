@@ -3,6 +3,8 @@
 #include <math.h>
 
 #include "gfx.h"
+#include "theme.h"
+#include "ui.h"
 
 #define MAX_PARTICLES 160
 
@@ -30,6 +32,10 @@ void fx_clear(void)
 
 void fx_burst(float x, float y, u32 rgb24, int count, float speed)
 {
+    if (!ui_motion()) {  // reduced motion: a smaller, gentler puff
+        count = (count + 2) / 3;
+        speed *= 0.5f;
+    }
     for (int i = 0; i < count; i++) {
         if (s_count >= MAX_PARTICLES)
             return;
@@ -43,7 +49,7 @@ void fx_burst(float x, float y, u32 rgb24, int count, float speed)
         p->max_life = p->life = 0.35f + 0.35f * frand();
         p->size = 2.0f + (frand() < 0.3f ? 1.0f : 0.0f);
         // Every third particle is a pale spark for sparkle.
-        p->rgb = (i % 3 == 0) ? 0xFFF4D6 : rgb24;
+        p->rgb = (i % 3 == 0) ? T_RGB_SPARK : rgb24;
     }
 }
 

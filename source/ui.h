@@ -1,0 +1,92 @@
+#pragma once
+// UI components in the Workbench theme. Every screen draws its surfaces and controls
+// through these, so they share one look and one set of press / focus animations.
+//
+// Controls that animate take an id (UiId below). A press shows while the stylus is held
+// on the control, and ui_press(id) plays the same press for button and keyboard input.
+#include <3ds.h>
+#include <stdbool.h>
+
+#include "elements.h"
+#include "theme.h"
+
+// Order of the images in ui_art.t3x (tools/gen_ui_art.py)
+enum { UI_ART_WOOD, UI_ART_FELT, UI_ART_SHELF };
+
+typedef enum {
+    UI_ID_NONE = -1,
+    UI_ID_BOOK, UI_ID_HINT, UI_ID_CLEAR,
+    UI_ID_PAL_SEARCH, UI_ID_PAL_SORT, UI_ID_PAL_CLOSE,
+    UI_ID_BOOK_SORT, UI_ID_BOOK_PLACE, UI_ID_BOOK_CLOSE,
+    UI_ID_TITLE_GO,
+    UI_ID_MENU0,                     // menu rows: UI_ID_MENU0 + row
+    UI_ID_SLOT0 = UI_ID_MENU0 + 8,   // toolbar: UI_ID_SLOT0 + slot (the Palette button is slot 5)
+    UI_ID_COUNT = UI_ID_SLOT0 + 6,
+} UiId;
+
+// Control flags
+#define UI_FOCUS    0x01  // selected with the buttons (brass rim, glint)
+#define UI_DISABLED 0x02
+#define UI_DANGER   0x04  // destructive action
+#define UI_ACCENT   0x08  // something waiting (e.g. a hint to use)
+#define UI_TARGET   0x10  // a drop target under a dragged element
+#define UI_ON_FELT  0x20  // cards: drawn on the felt mat rather than the desk
+#define UI_MARKER   0x40  // wells: a small brass dot (element is on the toolbar)
+
+void ui_init(void);
+// Reduce motion: no drifting motes, glints or pulsing; smaller effects.
+void ui_set_reduced_motion(bool on);
+bool ui_motion(void);  // true unless motion is reduced
+// Call every frame, before drawing.
+void ui_input(u32 down, u32 held);
+void ui_update(float dt);
+// 0..1 sine wave at `speed` rad/s (steady at 0.75 when motion is reduced).
+float ui_pulse(float speed);
+// Plays a control's press animation (for button / key input; touch is automatic).
+void ui_press(int id);
+// Blend of two colours (t = 0 gives a, 1 gives b).
+u32 ui_mix(u32 a, u32 b, float t);
+
+// --- Surfaces ----------------------------------------------------------------------------
+void ui_desk(void);                         // top screen: wood + drifting dust
+void ui_mat(void);                          // bottom screen: felt
+void ui_mat_part(float x, float y, float w, float h);  // redraws part of the felt
+void ui_shelf(void);                        // the toolbar ledge, from TRAY_Y down
+// Ribbon banner with a title on the left and a note on the right.
+void ui_ribbon(float x, float y, float w, float h, const char* title, const char* note);
+// Top-screen header: the ribbon plus a brass progress tube (0..1).
+void ui_header(const char* title, const char* note, float progress);
+void ui_progress(float x, float y, float w, float t);
+// Parchment card (shadow, ruled frame, brass pins, folded corner).
+void ui_card(float x, float y, float w, float h, int flags);
+// Parchment disc behind a 2x icon on a card.
+void ui_icon_disc(float cx, float cy);
+// Category tag; returns its width.
+float ui_chip(float x, float y, int category);
+// Text with a soft shadow, for lines drawn straight on the wood or felt.
+void ui_text_shadow(float x, float y, float size, u32 color, int align, const char* fmt, ...)
+    __attribute__((format(printf, 6, 7)));
+
+// --- Controls ----------------------------------------------------------------------------
+// Leather-and-brass pill button. text_size as for gfx_text.
+void ui_button(int id, float x, float y, float w, float h, const char* label, float text_size, int flags);
+// Recessed well for an element (toolbar slots, grids). Draw the icon on top afterwards;
+// ui_well_offset() says how far a pressed well pushes its contents down.
+void ui_well(int id, float x, float y, float w, float h, int flags);
+float ui_well_offset(int id);
+// Brass plate for the toolbar's Palette button.
+void ui_palette_plate(int id, float x, float y, float w, float h, bool open, int flags);
+// Parchment text field (pill) with a placeholder.
+void ui_field(int id, float x, float y, float w, float h, const char* text, bool placeholder);
+// Brass slider rail with a knob at t (0..1).
+void ui_slider(float x, float y, float w, float t, bool focus);
+// Brass scroll bar: the knob is `frac` of the track, at position t (0..1).
+void ui_scrollbar(float x, float y, float h, float t, float frac);
+// Pulsing brass ring around a workspace item that a drop would combine with.
+void ui_target_ring(float x, float y, float w, float h, bool strong);
+// The button-cursor pointer.
+void ui_cursor(float x, float y);
+// Dims the screen behind a dialog.
+void ui_scrim(float w, float h);
+// Parchment dialog with a wax seal at the top.
+void ui_dialog(float x, float y, float w, float h);

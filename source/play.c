@@ -1,11 +1,12 @@
 #include "play.h"
 
 #include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 
 #include "audio.h"
-#include "colors.h"
 #include "fx.h"
+#include "ui.h"
 #include "ui_top.h"
 #include "workspace.h"
 
@@ -114,6 +115,7 @@ static void pointer_down(float px, float py, bool by_cursor)
 {
     if (py >= TRAY_Y) {
         if (toolbar_slot_at(px, py) == BAR_PALETTE) {
+            ui_press(UI_ID_SLOT0 + BAR_PALETTE);
             s_action = PLAY_OPEN_PALETTE;
             return;
         }
@@ -123,16 +125,19 @@ static void pointer_down(float px, float py, bool by_cursor)
         return;
     }
     if (in_rect(px, py, BOOK_X, BTN_ROW_Y, BOOK_W, BTN_ROW_H)) {
+        ui_press(UI_ID_BOOK);
         s_action = PLAY_OPEN_BOOK;
         return;
     }
     if (in_rect(px, py, HINT_X, BTN_ROW_Y, HINT_W, BTN_ROW_H)) {
+        ui_press(UI_ID_HINT);
         s_action = PLAY_USE_HINT;
         return;
     }
     if (s_ws.count > 0 && in_rect(px, py, CLEAR_X, BTN_ROW_Y, CLEAR_W, BTN_ROW_H)) {
+        ui_press(UI_ID_CLEAR);
         for (int i = 0; i < s_ws.count; i++)
-            fx_burst(s_ws.items[i].x + 16, s_ws.items[i].y + 16, 0x8C8CA0, 4, 60);
+            fx_burst(s_ws.items[i].x + 16, s_ws.items[i].y + 16, T_RGB_DUST, 4, 60);
         ws_clear(&s_ws);
         audio_play(SFX_REMOVE);
         s_dirty = true;
@@ -212,7 +217,7 @@ static void resolve_drop(void)
 
     if (cy >= TRAY_Y) {  // dropped on the toolbar: remove it
         if (d.from_ws) {
-            fx_burst(cx, TRAY_Y - 4, 0x8C8CA0, 6, 70);
+            fx_burst(cx, TRAY_Y - 4, T_RGB_DUST, 6, 70);
             audio_play(SFX_REMOVE);
         }
         return;
@@ -302,6 +307,7 @@ PlayAction play_input(u32 down, u32 held, u32 up)
 {
     s_action = PLAY_NONE;
     if (down & KEY_R) {
+        ui_press(UI_ID_SLOT0 + BAR_PALETTE);
         s_action = PLAY_OPEN_PALETTE;
         return s_action;
     }
@@ -341,97 +347,69 @@ static void draw_item(ElementId el, float x, float y, float shake, float pop, bo
     float scale = 1.0f + 0.35f * pop;
     gfx_icon_centered(el, (int)x + ICON_SIZE / 2, (int)y + ICON_SIZE / 2, scale);
     if (label)
-        gfx_text(x + ICON_SIZE / 2, y + ICON_SIZE + 1, 10, C_TEXT_BODY, TEXT_CENTER, "%s", g_elements[el].name);
-}
-
-static void outline_rect(float x, float y, float w, float h, u32 c)
-{
-    gfx_rect(x, y, w, 1, c);
-    gfx_rect(x, y + h - 1, w, 1, c);
-    gfx_rect(x, y, 1, h, c);
-    gfx_rect(x + w - 1, y, 1, h, c);
-}
-
-static void draw_cursor(void)
-{
-    float x = (int)s_cx, y = (int)s_cy;
-    C2D_DrawTriangle(x - 1, y - 2, C_OUTLINE, x - 1, y + 16, C_OUTLINE, x + 12, y + 11, C_OUTLINE, 0.5f);
-    C2D_DrawTriangle(x, y, C_GOLD, x, y + 13, C_GOLD, x + 9, y + 10, C_GOLD, 0.5f);
-}
-
-static void draw_palette_button(float x, float y, bool active, bool hover)
-{
-    gfx_panel(x, y, BAR_SLOT, BAR_SLOT, active ? C_PANEL : C_SLOT, active ? C_GOLD : hover ? C_TEXT_DIM : C_GOLD_DIM);
-    // A small 3x3 grid of element colours
-    static const u32 dots[9] = { 0xE2452B, 0x2F7FE0, 0x8A5A32, 0x9FB3C8, 0x3F9A3A, 0xE8B830, 0xD9863A, 0xB07ACF, 0x8C8C9C };
-    for (int i = 0; i < 9; i++)
-        gfx_rect(x + 10 + (i % 3) * 7, y + 5 + (i / 3) * 7, 5, 5, gfx_rgb24(dots[i]));
-    gfx_text(x + BAR_SLOT / 2, y + 26, 9, active ? C_GOLD : C_TEXT_DIM, TEXT_CENTER, "Palette");
+        ui_text_shadow(x + ICON_SIZE / 2, y + ICON_SIZE + 1, 10, T_CREAM, TEXT_CENTER, "%s", g_elements[el].name);
 }
 
 void toolbar_draw(const Palette* p, int highlight, bool open)
 {
-    gfx_rect(0, TRAY_Y, BOTTOM_W, SCREEN_H - TRAY_Y, C_TRAY);
-    gfx_rect(0, TRAY_Y, BOTTOM_W, 1, C_PANEL_LN);
+    ui_shelf();
     for (int i = 0; i < PALETTE_SLOTS; i++) {
         float x = slot_x(i);
         ElementId e = p->slot[i];
-        u32 border = C_SLOT;
-        if (i == highlight)
-            border = C_GOLD;
-        else if (e != ELEMENT_NONE && e == s_flash_el && s_flash_t > 0 && fmodf(s_flash_t, 0.4f) > 0.2f)
-            border = C_GOLD;
-        if (e == ELEMENT_NONE) {
-            gfx_panel(x, BAR_SLOT_Y, BAR_SLOT, BAR_SLOT, C_TRAY, i == highlight ? C_GOLD : C_SLOT);
-            gfx_text(x + BAR_SLOT / 2, BAR_SLOT_Y + 9, 18, C_SLOT, TEXT_CENTER, "+");
-        } else {
-            gfx_panel(x, BAR_SLOT_Y, BAR_SLOT, BAR_SLOT, C_SLOT, border);
-            gfx_icon(e, x + 4, BAR_SLOT_Y + 4, 1.0f);
-        }
+        int flags = i == highlight ? UI_FOCUS : 0;
+        if (e != ELEMENT_NONE && e == s_flash_el && s_flash_t > 0 && fmodf(s_flash_t, 0.4f) > 0.2f)
+            flags |= UI_TARGET;
+        ui_well(UI_ID_SLOT0 + i, x, BAR_SLOT_Y, BAR_SLOT, BAR_SLOT, flags);
+        float dy = ui_well_offset(UI_ID_SLOT0 + i);
+        if (e == ELEMENT_NONE)
+            gfx_text(x + BAR_SLOT / 2, BAR_SLOT_Y + 9 + dy, 18, T_WELL_LIP, TEXT_CENTER, "+");
+        else
+            gfx_icon(e, x + 4, BAR_SLOT_Y + 4 + dy, 1.0f);
     }
-    draw_palette_button(slot_x(BAR_PALETTE), BAR_SLOT_Y, open, highlight == BAR_PALETTE);
+    // 6 px wider than a slot (3 px each side) so the label has room.
+    ui_palette_plate(UI_ID_SLOT0 + BAR_PALETTE, slot_x(BAR_PALETTE) - 3, BAR_SLOT_Y, BAR_SLOT + 6, BAR_SLOT,
+                     open, highlight == BAR_PALETTE ? UI_FOCUS : 0);
 }
 
 void play_draw(void)
 {
-    gfx_rect(0, 0, BOTTOM_W, SCREEN_H, C_WORK);
-    for (int y = 8; y < TRAY_Y; y += 12)
-        for (int x = 8; x < BOTTOM_W; x += 12)
-            gfx_rect(x, y, 1, 1, C_WORK_DOT);
+    ui_mat();
 
     if (s_ws.count == 0 && !s_drag.active) {
-        gfx_text(160, 80, 13, C_TEXT_HINT, TEXT_CENTER, "Drag elements up from the palette,");
-        gfx_text(160, 97, 13, C_TEXT_HINT, TEXT_CENTER, "or tap one to place it here.");
+        ui_text_shadow(160, 80, 13, T_CREAM_DIM, TEXT_CENTER, "Drag elements up from the palette,");
+        ui_text_shadow(160, 97, 13, T_CREAM_DIM, TEXT_CENTER, "or tap one to place it here.");
     }
-    gfx_panel(BOOK_X, BTN_ROW_Y, BOOK_W, BTN_ROW_H, C_TRAY, C_PANEL_LN);
-    gfx_text(BOOK_X + BOOK_W / 2, BTN_ROW_Y + 2, 12, C_TEXT_DIM, TEXT_CENTER, "Encyclopedia");
+
+    // Buttons along the top. The cursor resting on one focuses it.
+    bool cur = s_cursor_on && !s_drag.active;
     int hints = s_hints ? s_hints->banked : 0;
-    gfx_panel(HINT_X, BTN_ROW_Y, HINT_W, BTN_ROW_H, C_TRAY, hints > 0 ? C_GOLD_DIM : C_PANEL_LN);
-    gfx_text(HINT_X + HINT_W / 2, BTN_ROW_Y + 2, 12, hints > 0 ? C_GOLD : C_TEXT_HINT, TEXT_CENTER, "Hint: %d", hints);
-    if (s_ws.count > 0) {
-        gfx_panel(CLEAR_X, BTN_ROW_Y, CLEAR_W, BTN_ROW_H, C_TRAY, C_PANEL_LN);
-        gfx_text(CLEAR_X + CLEAR_W / 2, BTN_ROW_Y + 2, 12, C_TEXT_DIM, TEXT_CENTER, "Clear");
-    }
+    char hint_label[16];
+    snprintf(hint_label, sizeof(hint_label), "Hint: %d", hints);
+    ui_button(UI_ID_BOOK, BOOK_X, BTN_ROW_Y, BOOK_W, BTN_ROW_H, "Encyclopedia", 12,
+              cur && in_rect(s_cx, s_cy, BOOK_X, BTN_ROW_Y, BOOK_W, BTN_ROW_H) ? UI_FOCUS : 0);
+    ui_button(UI_ID_HINT, HINT_X, BTN_ROW_Y, HINT_W, BTN_ROW_H, hint_label, 12,
+              (hints > 0 ? UI_ACCENT : UI_DISABLED) |
+              (cur && in_rect(s_cx, s_cy, HINT_X, BTN_ROW_Y, HINT_W, BTN_ROW_H) ? UI_FOCUS : 0));
+    ui_button(UI_ID_CLEAR, CLEAR_X, BTN_ROW_Y, CLEAR_W, BTN_ROW_H, "Clear", 12,
+              (s_ws.count > 0 ? UI_DANGER : UI_DISABLED) |
+              (cur && in_rect(s_cx, s_cy, CLEAR_X, BTN_ROW_Y, CLEAR_W, BTN_ROW_H) ? UI_FOCUS : 0));
 
     // Drop target highlight
     int target = -1;
     if (s_drag.active && s_drag.moved)
         target = ws_item_at(&s_ws, s_drag.x + ICON_SIZE / 2, s_drag.y + ICON_SIZE / 2);
-    else if (s_cursor_on && !s_drag.active)
+    else if (cur)
         target = ws_item_at(&s_ws, s_cx, s_cy);
 
     for (int i = 0; i < s_ws.count; i++) {
         const WsItem* it = &s_ws.items[i];
-        if (i == target) {
-            float pulse = 0.5f + 0.5f * sinf(s_time * 10);
-            u32 c = s_drag.active ? RGBA(238, 214, 150, (u8)(140 + 115 * pulse)) : C_TEXT_DIM;
-            outline_rect((int)it->x - 3, (int)it->y - 3, ICON_SIZE + 6, ICON_SIZE + 6, c);
-        }
+        if (i == target)
+            ui_target_ring((int)it->x - 3, (int)it->y - 3, ICON_SIZE + 6, ICON_SIZE + 6, s_drag.active);
         draw_item(it->el, it->x, it->y, it->shake, it->pop, true);
     }
 
     int hover = -1;
-    if (s_cursor_on && !s_drag.active)
+    if (cur)
         hover = toolbar_slot_at(s_cx, s_cy);
     toolbar_draw(s_palette, hover, false);
     fx_draw();
@@ -439,10 +417,10 @@ void play_draw(void)
     if (s_drag.active) {
         float x = (int)s_drag.x, y = (int)s_drag.y;
         if (s_drag.moved && y + ICON_SIZE / 2 >= TRAY_Y && s_drag.from_ws)
-            gfx_text(160, TRAY_Y - 18, 11, C_GOLD, TEXT_CENTER, "Release to remove");
-        C2D_DrawEllipseSolid(x + 4, y + ICON_SIZE + 1, 0.5f, ICON_SIZE - 8, 6, C_SHADOW);
+            ui_text_shadow(160, TRAY_Y - 18, 11, T_GLOW, TEXT_CENTER, "Release to remove");
+        C2D_DrawEllipseSolid(x + 4, y + ICON_SIZE + 1, 0.5f, ICON_SIZE - 8, 6, T_SHADOW);
         gfx_icon(s_drag.el, x, y - 3, 1.0f);
     }
     if (s_cursor_on)
-        draw_cursor();
+        ui_cursor(s_cx, s_cy);
 }
