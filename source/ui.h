@@ -84,8 +84,6 @@ void ui_slider(float x, float y, float w, float t, bool focus);
 void ui_scrollbar(float x, float y, float h, float t, float frac);
 // Pulsing brass ring around a workspace item that a drop would combine with.
 void ui_target_ring(float x, float y, float w, float h, bool strong);
-// The button-cursor pointer.
-void ui_cursor(float x, float y);
 // Dims the screen behind a dialog.
 void ui_scrim(float w, float h);
 // Parchment dialog with a wax seal at the top.

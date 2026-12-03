@@ -103,9 +103,6 @@ versions so that a new CIA installs over the old one.
 | Touch: drag onto another element | Combine them |
 | Touch: drag onto the toolbar or Clear | Remove just that element from the workspace |
 | Tap Clear | Remove everything from the workspace |
-| Circle Pad / D-pad | Move the cursor |
-| A | Grab or drop at the cursor (A twice on a toolbar slot places the element) |
-| B | Cancel a cursor grab |
 | R, or tap Palette | Open the Palette page (see below) |
 | Y, or tap Hint | Use a hint |
 | START | Menu: Resume, Music and Sounds volume (Left/Right or tap either half), Weave prompt, Start over, Save & quit |
@@ -170,7 +167,7 @@ Progress is saved automatically to `sdmc:/3ds/Aetherium3DS/save.dat` (woven elem
 | `palpage.c` | Palette page: all discovered elements, sort, search, picking an element up to drag on the workspace |
 | `title.c` | Title screen: the script logo and the orbiting base elements |
 | `menu.c` | START menu with volume and weave prompt settings |
-| `play.c` | Bottom screen: palette toolbar, drag & drop, cursor, drop resolution |
+| `play.c` | Bottom screen: palette toolbar, touch drag & drop, drop resolution |
 | `ui_top.c` | Top screen: progress, the card for the last touched element or new discovery, hints, messages |
 | `theme.h`, `ui.c` | Design tokens and the shared UI components (press and focus animations) |
 | `fx.c` | Particle bursts |

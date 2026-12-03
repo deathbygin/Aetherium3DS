@@ -15,13 +15,9 @@
 #define SHAKE_TIME     0.35f
 #define NUDGE          38.0f  // px a rejected item bounces away from its target
 #define FLASH_TIME     1.6f
-#define CURSOR_DPAD    3.0f   // px per frame
-#define CURSOR_CPAD    5.0f   // px per frame at full tilt
-#define CPAD_DEADZONE  18
 
 typedef struct {
     bool active;
-    bool by_cursor;    // started with the A button
     bool from_ws;      // picked up from the workspace (else from the tray)
     bool from_page;    // picked up on the Palette page
     bool moved;
@@ -38,8 +34,6 @@ static Drag s_drag;
 static Palette* s_palette;
 static ElementId s_flash_el = ELEMENT_NONE;
 static float s_flash_t;
-static float s_cx = BOTTOM_W / 2, s_cy = 120;  // button cursor
-static bool s_cursor_on;
 static float s_time;
 static touchPosition s_last_touch;
 
@@ -167,7 +161,7 @@ static ElementId bar_element_at(float px, float py)
     return i >= 0 && i < PALETTE_SLOTS ? s_palette->slot[i] : ELEMENT_NONE;
 }
 
-// --- Pointer (touch or cursor) -------------------------------------------------
+// --- Touch -------------------------------------------------
 static bool in_rect(float px, float py, float x, float y, float w, float h)
 {
     return px >= x && px < x + w && py >= y && py < y + h;
@@ -175,9 +169,9 @@ static bool in_rect(float px, float py, float x, float y, float w, float h)
 
 static void drag_cancel(void);
 
-static void drag_begin(ElementId el, float px, float py, float item_x, float item_y, bool from_ws, bool by_cursor)
+static void drag_begin(ElementId el, float px, float py, float item_x, float item_y, bool from_ws)
 {
-    s_drag = (Drag){ .active = true, .by_cursor = by_cursor, .from_ws = from_ws, .el = el,
+    s_drag = (Drag){ .active = true, .from_ws = from_ws, .el = el,
                      .x = item_x, .y = item_y, .off_x = px - item_x, .off_y = py - item_y,
                      .orig_x = item_x, .orig_y = item_y, .start_x = px, .start_y = py };
     ui_top_on_touch(el);
@@ -188,8 +182,7 @@ void play_begin_drag(ElementId e, float px, float py)
 {
     if (s_drag.active)
         drag_cancel();
-    s_cursor_on = false;
-    drag_begin(e, px, py, px - ICON_SIZE / 2, py - ICON_SIZE / 2, false, false);
+    drag_begin(e, px, py, px - ICON_SIZE / 2, py - ICON_SIZE / 2, false);
     s_drag.from_page = true;
     s_drag.moved = true;
 }
@@ -212,7 +205,7 @@ static int page_drop_slot(float px, float py)
     return slot >= 0 && slot < PALETTE_SLOTS ? slot : -1;
 }
 
-static void pointer_down(float px, float py, bool by_cursor)
+static void pointer_down(float px, float py)
 {
     if (py >= TRAY_Y) {
         if (toolbar_slot_at(px, py) == BAR_PALETTE) {
@@ -222,7 +215,7 @@ static void pointer_down(float px, float py, bool by_cursor)
         }
         ElementId e = bar_element_at(px, py);
         if (e != ELEMENT_NONE)
-            drag_begin(e, px, py, px - ICON_SIZE / 2, py - ICON_SIZE / 2, false, by_cursor);
+            drag_begin(e, px, py, px - ICON_SIZE / 2, py - ICON_SIZE / 2, false);
         return;
     }
     if (in_rect(px, py, HINT_X, BTN_ROW_Y, HINT_W, BTN_ROW_H)) {
@@ -243,7 +236,7 @@ static void pointer_down(float px, float py, bool by_cursor)
     if (i >= 0) {
         WsItem it = s_ws.items[i];
         ws_remove(&s_ws, i);
-        drag_begin(it.el, px, py, it.x, it.y, true, by_cursor);
+        drag_begin(it.el, px, py, it.x, it.y, true);
     }
 }
 
@@ -402,39 +395,6 @@ static void resolve_drop(void)
 }
 
 // --- Input -----------------------------------------------------------------------
-static void cursor_input(u32 down, u32 held)
-{
-    float dx = 0, dy = 0;
-    if (held & KEY_DLEFT)  dx -= CURSOR_DPAD;
-    if (held & KEY_DRIGHT) dx += CURSOR_DPAD;
-    if (held & KEY_DUP)    dy -= CURSOR_DPAD;
-    if (held & KEY_DDOWN)  dy += CURSOR_DPAD;
-    circlePosition cp;
-    hidCircleRead(&cp);
-    if (abs(cp.dx) > CPAD_DEADZONE)
-        dx += CURSOR_CPAD * cp.dx / 156.0f;
-    if (abs(cp.dy) > CPAD_DEADZONE)
-        dy -= CURSOR_CPAD * cp.dy / 156.0f;
-
-    if (dx != 0 || dy != 0) {
-        s_cursor_on = true;
-        s_cx = fminf(fmaxf(s_cx + dx, 0), BOTTOM_W - 1);
-        s_cy = fminf(fmaxf(s_cy + dy, 0), SCREEN_H - 1);
-        if (s_drag.active && s_drag.by_cursor)
-            pointer_move(s_cx, s_cy);
-    }
-
-    if (down & KEY_A) {
-        s_cursor_on = true;
-        if (s_drag.active && s_drag.by_cursor)
-            resolve_drop();
-        else if (!s_drag.active)
-            pointer_down(s_cx, s_cy, true);
-    }
-    if ((down & KEY_B) && s_drag.active && s_drag.by_cursor)
-        drag_cancel();
-}
-
 PlayAction play_input(u32 down, u32 held, u32 up)
 {
     s_action = PLAY_NONE;
@@ -445,20 +405,16 @@ PlayAction play_input(u32 down, u32 held, u32 up)
     }
 
     if (down & KEY_TOUCH) {
-        if (s_drag.active)  // touch takes over from a cursor drag
+        if (s_drag.active)
             drag_cancel();
-        s_cursor_on = false;
         hidTouchRead(&s_last_touch);
-        pointer_down(s_last_touch.px, s_last_touch.py, false);
+        pointer_down(s_last_touch.px, s_last_touch.py);
     } else if (held & KEY_TOUCH) {
         hidTouchRead(&s_last_touch);
-        if (s_drag.active && !s_drag.by_cursor)
-            pointer_move(s_last_touch.px, s_last_touch.py);
+        pointer_move(s_last_touch.px, s_last_touch.py);
     }
-    if ((up & KEY_TOUCH) && s_drag.active && !s_drag.by_cursor)
+    if ((up & KEY_TOUCH) && s_drag.active)
         resolve_drop();  // touch reads 0,0 on release: the drag keeps the last position
-
-    cursor_input(down, held);
     return s_action;
 }
 
@@ -512,8 +468,7 @@ void play_draw(void)
         ui_text_shadow(160, 97, 13, T_CREAM_DIM, TEXT_CENTER, "or tap one to place it here.");
     }
 
-    // Buttons along the top. The cursor resting on one focuses it.
-    bool cur = s_cursor_on && !s_drag.active;
+    // Buttons along the top.
     bool dragging = s_drag.active && s_drag.moved;
     float dpx = s_drag.x + s_drag.off_x, dpy = s_drag.y + s_drag.off_y;  // the dragging pointer
     bool on_clear = dragging && over_clear(dpx, dpy);
@@ -522,18 +477,15 @@ void play_draw(void)
     char hint_label[16];
     snprintf(hint_label, sizeof(hint_label), "Hint: %d", hints);
     ui_button(UI_ID_HINT, HINT_X, BTN_ROW_Y, HINT_W, BTN_ROW_H, hint_label, 12,
-              (hints > 0 ? UI_ACCENT : UI_DISABLED) |
-              (cur && in_rect(s_cx, s_cy, HINT_X, BTN_ROW_Y, HINT_W, BTN_ROW_H) ? UI_FOCUS : 0));
+              hints > 0 ? UI_ACCENT : UI_DISABLED);
     ui_button(UI_ID_CLEAR, CLEAR_X, BTN_ROW_Y, CLEAR_W, BTN_ROW_H, "Clear", 12,
               (s_ws.count > 0 || dragging ? UI_DANGER : UI_DISABLED) |
-              ((cur && in_rect(s_cx, s_cy, CLEAR_X, BTN_ROW_Y, CLEAR_W, BTN_ROW_H)) || on_clear ? UI_FOCUS : 0));
+              (on_clear ? UI_FOCUS : 0));
 
     // Drop target highlight
     int target = -1;
     if (dragging && !on_clear && on_slot < 0)
         target = ws_item_at(&s_ws, s_drag.x + ICON_SIZE / 2, s_drag.y + ICON_SIZE / 2);
-    else if (cur)
-        target = ws_item_at(&s_ws, s_cx, s_cy);
 
     for (int i = 0; i < s_ws.count; i++) {
         const WsItem* it = &s_ws.items[i];
@@ -544,12 +496,7 @@ void play_draw(void)
         draw_item(it->el, it->x, it->y, it->shake, it->pop, true);
     }
 
-    int hover = -1;
-    if (cur)
-        hover = toolbar_slot_at(s_cx, s_cy);
-    else if (on_slot >= 0)
-        hover = on_slot;
-    toolbar_draw(s_palette, hover, false);
+    toolbar_draw(s_palette, on_slot, false);
     fx_draw();
 
     if (s_drag.active) {
@@ -564,6 +511,4 @@ void play_draw(void)
         C2D_DrawEllipseSolid(x + 4, y + ICON_SIZE + 1, 0.5f, ICON_SIZE - 8, 6, T_SHADOW);
         gfx_icon(s_drag.el, x, y - 3, 1.0f);
     }
-    if (s_cursor_on)
-        ui_cursor(s_cx, s_cy);
 }

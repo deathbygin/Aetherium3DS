@@ -427,13 +427,6 @@ void ui_target_ring(float x, float y, float w, float h, bool strong)
     gfx_rrect_line(x, y, w, h, 7, strong ? 2 : 1, with_alpha(strong ? T_BRASS_LIGHT : T_CREAM_DIM, a));
 }
 
-void ui_cursor(float x, float y)
-{
-    x = (int)x, y = (int)y;
-    gfx_triangle(x - 1, y - 2, x - 1, y + 16, x + 12, y + 11, T_OUTLINE);
-    gfx_triangle(x, y, x, y + 13, x + 9, y + 10, T_BRASS_LIGHT);
-    gfx_triangle(x + 1, y + 5, x + 1, y + 12, x + 7, y + 10, T_BRASS);
-}
 
 void ui_scrim(float w, float h)
 {

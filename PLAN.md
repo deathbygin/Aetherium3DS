@@ -89,8 +89,8 @@ Aetherium3DS/
 - **Top (400×240):** the last element touched shown large (icon, name, category, a recipe found for it,
   description), discovery counter "37 / 500". A new discovery stays up until a different element is touched.
   When the Palette page is open, the selected element's details appear here.
-- **Buttons:** D-pad/Circle Pad moves a cursor over the toolbar and workspace, A picks up and drops, B cancels,
-  Y uses a hint, R opens the Palette page, START opens the menu or saves and quits.
+- **Buttons:** play is by touch only (the button cursor was removed). Buttons are shortcuts: Y uses a hint,
+  R opens the Palette page, START opens the menu.
 
 ### Combine flow
 1. Drop A onto B, then look up the pair.

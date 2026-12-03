@@ -1,7 +1,7 @@
 // Aetherium3DS - main loop.
 // Starts on the title screen (title.c), then fades into the game.
 // Top screen: progress, discoveries and hints (ui_top.c).
-// Bottom screen: workspace + tray with drag & drop and a button cursor (play.c).
+// Bottom screen: workspace + tray, played by touch (play.c).
 // Palette page: both screens (palpage.c). START menu: menu.c.
 // Progress is saved to the SD card (save.c) on every new discovery or recipe,
 // when a hint is used, WS_SAVE_DELAY seconds after the workspace changes, and
