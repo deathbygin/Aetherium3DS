@@ -110,6 +110,7 @@ versions so that a new CIA installs over the old one.
 | Y, or tap Hint | Use a hint |
 | START | Menu: Resume, Music and Sounds volume (Left/Right or tap either half), Reduce motion (no drifting dust, glints or pulsing; smaller bursts), Start over, Save & quit |
 
+The top screen shows the last element you touched; a new discovery stays there until you touch a different element.
 The toolbar at the bottom has 5 element slots and the Palette button. New discoveries fill empty slots.
 The **Palette page** lists every discovered element:
 
@@ -146,7 +147,7 @@ Progress is saved automatically to `sdmc:/3ds/Aetherium3DS/save.dat`. In Azahar,
 | `title.c` | Title screen: the script logo and the orbiting base elements |
 | `menu.c` | START menu with volume and motion settings |
 | `play.c` | Bottom screen: palette toolbar, drag & drop, cursor, drop resolution |
-| `ui_top.c` | Top screen: progress, discovery card, messages |
+| `ui_top.c` | Top screen: progress, the card for the last touched element or new discovery, hints, messages |
 | `theme.h`, `ui.c` | Design tokens and the shared UI components (press and focus animations, reduced motion) |
 | `fx.c` | Particle bursts |
 | `gfx.c`, `layout.h` | Drawing helpers (rounded shapes, art sheet), pixel-font and system-font text, layout constants |

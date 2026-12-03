@@ -8,6 +8,7 @@
 #include "codex.h"
 #include "play.h"
 #include "ui.h"
+#include "ui_top.h"
 
 // Header
 #define SEARCH_X  4
@@ -188,6 +189,7 @@ static void select_cell(int i)
     if (i != s_sel)
         audio_play(SFX_CLICK);
     s_sel = i;
+    ui_top_on_touch(s_list[i]);  // the workspace's top screen shows it after the page closes
 }
 
 // Touching the strip right of the grid scrolls straight to that point.

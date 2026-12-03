@@ -11,6 +11,10 @@ void ui_top_show_hint(ElementId target, ElementId a, ElementId b);
 // Reports the result of a combination attempt (any outcome).
 void ui_top_on_combine(CombineOutcome outcome, ElementId a, ElementId b, ElementId result);
 
+// Shows `e`, the element the player last touched (picked up, or tapped on the Palette page),
+// with a recipe they found for it. A new discovery stays up until a different element is touched.
+void ui_top_on_touch(ElementId e);
+
 // Shows `e` as the latest discovery (used when a saved game is loaded).
 void ui_top_show_latest(ElementId e);
 

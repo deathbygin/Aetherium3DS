@@ -4,12 +4,13 @@
 #include <stdarg.h>
 #include <stdio.h>
 
+#include "codex.h"
 #include "ui.h"
 
 #define TOAST_TIME 2.8f
 #define POP_TIME   0.4f
 
-typedef enum { TOP_WELCOME, TOP_NEW, TOP_KNOWN, TOP_LATEST, TOP_HINT } TopMode;
+typedef enum { TOP_WELCOME, TOP_NEW, TOP_KNOWN, TOP_LATEST, TOP_HINT, TOP_TOUCHED } TopMode;
 
 static const GameState* s_game;
 static const HintState* s_hints;
@@ -50,6 +51,23 @@ void ui_top_on_combine(CombineOutcome outcome, ElementId a, ElementId b, Element
     s_anim = 0;
     if (outcome == COMBINE_NEW && game_complete(s_game))
         ui_top_toast("Every element discovered - for now!");
+}
+
+void ui_top_on_touch(ElementId e)
+{
+    if (!element_valid(e))
+        return;
+    if ((s_mode == TOP_NEW || s_mode == TOP_TOUCHED) && s_result == e)
+        return;  // already showing it (a new discovery keeps its banner)
+    int r;
+    s_mode = TOP_TOUCHED;
+    s_result = e;
+    s_a = s_b = ELEMENT_NONE;  // a base element: no recipe
+    if (codex_found_recipes_for(s_game, e, &r, 1) > 0) {
+        s_a = recipe_a(r);
+        s_b = recipe_b(r);
+    }
+    s_anim = 0;
 }
 
 void ui_top_show_latest(ElementId e)
@@ -145,7 +163,7 @@ static void draw_result(void)
         float glow = s_anim < 1.0f ? 1.0f : 0.6f;
         float spin = ui_motion() ? s_anim * 0.6f : 0;
         draw_rays(icx, icy, 54, spin, T_RAYS_A((u8)(170 * glow)), T_RAYS_A(0));
-    } else {
+    } else if (s_mode != TOP_TOUCHED) {
         gfx_text(200, 44, 12, T_INK_DIM, TEXT_CENTER,
                  s_mode == TOP_LATEST ? "LATEST DISCOVERY" : "ALREADY DISCOVERED");
     }
@@ -160,7 +178,10 @@ static void draw_result(void)
     float x = 124;
     gfx_text(x, 62, 24, T_INK, TEXT_LEFT, "%s", e->name);
     ui_chip(x, 94, e->category);
-    gfx_text(x, 114, 13, T_INK_RED, TEXT_LEFT, "%s + %s", g_elements[s_a].name, g_elements[s_b].name);
+    if (s_a == ELEMENT_NONE)
+        gfx_text(x, 114, 13, T_INK_DIM, TEXT_LEFT, "A base element");
+    else
+        gfx_text(x, 114, 13, T_INK_RED, TEXT_LEFT, "%s + %s", g_elements[s_a].name, g_elements[s_b].name);
     gfx_text_wrap(x, 136, 13, T_INK, 244, e->description);
 }
 

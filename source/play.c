@@ -120,6 +120,7 @@ static void drag_begin(ElementId el, float px, float py, float item_x, float ite
     s_drag = (Drag){ .active = true, .by_cursor = by_cursor, .from_ws = from_ws, .el = el,
                      .x = item_x, .y = item_y, .off_x = px - item_x, .off_y = py - item_y,
                      .orig_x = item_x, .orig_y = item_y, .start_x = px, .start_y = py };
+    ui_top_on_touch(el);
     audio_play(SFX_PICK);
 }
 

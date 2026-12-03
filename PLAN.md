@@ -86,7 +86,8 @@ Aetherium3DS/
   page so it can be dropped on the workspace, a toolbar slot or Clear; the page comes back on release). Drag a slot's
   element onto the canvas, then drop it on another element to combine. Dropping an item on the toolbar or on Clear
   removes just that item, and tapping Clear empties the workspace.
-- **Top (400×240):** the last discovery shown large (icon, name, description), discovery counter "37 / 500".
+- **Top (400×240):** the last element touched shown large (icon, name, category, a recipe found for it,
+  description), discovery counter "37 / 500". A new discovery stays up until a different element is touched.
   When the Palette page is open, the selected element's details appear here.
 - **Buttons:** D-pad/Circle Pad moves a cursor over the toolbar and workspace, A picks up and drops, B cancels,
   Y uses a hint, R opens the Palette page, START opens the menu or saves and quits.
