@@ -96,8 +96,8 @@ Aetherium3DS/
 ### Save system
 - File: `sdmc:/3ds/Aetherium3DS/save.dat`
 - Format: a short text file (header + version, `key=value` lines, CRC32 line). Elements are stored by **string id**,
-  so adding or reordering elements never breaks a save. Unknown keys are ignored, so later versions can add
-  hint state and volume settings without a format change.
+  so adding or reordering elements never breaks a save. Unknown keys are ignored, so new fields need no format change.
+  Milestone 5 added `recipes=` (found combinations), `hints=` and `hint=`. Older saves get recipes filled in.
 - Writes go to `save.dat.tmp`, which is then renamed. If a write is interrupted, the `.tmp` file is picked up on the next start.
 - When it saves: on every new discovery, 20 s after a workspace change, from START → Save & quit, and when the app
   is suspended (HOME), put to sleep or closed.
@@ -107,13 +107,17 @@ Aetherium3DS/
 - Each hint shows one element you can make right now (both ingredients already discovered).
   The first use shows the result's name and one ingredient; a second use on the same hint shows the full recipe.
 - Hints are earned: 1 per 5 new discoveries, plus 1 per 5 minutes of play time (capped at 3 banked).
-  The numbers can be tuned.
+  A new game starts with 1. The numbers can be tuned in `source/hints.h`.
+- The hint target is the lowest-id element that can be made right now, so hints follow the content's tier order.
+  Once it is discovered the hint clears. A level-2 hint can be viewed again for free.
 
 ### Encyclopedia
 - A grid of discovered elements, with undiscovered ones shown as "?" silhouettes so players see how many are left.
 - Sort by discovery order, name, or category.
 - The detail view on the top screen shows the icon, name, description, the recipes that make it, and what it is used in
-  (only combinations the player has already found).
+  (only combinations the player has already found, tracked per recipe in the save; it also counts recipes still to find).
+- Undiscovered elements show their category, and the current hint target is highlighted.
+- Tapping the selected cell again, A, or the Place button puts the element on the workspace.
 
 ### Audio
 - `ndsp` with SFX as raw PCM/WAV in romfs (pick up, drop, combine, discovery, fizzle, UI click).
@@ -133,7 +137,7 @@ Aetherium3DS/
 | 2 | **Data pipeline** ✅ | CSV → C generator + validator; first ~30 elements and recipes; recipe lookup has unit checks |
 | 3 | **Core loop** ✅ | Tray, drag & drop, combining, discovery feedback on the top screen, button controls |
 | 4 | **Persistence** ✅ | SD save/load, autosave, corruption handling, new game / reset in the menu |
-| 5 | **Encyclopedia + hints** | Grid, sort, detail view, hint earning and display |
+| 5 | **Encyclopedia + hints** ✅ | Grid, sort, detail view, hint earning and display |
 | 6 | **Audio** | SFX for every interaction, music loop, volume settings |
 | 7 | **Content complete** | All ~100 elements, recipes, descriptions and icons; tree validated and play-tested for pacing |
 | 8 | **Polish & release** | Title screen, particles and animations, SMDH icon/banner, README, optional `.cia` build |

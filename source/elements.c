@@ -12,23 +12,29 @@ const ElementInfo* element_info(ElementId e)
     return element_valid(e) ? &g_elements[e] : NULL;
 }
 
-ElementId element_combine(ElementId a, ElementId b)
+int element_recipe_index(ElementId a, ElementId b)
 {
     if (!element_valid(a) || !element_valid(b))
-        return ELEMENT_NONE;
+        return -1;
     uint32_t key = pair_key(a, b);
     int lo = 0, hi = RECIPE_COUNT - 1;
     while (lo <= hi) {
         int mid = lo + (hi - lo) / 2;
         uint32_t k = g_recipes[mid].key;
         if (k == key)
-            return g_recipes[mid].result;
+            return mid;
         if (k < key)
             lo = mid + 1;
         else
             hi = mid - 1;
     }
-    return ELEMENT_NONE;
+    return -1;
+}
+
+ElementId element_combine(ElementId a, ElementId b)
+{
+    int i = element_recipe_index(a, b);
+    return i < 0 ? ELEMENT_NONE : g_recipes[i].result;
 }
 
 ElementId element_find(const char* id)

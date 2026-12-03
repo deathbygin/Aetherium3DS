@@ -45,6 +45,13 @@ const ElementInfo* element_info(ElementId e);
 // Result of combining a and b (order does not matter), or ELEMENT_NONE.
 ElementId element_combine(ElementId a, ElementId b);
 
+// Index into g_recipes of the recipe for a + b (either order), or -1.
+int element_recipe_index(ElementId a, ElementId b);
+
+// Ingredients of recipe `i` (recipe_a <= recipe_b).
+static inline ElementId recipe_a(int i) { return (ElementId)(g_recipes[i].key >> 16); }
+static inline ElementId recipe_b(int i) { return (ElementId)(g_recipes[i].key & 0xFFFF); }
+
 // Finds an element by its string id; ELEMENT_NONE if unknown.
 ElementId element_find(const char* id);
 

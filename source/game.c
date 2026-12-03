@@ -47,12 +47,46 @@ int game_order_index(const GameState* g, ElementId e)
     return -1;
 }
 
+bool game_mark_recipe(GameState* g, int index)
+{
+    if (index < 0 || index >= RECIPE_COUNT || g->recipe_found[index])
+        return false;
+    g->recipe_found[index] = true;
+    g->recipes_found++;
+    return true;
+}
+
+void game_backfill_recipes(GameState* g)
+{
+    for (int k = 0; k < g->count; k++) {
+        ElementId e = g->order[k];
+        if (g_elements[e].flags & ELEMENT_BASE)
+            continue;
+        int fallback = -1, chosen = -1;
+        for (int i = 0; i < RECIPE_COUNT && chosen < 0; i++) {
+            if (g_recipes[i].result != e)
+                continue;
+            if (g->recipe_found[i])
+                chosen = -2;  // already has one
+            else if (game_has(g, recipe_a(i)) && game_has(g, recipe_b(i)))
+                chosen = i;
+            else if (fallback < 0)
+                fallback = i;
+        }
+        if (chosen == -2)
+            continue;
+        game_mark_recipe(g, chosen >= 0 ? chosen : fallback);
+    }
+}
+
 CombineOutcome game_combine(GameState* g, ElementId a, ElementId b, ElementId* result)
 {
-    ElementId r = element_combine(a, b);
+    int i = element_recipe_index(a, b);
+    ElementId r = i < 0 ? ELEMENT_NONE : g_recipes[i].result;
     if (result)
         *result = r;
     if (r == ELEMENT_NONE)
         return COMBINE_NOTHING;
+    game_mark_recipe(g, i);
     return game_discover(g, r) ? COMBINE_NEW : COMBINE_KNOWN;
 }

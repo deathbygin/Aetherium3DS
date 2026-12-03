@@ -40,10 +40,13 @@ static float s_time;
 static touchPosition s_last_touch;
 
 static bool s_dirty;
+static const HintState* s_hints;
+static PlayAction s_action;
 
-void play_init(GameState* g, const Workspace* ws)
+void play_init(GameState* g, const Workspace* ws, const HintState* hints)
 {
     s_game = g;
+    s_hints = hints;
     if (ws)
         s_ws = *ws;
     else
@@ -135,7 +138,15 @@ static void pointer_down(float px, float py, bool by_cursor)
             drag_begin(e, px, py, px - ICON_SIZE / 2, py - ICON_SIZE / 2, false, by_cursor);
         return;
     }
-    if (s_ws.count > 0 && in_rect(px, py, CLEAR_X, CLEAR_Y, CLEAR_W, CLEAR_H)) {
+    if (in_rect(px, py, BOOK_X, BTN_ROW_Y, BOOK_W, BTN_ROW_H)) {
+        s_action = PLAY_OPEN_BOOK;
+        return;
+    }
+    if (in_rect(px, py, HINT_X, BTN_ROW_Y, HINT_W, BTN_ROW_H)) {
+        s_action = PLAY_USE_HINT;
+        return;
+    }
+    if (s_ws.count > 0 && in_rect(px, py, CLEAR_X, BTN_ROW_Y, CLEAR_W, BTN_ROW_H)) {
         for (int i = 0; i < s_ws.count; i++)
             fx_burst(s_ws.items[i].x + 16, s_ws.items[i].y + 16, 0x8C8CA0, 4, 60);
         ws_clear(&s_ws);
@@ -183,6 +194,17 @@ static void place_new(ElementId el, float x, float y)
     s_ws.items[i].pop = 1.0f;
 }
 
+void play_place_element(ElementId e)
+{
+    float x, y;
+    if (!ws_find_free_spot(&s_ws, &x, &y)) {
+        x = WS_MAX_X / 2;
+        y = WS_MAX_Y / 2;
+    }
+    place_new(e, x, y);
+    s_dirty = true;
+}
+
 static void resolve_drop(void)
 {
     Drag d = s_drag;
@@ -195,12 +217,7 @@ static void resolve_drop(void)
             ws_add(&s_ws, d.el, d.orig_x, d.orig_y);
             return;
         }
-        float x, y;  // a tap on the tray: spawn the element on the workspace
-        if (!ws_find_free_spot(&s_ws, &x, &y)) {
-            x = WS_MAX_X / 2;
-            y = WS_MAX_Y / 2;
-        }
-        place_new(d.el, x, y);
+        play_place_element(d.el);  // a tap on the tray: spawn the element on the workspace
         return;
     }
 
@@ -287,8 +304,9 @@ static void cursor_input(u32 down, u32 held)
         drag_cancel();
 }
 
-void play_input(u32 down, u32 held, u32 up)
+PlayAction play_input(u32 down, u32 held, u32 up)
 {
+    s_action = PLAY_NONE;
     if (down & KEY_L)
         tray_turn(-1);
     if (down & KEY_R)
@@ -309,6 +327,7 @@ void play_input(u32 down, u32 held, u32 up)
         resolve_drop();  // touch reads 0,0 on release: the drag keeps the last position
 
     cursor_input(down, held);
+    return s_action;
 }
 
 void play_update(float dt)
@@ -388,9 +407,14 @@ void play_draw(void)
         gfx_text(160, 80, 13, C_TEXT_HINT, TEXT_CENTER, "Drag elements up from the tray,");
         gfx_text(160, 97, 13, C_TEXT_HINT, TEXT_CENTER, "or tap one to place it here.");
     }
+    gfx_panel(BOOK_X, BTN_ROW_Y, BOOK_W, BTN_ROW_H, C_TRAY, C_PANEL_LN);
+    gfx_text(BOOK_X + BOOK_W / 2, BTN_ROW_Y + 2, 12, C_TEXT_DIM, TEXT_CENTER, "Encyclopedia");
+    int hints = s_hints ? s_hints->banked : 0;
+    gfx_panel(HINT_X, BTN_ROW_Y, HINT_W, BTN_ROW_H, C_TRAY, hints > 0 ? C_GOLD_DIM : C_PANEL_LN);
+    gfx_text(HINT_X + HINT_W / 2, BTN_ROW_Y + 2, 12, hints > 0 ? C_GOLD : C_TEXT_HINT, TEXT_CENTER, "Hint: %d", hints);
     if (s_ws.count > 0) {
-        gfx_panel(CLEAR_X, CLEAR_Y, CLEAR_W, CLEAR_H, C_TRAY, C_PANEL_LN);
-        gfx_text(CLEAR_X + CLEAR_W / 2, CLEAR_Y + 2, 12, C_TEXT_DIM, TEXT_CENTER, "Clear");
+        gfx_panel(CLEAR_X, BTN_ROW_Y, CLEAR_W, BTN_ROW_H, C_TRAY, C_PANEL_LN);
+        gfx_text(CLEAR_X + CLEAR_W / 2, BTN_ROW_Y + 2, 12, C_TEXT_DIM, TEXT_CENTER, "Clear");
     }
 
     // Drop target highlight

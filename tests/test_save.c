@@ -41,6 +41,7 @@ static void sample(SaveData* d)
     ws_add(&d->ws, EL_STEAM, 12, 28);
     ws_add(&d->ws, EL_FIRE, 60, 28);
     ws_add(&d->ws, EL_CLOUD, 200, 140);
+    hints_new(&d->hints);
 }
 
 static void test_crc(void)

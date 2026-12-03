@@ -24,6 +24,8 @@ size_t gfx_icon_count(void);
 void gfx_icon(size_t index, float x, float y, float scale);
 // Draws icon `index` centred on (cx, cy).
 void gfx_icon_centered(size_t index, float cx, float cy, float scale);
+// Same, as a flat silhouette in `color` (for undiscovered elements).
+void gfx_icon_silhouette(size_t index, float cx, float cy, float scale, u32 color);
 
 // printf-style text. `size` is in pixels (approximate line height).
 void gfx_text(float x, float y, float size, u32 color, int align, const char* fmt, ...)

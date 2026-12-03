@@ -1,8 +1,12 @@
 #pragma once
 // Top screen: progress, discovery panel and messages.
 #include "game.h"
+#include "hints.h"
 
-void ui_top_init(const GameState* g);
+void ui_top_init(const GameState* g, const HintState* h);
+
+// Shows the active hint: target as a silhouette, ingredient a, and b (or ELEMENT_NONE to hide it).
+void ui_top_show_hint(ElementId target, ElementId a, ElementId b);
 
 // Reports the result of a combination attempt (any outcome).
 void ui_top_on_combine(CombineOutcome outcome, ElementId a, ElementId b, ElementId result);

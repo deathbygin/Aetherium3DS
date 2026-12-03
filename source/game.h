@@ -8,6 +8,8 @@ typedef struct {
     bool discovered[ELEMENT_COUNT];
     ElementId order[ELEMENT_COUNT];  // discovery order (the tray shows this)
     int count;
+    bool recipe_found[RECIPE_COUNT]; // combinations the player has actually made
+    int recipes_found;
 } GameState;
 
 typedef enum {
@@ -27,6 +29,13 @@ bool game_discover(GameState* g, ElementId e);
 
 // Adds any base elements that are missing (e.g. from an old or edited save).
 void game_ensure_base(GameState* g);
+
+// Marks recipe `index` as found. False if invalid or already found.
+bool game_mark_recipe(GameState* g, int index);
+
+// For saves made before recipes were tracked: gives every discovered element
+// that has no found recipe one recipe whose ingredients are both discovered.
+void game_backfill_recipes(GameState* g);
 
 bool game_has(const GameState* g, ElementId e);
 bool game_complete(const GameState* g);

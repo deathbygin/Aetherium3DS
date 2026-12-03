@@ -58,6 +58,18 @@ size_t save_serialize(const SaveData* d, char* buf, size_t cap)
         if (!appendf(buf, cap, &n, "%s%s", i ? "," : "", g_elements[d->game.order[i]].id))
             return 0;
 
+    if (!appendf(buf, cap, &n, "\nrecipes="))
+        return 0;
+    bool first = true;
+    for (int i = 0; i < RECIPE_COUNT; i++) {
+        if (!d->game.recipe_found[i])
+            continue;
+        if (!appendf(buf, cap, &n, "%s%s+%s", first ? "" : ",",
+                     g_elements[recipe_a(i)].id, g_elements[recipe_b(i)].id))
+            return 0;
+        first = false;
+    }
+
     if (!appendf(buf, cap, &n, "\nworkspace="))
         return 0;
     for (int i = 0; i < d->ws.count; i++) {
@@ -65,7 +77,11 @@ size_t save_serialize(const SaveData* d, char* buf, size_t cap)
         if (!appendf(buf, cap, &n, "%s%s@%d,%d", i ? ";" : "", g_elements[it->el].id, (int)it->x, (int)it->y))
             return 0;
     }
-    if (!appendf(buf, cap, &n, "\n"))
+
+    const HintState* h = &d->hints;
+    if (!appendf(buf, cap, &n, "\nhints=%d,%d,%d\n", h->banked, h->disc_progress, (int)h->time_progress))
+        return 0;
+    if (h->target != ELEMENT_NONE && !appendf(buf, cap, &n, "hint=%s,%d\n", g_elements[h->target].id, h->level))
         return 0;
 
     uint32_t crc = save_crc32(buf, n);
@@ -122,10 +138,54 @@ static void parse_workspace(char* list, const GameState* g, Workspace* ws)
     }
 }
 
+static void parse_recipes(char* list, GameState* g)
+{
+    while (list) {
+        char* sep = strchr(list, ',');
+        if (sep)
+            *sep = '\0';
+        char* tok = trim(list);
+        char* plus = strchr(tok, '+');
+        if (plus) {
+            *plus = '\0';
+            int i = element_recipe_index(element_find(trim(tok)), element_find(trim(plus + 1)));
+            if (i >= 0 && game_has(g, g_recipes[i].result))
+                game_mark_recipe(g, i);
+        }
+        list = sep ? sep + 1 : NULL;
+    }
+}
+
+static void parse_hints(char* value, HintState* h)
+{
+    char* end;
+    long banked = strtol(value, &end, 10);
+    if (*end != ',')
+        return;
+    long disc = strtol(end + 1, &end, 10);
+    if (*end != ',')
+        return;
+    long secs = strtol(end + 1, &end, 10);
+    h->banked = (int)banked;
+    h->disc_progress = (int)disc;
+    h->time_progress = (float)secs;
+}
+
+static void parse_hint_target(char* value, HintState* h)
+{
+    char* comma = strchr(value, ',');
+    if (!comma)
+        return;
+    *comma = '\0';
+    h->target = element_find(trim(value));
+    h->level = (int)strtol(comma + 1, NULL, 10);
+}
+
 bool save_parse(const char* text, size_t len, SaveData* out)
 {
     game_clear(&out->game);
     ws_clear(&out->ws);
+    hints_new(&out->hints);
     if (!text || len == 0 || len > SAVE_MAX_FILE)
         return false;
 
@@ -162,7 +222,9 @@ bool save_parse(const char* text, size_t len, SaveData* out)
         goto done;
 
     // key=value lines between the header and the crc line
+    // Lists that refer to discoveries are parsed after them, whatever the line order.
     char* ws_list = NULL;
+    char* recipe_list = NULL;
     *crc_nl = '\0';
     for (char* line = body; line && *line;) {
         char* nl = strchr(line, '\n');
@@ -172,16 +234,28 @@ bool save_parse(const char* text, size_t len, SaveData* out)
         if (eq) {
             *eq = '\0';
             char* key = trim(line);
+            char* value = trim(eq + 1);
             if (strcmp(key, "discovered") == 0)
-                parse_discovered(eq + 1, &out->game);
+                parse_discovered(value, &out->game);
+            else if (strcmp(key, "recipes") == 0)
+                recipe_list = value;
             else if (strcmp(key, "workspace") == 0)
-                ws_list = eq + 1;  // after discoveries, whatever the line order
+                ws_list = value;
+            else if (strcmp(key, "hints") == 0)
+                parse_hints(value, &out->hints);
+            else if (strcmp(key, "hint") == 0)
+                parse_hint_target(value, &out->hints);
         }
         line = nl ? nl + 1 : NULL;
     }
     game_ensure_base(&out->game);
+    if (recipe_list)
+        parse_recipes(recipe_list, &out->game);
+    else
+        game_backfill_recipes(&out->game);  // save from before recipes were tracked
     if (ws_list)
         parse_workspace(ws_list, &out->game, &out->ws);
+    hints_validate(&out->hints, &out->game);
     ok = true;
 
 done:
@@ -189,6 +263,7 @@ done:
     if (!ok) {
         game_clear(&out->game);
         ws_clear(&out->ws);
+        hints_new(&out->hints);
     }
     return ok;
 }
@@ -247,7 +322,8 @@ bool save_write_file(const char* path, const SaveData* d)
     if (!with_suffix(tmp, path, ".tmp"))
         return false;
 
-    size_t cap = (size_t)ELEMENT_COUNT * (MAX_TOKEN + 1) + (size_t)WS_MAX_ITEMS * (MAX_TOKEN + 24) + 256;
+    size_t cap = (size_t)ELEMENT_COUNT * (MAX_TOKEN + 1) + (size_t)RECIPE_COUNT * (2 * MAX_TOKEN + 2) +
+                 (size_t)WS_MAX_ITEMS * (MAX_TOKEN + 24) + 512;
     char* buf = malloc(cap);
     if (!buf)
         return false;

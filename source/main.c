@@ -1,15 +1,19 @@
 // Aetherium3DS - main loop.
-// Top screen: progress and discoveries (ui_top.c).
+// Top screen: progress, discoveries and hints (ui_top.c).
 // Bottom screen: workspace + tray with drag & drop and a button cursor (play.c).
-// Progress is saved to the SD card (save.c) on every new discovery, every
-// WS_SAVE_DELAY seconds after the workspace changes, and when suspended or closed.
+// Encyclopedia: both screens (book.c). START menu: menu.c.
+// Progress is saved to the SD card (save.c) on every new discovery or recipe,
+// when a hint is used, WS_SAVE_DELAY seconds after the workspace changes, and
+// when the app is suspended or closed.
 #include <3ds.h>
 #include <citro2d.h>
 #include <stdio.h>
 
+#include "book.h"
 #include "colors.h"
 #include "game.h"
 #include "gfx.h"
+#include "hints.h"
 #include "menu.h"
 #include "play.h"
 #include "save.h"
@@ -20,20 +24,28 @@
 #define SAVE_PATH     "sdmc:/3ds/Aetherium3DS/save.dat"
 
 static GameState s_game;
-static SaveData s_save;        // scratch for loading/saving (too big for the stack)
-static int s_saved_count = -1; // discoveries in the last successful save
+static HintState s_hints;
+static SaveData s_save;          // scratch for loading/saving (too big for the stack)
+static int s_saved_count = -1;   // discoveries in the last successful save
+static int s_saved_recipes = -1; // found recipes in the last successful save
+static int s_seen_count;         // discoveries already credited to the hint system
 static bool s_ws_dirty;
+static bool s_hints_dirty;
 static float s_since_save;
 static bool s_save_warned;
 static aptHookCookie s_apt_hook;
 
+// --- Saving --------------------------------------------------------------------------
 static void save_now(void)
 {
     s_save.game = s_game;
+    s_save.hints = s_hints;
     play_snapshot_workspace(&s_save.ws);
     if (save_write_file(SAVE_PATH, &s_save)) {
         s_saved_count = s_game.count;
+        s_saved_recipes = s_game.recipes_found;
         s_ws_dirty = false;
+        s_hints_dirty = false;
         s_save_warned = false;
     } else if (!s_save_warned) {
         ui_top_toast("Could not save to the SD card.");
@@ -42,10 +54,15 @@ static void save_now(void)
     s_since_save = 0;
 }
 
+static bool progress_unsaved(void)
+{
+    return s_game.count != s_saved_count || s_game.recipes_found != s_saved_recipes || s_hints_dirty;
+}
+
 static void save_if_needed(void)
 {
     s_ws_dirty |= play_take_dirty();
-    if (s_game.count != s_saved_count || s_ws_dirty)
+    if (progress_unsaved() || s_ws_dirty || s_since_save > 0)  // time counts towards hints too
         save_now();
 }
 
@@ -56,21 +73,31 @@ static void on_apt_event(APT_HookType hook, void* param)
         save_if_needed();
 }
 
+// --- Game lifecycle ---------------------------------------------------------------------
+static void init_screens(const Workspace* ws)
+{
+    play_init(&s_game, ws, &s_hints);
+    ui_top_init(&s_game, &s_hints);
+    book_init(&s_game, &s_hints);
+    s_seen_count = s_game.count;
+}
+
 static void start_game(void)
 {
     SaveStatus status = save_read_file(SAVE_PATH, &s_save);
     if (status == SAVE_OK) {
         s_game = s_save.game;
-        play_init(&s_game, &s_save.ws);
-        ui_top_init(&s_game);
+        s_hints = s_save.hints;
+        init_screens(&s_save.ws);
         ui_top_show_latest(s_game.order[s_game.count - 1]);
         ui_top_toast("Welcome back! %d of %d elements discovered.", s_game.count, ELEMENT_COUNT);
         s_saved_count = s_game.count;
+        s_saved_recipes = s_game.recipes_found;
         return;
     }
     game_new(&s_game);
-    play_init(&s_game, NULL);
-    ui_top_init(&s_game);
+    hints_new(&s_hints);
+    init_screens(NULL);
     s_saved_count = -1;  // write the first save straight away
     if (status == SAVE_CORRUPT)
         ui_top_toast("Save damaged: new game started (old file kept as .bak).");
@@ -79,12 +106,53 @@ static void start_game(void)
 static void new_game(void)
 {
     game_new(&s_game);
-    play_init(&s_game, NULL);
-    ui_top_init(&s_game);
+    hints_new(&s_hints);
+    init_screens(NULL);
     save_now();
     ui_top_toast("A fresh start. Good luck!");
 }
 
+// --- Hints -------------------------------------------------------------------------------
+static void use_hint(void)
+{
+    HintResult r = hints_use(&s_hints, &s_game);
+    ElementId a, b;
+    switch (r) {
+    case HINT_NEW:
+    case HINT_UPGRADED:
+    case HINT_REPEAT:
+        if (hints_recipe(&s_hints, &s_game, &a, &b))
+            ui_top_show_hint(s_hints.target, a, s_hints.level >= 2 ? b : ELEMENT_NONE);
+        if (r == HINT_REPEAT && s_hints.level == 1)
+            ui_top_toast("No hints left to show the rest. More come with discoveries.");
+        if (r != HINT_REPEAT)
+            s_hints_dirty = true;
+        break;
+    case HINT_EMPTY:
+        ui_top_toast("No hints left. You earn one every %d discoveries or %d minutes.",
+                     HINT_PER_DISCOVERIES, (int)(HINT_PLAY_SECONDS / 60));
+        break;
+    case HINT_ALL_FOUND:
+        ui_top_toast("There is nothing new to make right now.");
+        break;
+    }
+}
+
+static void track_hint_progress(float dt)
+{
+    int earned = 0;
+    if (s_game.count != s_seen_count) {
+        earned += hints_on_discoveries(&s_hints, &s_game, s_game.count - s_seen_count);
+        s_seen_count = s_game.count;
+    }
+    earned += hints_update(&s_hints, dt);
+    if (earned > 0) {
+        ui_top_toast("You earned a hint! Press Y (or tap Hint) to use it.");
+        s_hints_dirty = true;
+    }
+}
+
+// --- Main ----------------------------------------------------------------------------------
 static int fatal(const char* msg)
 {
     consoleInit(GFX_TOP, NULL);
@@ -120,26 +188,44 @@ int main(void)
         while (!quit && aptMainLoop()) {
             hidScanInput();
             u32 down = hidKeysDown(), held = hidKeysHeld(), up = hidKeysUp();
+            bool paused = false;
 
             if (menu_is_open()) {
+                paused = true;
                 switch (menu_input(down)) {
                 case MENU_NEW_GAME: new_game(); break;
                 case MENU_QUIT:     quit = true; break;
                 default:            break;
                 }
+            } else if (book_is_open()) {
+                ElementId placed;
+                if (book_input(down, held, up, &placed) == BOOK_PLACE)
+                    play_place_element(placed);
             } else if (down & KEY_START) {
                 play_cancel();
                 menu_open();
+            } else if (down & KEY_X) {
+                play_cancel();
+                book_open();
+            } else if (down & KEY_Y) {
+                use_hint();
             } else {
-                play_input(down, held, up);
+                switch (play_input(down, held, up)) {
+                case PLAY_OPEN_BOOK: play_cancel(); book_open(); break;
+                case PLAY_USE_HINT:  use_hint(); break;
+                default:             break;
+                }
             }
+
             play_update(FRAME_DT);
             ui_top_update(FRAME_DT);
+            book_update(FRAME_DT);
+            track_hint_progress(paused ? 0 : FRAME_DT);
 
             // Autosave
             s_since_save += FRAME_DT;
             s_ws_dirty |= play_take_dirty();
-            if (s_game.count != s_saved_count || (s_ws_dirty && s_since_save >= WS_SAVE_DELAY))
+            if (progress_unsaved() || (s_ws_dirty && s_since_save >= WS_SAVE_DELAY))
                 save_now();
 
             C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
@@ -147,11 +233,17 @@ int main(void)
 
             C2D_TargetClear(top, C_TOP_B);
             C2D_SceneBegin(top);
-            ui_top_draw();
+            if (book_is_open())
+                book_draw_top();
+            else
+                ui_top_draw();
 
             C2D_TargetClear(bottom, C_WORK);
             C2D_SceneBegin(bottom);
-            play_draw();
+            if (book_is_open())
+                book_draw_bottom();
+            else
+                play_draw();
             menu_draw();
 
             C3D_FrameEnd(0);

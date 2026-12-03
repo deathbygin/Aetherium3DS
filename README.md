@@ -62,6 +62,8 @@ Open `Aetherium3DS.3dsx` in Azahar (File → Load File), or copy it to `sdmc:/3d
 | A | Grab or drop at the cursor (A twice on the tray places the element) |
 | B | Cancel a cursor grab |
 | L / R, or tap ‹ › | Change tray page |
+| X, or tap Encyclopedia | Open the Encyclopedia (D-pad browse, A place, Y sort, B close) |
+| Y, or tap Hint | Use a hint |
 | START | Menu: Resume, Start over, Save & quit |
 
 Progress is saved automatically to `sdmc:/3ds/Aetherium3DS/save.dat`. In Azahar, that is
@@ -76,6 +78,9 @@ Progress is saved automatically to `sdmc:/3ds/Aetherium3DS/save.dat`. In Azahar,
 | `workspace.c` | Items on the workspace: add, remove, hit-test, spawn spots (plain C, tested) |
 | `elements.c` + generated `elements_*` | Element database and recipe lookup (plain C, tested) |
 | `save.c` | Save file format, CRC, atomic writes, corruption recovery (plain C, tested) |
+| `hints.c` | Hint earning, targets and levels (plain C, tested) |
+| `codex.c` | Encyclopedia ordering and found-recipe queries (plain C, tested) |
+| `book.c` | Encyclopedia screen (grid + detail view) |
 | `menu.c` | START menu |
 | `play.c` | Bottom screen: tray, drag & drop, cursor, drop resolution |
 | `ui_top.c` | Top screen: progress, discovery panel, messages |

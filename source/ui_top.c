@@ -9,18 +9,20 @@
 #define TOAST_TIME 2.8f
 #define POP_TIME   0.4f
 
-typedef enum { TOP_WELCOME, TOP_NEW, TOP_KNOWN, TOP_LATEST } TopMode;
+typedef enum { TOP_WELCOME, TOP_NEW, TOP_KNOWN, TOP_LATEST, TOP_HINT } TopMode;
 
 static const GameState* s_game;
+static const HintState* s_hints;
 static TopMode s_mode = TOP_WELCOME;
 static ElementId s_result, s_a, s_b;
 static float s_anim;  // seconds since the panel changed
 static char s_toast[96];
 static float s_toast_t;
 
-void ui_top_init(const GameState* g)
+void ui_top_init(const GameState* g, const HintState* h)
 {
     s_game = g;
+    s_hints = h;
     s_mode = TOP_WELCOME;
     s_anim = 0;
     s_toast_t = 0;
@@ -61,6 +63,37 @@ void ui_top_show_latest(ElementId e)
     s_a = a;
     s_b = b;
     s_anim = 0;
+}
+
+void ui_top_show_hint(ElementId target, ElementId a, ElementId b)
+{
+    s_mode = TOP_HINT;
+    s_result = target;
+    s_a = a;
+    s_b = b;
+    s_anim = 0;
+}
+
+static void draw_hint(void)
+{
+    const ElementInfo* e = &g_elements[s_result];
+    float icx = 72, icy = 122;
+    gfx_text(200, 46, 13, C_GOLD, TEXT_CENTER, "HINT");
+    float pulse = 0.5f + 0.5f * sinf(s_anim * 3.0f);
+    gfx_icon_silhouette(s_result, icx, icy, 2.0f,
+                        RGB((u8)(62 + 30 * pulse), (u8)(56 + 26 * pulse), (u8)(110 + 40 * pulse)));
+    gfx_text(icx, icy - 12, 22, C_GOLD, TEXT_CENTER, "?");
+
+    float x = 124;
+    gfx_text(x, 64, 13, C_TEXT_DIM, TEXT_LEFT, "You can make");
+    gfx_text(x, 80, 24, C_TEXT, TEXT_LEFT, "%s", e->name);
+    gfx_text(x, 116, 13, C_TEXT_DIM, TEXT_LEFT, "Try combining:");
+    if (s_b != ELEMENT_NONE)
+        gfx_text(x, 134, 16, C_RECIPE, TEXT_LEFT, "%s + %s", g_elements[s_a].name, g_elements[s_b].name);
+    else
+        gfx_text(x, 134, 16, C_RECIPE, TEXT_LEFT, "%s + ?", g_elements[s_a].name);
+    if (s_b == ELEMENT_NONE)
+        gfx_text(x, 166, 11, C_TEXT_HINT, TEXT_LEFT, "Use another hint to see the whole recipe.");
 }
 
 void ui_top_update(float dt)
@@ -145,6 +178,8 @@ void ui_top_draw(void)
     gfx_panel(20, 38, 360, 170, C_PANEL, C_PANEL_LN);
     if (s_mode == TOP_WELCOME)
         draw_welcome();
+    else if (s_mode == TOP_HINT)
+        draw_hint();
     else
         draw_result();
 
@@ -153,6 +188,7 @@ void ui_top_draw(void)
         gfx_text(200, 218, 13, RGBA(238, 214, 150, a), TEXT_CENTER, "%s", s_toast);
     } else {
         gfx_text(200, 220, 11, C_TEXT_HINT, TEXT_CENTER,
-                 "Touch: drag to combine    A: grab/drop   B: cancel   L/R: tray   START: menu");
+                 "A: grab/drop   B: cancel   X: encyclopedia   Y: hint (%d)   START: menu",
+                 s_hints ? s_hints->banked : 0);
     }
 }

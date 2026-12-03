@@ -64,6 +64,17 @@ void gfx_icon_centered(size_t index, float cx, float cy, float scale)
     gfx_icon(index, cx - half, cy - half, scale);
 }
 
+void gfx_icon_silhouette(size_t index, float cx, float cy, float scale, u32 color)
+{
+    if (index >= gfx_icon_count())
+        return;
+    C2D_Image img = C2D_SpriteSheetGetImage(s_icons, index);
+    C2D_ImageTint tint;
+    C2D_PlainImageTint(&tint, color, 1.0f);
+    float half = ICON_SIZE * scale / 2;
+    C2D_DrawImageAt(img, (int)(cx - half), (int)(cy - half), 0.5f, &tint, scale, scale);
+}
+
 void gfx_text(float x, float y, float size, u32 color, int align, const char* fmt, ...)
 {
     char str[256];
