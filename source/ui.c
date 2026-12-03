@@ -469,3 +469,129 @@ void ui_dialog(float x, float y, float w, float h)
     gfx_triangle(cx - 6, y + 2, cx, y, cx, y + 4, T_SEAL_LIGHT);
     gfx_triangle(cx + 6, y + 2, cx, y, cx, y + 4, T_SEAL_LIGHT);
 }
+
+// --- Weaving ---------------------------------------------------------------------------
+
+void ui_textbox(int id, float x, float y, float w, float h, const char* text, bool placeholder)
+{
+    x = (int)x, y = (int)y, w = (int)w, h = (int)h;
+    CtlState* c = track(id, x, y, w, h, false, true);
+    float p = press_of(c);
+    gfx_rrect(x, y + 1, w, h, T_R_SLOT, T_SHADOW_SOFT);
+    gfx_rrect(x, y, w, h, T_R_SLOT, T_PARCH_RIM);
+    gfx_rrect(x + 1, y + 1, w - 2, h - 2, T_R_SLOT - 1, lerp_color(T_PARCH, T_PARCH_EDGE, p * 0.6f));
+    gfx_rect(x + T_R_SLOT, y + 1, w - 2 * T_R_SLOT, 2, T_PARCH_EDGE);
+    gfx_text_wrap(x + 10, y + 6, 12, placeholder ? T_INK_DIM : T_INK, w - 20, text);
+}
+
+// Tool pictures, 10 x 10, drawn at 2x. Keys: k outline, w light, y yellow, p pink,
+// b blue, g graphite; space is clear.
+static const char* const GLYPHS[UI_GLYPH_COUNT][10] = {
+    [UI_GLYPH_PENCIL] = {
+        "       kk ",
+        "      kppk",
+        "     kyypk",
+        "    kyyyk ",
+        "   kyyyk  ",
+        "  kyyyk   ",
+        " kwyyk    ",
+        " kwwk     ",
+        " kgk      ",
+        "  k       ",
+    },
+    [UI_GLYPH_ERASER] = {
+        "          ",
+        "          ",
+        " kkkkkkkk ",
+        "kppppbbbbk",
+        "kppppbbbbk",
+        "kppppbbbbk",
+        "kppppbbbbk",
+        " kkkkkkkk ",
+        "          ",
+        "          ",
+    },
+    [UI_GLYPH_FILL] = {
+        "   kkk    ",
+        "  k   k   ",
+        " kkkkkkkk ",
+        " kbbbbbbkb",
+        " kwwwwwwkb",
+        " kwwwwwwk ",
+        "  kwwwwk b",
+        "  kwwwwk  ",
+        "   kkkk   ",
+        "          ",
+    },
+    [UI_GLYPH_PICKER] = {
+        "       kk ",
+        "      kkkk",
+        "     kkkkk",
+        "    kwkkk ",
+        "   kwwk   ",
+        "  kwwk    ",
+        " kwwk     ",
+        " kbk      ",
+        "  b       ",
+        "  b       ",
+    },
+    [UI_GLYPH_UNDO] = {
+        "          ",
+        "   w      ",
+        "  ww      ",
+        " wwwwwww  ",
+        "  ww    w ",
+        "   w    w ",
+        "        w ",
+        "     www  ",
+        "          ",
+        "          ",
+    },
+};
+
+void ui_glyph(int glyph, float x, float y, bool dim)
+{
+    bool mirror = glyph == UI_GLYPH_REDO;
+    if (mirror)
+        glyph = UI_GLYPH_UNDO;
+    if (glyph < 0 || glyph >= UI_GLYPH_COUNT || !GLYPHS[glyph][0])
+        return;
+    x = (int)x, y = (int)y;
+    for (int r = 0; r < 10; r++)
+        for (int col = 0; col < 10; col++) {
+            u32 c;
+            switch (GLYPHS[glyph][r][col]) {
+            case 'k': c = T_OUTLINE; break;
+            case 'w': c = T_CREAM; break;
+            case 'y': c = T_TOOL_YELLOW; break;
+            case 'p': c = T_TOOL_PINK; break;
+            case 'b': c = T_TOOL_BLUE; break;
+            case 'g': c = T_TOOL_GRAPHITE; break;
+            default:  continue;
+            }
+            if (dim)
+                c = with_alpha(c, 0.35f);
+            gfx_rect(x + 2 * (mirror ? 9 - col : col), y + 2 * r, 2, 2, c);
+        }
+}
+
+void ui_swatch(int id, float x, float y, float size, u32 color, bool selected)
+{
+    x = (int)x, y = (int)y, size = (int)size;
+    track(id, x, y, size, size, false, true);
+    gfx_rect(x, y, size, size, T_OUTLINE);
+    gfx_rect(x + 1, y + 1, size - 2, size - 2, color);
+    if (selected) {
+        gfx_rrect_line(x - 3, y - 3, size + 6, size + 6, 3, 2, T_BRASS_LIGHT);
+        gfx_rrect_line(x - 1, y - 1, size + 2, size + 2, 1, 1, T_OUTLINE);
+    }
+}
+
+void ui_checker(float x, float y, float w, float h, float cell)
+{
+    for (int r = 0; r * cell < h; r++)
+        for (int c = 0; c * cell < w; c++) {
+            float cw = (c + 1) * cell > w ? w - c * cell : cell, ch = (r + 1) * cell > h ? h - r * cell : cell;
+            gfx_rect(x + c * cell, y + r * cell, cw, ch, (r + c) & 1 ? T_CHECK_DARK : T_CHECK_LIGHT);
+        }
+}

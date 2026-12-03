@@ -10,10 +10,10 @@
 #define BTN_X   70
 #define BTN_W   180
 #define BTN_H   22
-#define BTN_Y0  54
-#define BTN_DY  27
+#define BTN_Y0  50
+#define BTN_DY  24
 
-typedef enum { ITEM_ACTION, ITEM_MUSIC, ITEM_SOUNDS, ITEM_MOTION } ItemKind;
+typedef enum { ITEM_ACTION, ITEM_MUSIC, ITEM_SOUNDS, ITEM_MOTION, ITEM_WEAVE } ItemKind;
 
 typedef struct {
     const char* label;
@@ -26,6 +26,7 @@ static const MenuItem MAIN_ITEMS[] = {
     { "Music", ITEM_MUSIC, MENU_NONE },
     { "Sounds", ITEM_SOUNDS, MENU_NONE },
     { "Reduce motion", ITEM_MOTION, MENU_NONE },
+    { "Weave prompt", ITEM_WEAVE, MENU_NONE },
     { "Start over", ITEM_ACTION, MENU_NEW_GAME },
     { "Save & quit", ITEM_ACTION, MENU_QUIT },
 };
@@ -35,7 +36,7 @@ static const MenuItem CONFIRM_ITEMS[] = {
 };
 #define MAIN_COUNT    ((int)(sizeof(MAIN_ITEMS) / sizeof(MAIN_ITEMS[0])))
 #define CONFIRM_COUNT ((int)(sizeof(CONFIRM_ITEMS) / sizeof(CONFIRM_ITEMS[0])))
-#define START_OVER    4  // index of "Start over" in MAIN_ITEMS
+#define START_OVER    5  // index of "Start over" in MAIN_ITEMS
 
 static bool s_open;
 static bool s_confirm;
@@ -81,11 +82,12 @@ static int* volume_of(const MenuItem* it)
 }
 
 // Steps a volume row by delta (in VOLUME_STEP units); wrap lets A cycle 100 -> 0.
-// Any step flips the Reduce motion row.
+// Any step flips a toggle row (Reduce motion, Weave prompt).
 static MenuAction adjust(int i, int delta, bool wrap)
 {
-    if (items()[i].kind == ITEM_MOTION) {
-        s_settings->reduce_motion = !s_settings->reduce_motion;
+    if (items()[i].kind == ITEM_MOTION || items()[i].kind == ITEM_WEAVE) {
+        int* flag = items()[i].kind == ITEM_MOTION ? &s_settings->reduce_motion : &s_settings->weave_prompt;
+        *flag = !*flag;
         audio_play(SFX_CLICK);
         return MENU_SETTINGS;
     }
@@ -222,6 +224,8 @@ void menu_draw(void)
             draw_volume(y, sel, it->label, *v);
         } else if (it->kind == ITEM_MOTION) {
             draw_toggle(y, sel, it->label, s_settings->reduce_motion);
+        } else if (it->kind == ITEM_WEAVE) {
+            draw_toggle(y, sel, it->label, s_settings->weave_prompt);
         } else {
             int flags = (sel ? UI_FOCUS : 0) | (it->action == MENU_NEW_GAME ? UI_DANGER : 0);
             ui_button(UI_ID_MENU0 + i, BTN_X, y, BTN_W, BTN_H, it->label, 14, flags);

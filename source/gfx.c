@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "elements.h"
 #include "pxfont_glyphs.h"
 
 // Text at or below this size uses the pixel font (crisp at 1:1); larger text
@@ -20,6 +21,14 @@ static C2D_TextBuf s_textBuf;
 static C2D_SpriteSheet s_font;
 static C2D_SpriteSheet s_art;
 static C2D_SpriteSheet s_logo;
+
+// Woven elements' sprites: one 512x512 texture of 16x16 cells, each 32x32.
+#define WOVEN_TEX     512
+#define WOVEN_COLS    (WOVEN_TEX / WOVEN_CELL)
+#define WOVEN_CELL    32
+static C3D_Tex s_woven;
+static bool s_woven_ok;
+static Tex3DS_SubTexture s_woven_sub[WOVEN_MAX];
 
 bool gfx_init(void)
 {
@@ -49,6 +58,22 @@ bool gfx_init(void)
     if (!s_logo)
         return false;
 
+    s_woven_ok = C3D_TexInit(&s_woven, WOVEN_TEX, WOVEN_TEX, GPU_RGBA8);
+    if (s_woven_ok) {
+        C3D_TexSetFilter(&s_woven, GPU_NEAREST, GPU_NEAREST);
+        memset(s_woven.data, 0, s_woven.size);
+        C3D_TexFlush(&s_woven);
+        for (int i = 0; i < WOVEN_MAX; i++) {
+            Tex3DS_SubTexture* t = &s_woven_sub[i];
+            int cx = (i % WOVEN_COLS) * WOVEN_CELL, cy = (i / WOVEN_COLS) * WOVEN_CELL;
+            t->width = t->height = WOVEN_CELL;
+            t->left = (float)cx / WOVEN_TEX;
+            t->right = (float)(cx + WOVEN_CELL) / WOVEN_TEX;
+            t->top = 1.0f - (float)cy / WOVEN_TEX;
+            t->bottom = 1.0f - (float)(cy + WOVEN_CELL) / WOVEN_TEX;
+        }
+    }
+
     s_textBuf = C2D_TextBufNew(TEXT_BUF_GLYPHS);
     return s_textBuf != NULL;
 }
@@ -59,6 +84,9 @@ void gfx_exit(void)
         C2D_TextBufDelete(s_textBuf);
     if (s_icons)
         C2D_SpriteSheetFree(s_icons);
+    if (s_woven_ok)
+        C3D_TexDelete(&s_woven);
+    s_woven_ok = false;
     if (s_font)
         C2D_SpriteSheetFree(s_font);
     if (s_art)
@@ -82,11 +110,42 @@ size_t gfx_icon_count(void)
     return s_icons ? C2D_SpriteSheetCount(s_icons) : 0;
 }
 
+void gfx_woven_set(int i, const uint32_t* px)
+{
+    if (!s_woven_ok || i < 0 || i >= WOVEN_MAX)
+        return;
+    // GPU textures are stored in 8x8 tiles, Morton order within each tile.
+    u32* data = (u32*)s_woven.data;
+    int ox = (i % WOVEN_COLS) * WOVEN_CELL, oy = (i / WOVEN_COLS) * WOVEN_CELL;
+    for (int y = 0; y < WOVEN_CELL; y++)
+        for (int x = 0; x < WOVEN_CELL; x++) {
+            int tx = ox + x, ty = oy + y;
+            u32 m = (tx & 1) | ((ty & 1) << 1) | ((tx & 2) << 1) | ((ty & 2) << 2) | ((tx & 4) << 2) | ((ty & 4) << 3);
+            u32 idx = (((ty >> 3) * (WOVEN_TEX >> 3) + (tx >> 3)) << 6) + m;
+            data[idx] = px[y * WOVEN_CELL + x];
+        }
+    C3D_TexFlush(&s_woven);
+}
+
+static bool icon_image(size_t index, C2D_Image* img)
+{
+    if (index < gfx_icon_count()) {
+        *img = C2D_SpriteSheetGetImage(s_icons, index);
+        return true;
+    }
+    if (s_woven_ok && element_is_woven((ElementId)index)) {
+        img->tex = &s_woven;
+        img->subtex = &s_woven_sub[woven_index((ElementId)index)];
+        return true;
+    }
+    return false;
+}
+
 void gfx_icon(size_t index, float x, float y, float scale)
 {
-    if (index >= gfx_icon_count())
+    C2D_Image img;
+    if (!icon_image(index, &img))
         return;
-    C2D_Image img = C2D_SpriteSheetGetImage(s_icons, index);
     // Integer positions keep texels aligned to screen pixels.
     C2D_DrawImageAt(img, (int)x, (int)y, 0.5f, NULL, scale, scale);
 }
@@ -99,9 +158,9 @@ void gfx_icon_centered(size_t index, float cx, float cy, float scale)
 
 void gfx_icon_silhouette(size_t index, float cx, float cy, float scale, u32 color)
 {
-    if (index >= gfx_icon_count())
+    C2D_Image img;
+    if (!icon_image(index, &img))
         return;
-    C2D_Image img = C2D_SpriteSheetGetImage(s_icons, index);
     C2D_ImageTint tint;
     C2D_PlainImageTint(&tint, color, 1.0f);
     float half = ICON_SIZE * scale / 2;
@@ -382,4 +441,15 @@ float gfx_logo(int index, float cx, float y)
     C2D_Image img = C2D_SpriteSheetGetImage(s_logo, index);
     C2D_DrawImageAt(img, (int)(cx - img.subtex->width / 2), (int)y, 0.5f, NULL, 1.0f, 1.0f);
     return img.subtex->height;
+}
+
+void gfx_icon_fade(size_t index, float cx, float cy, float scale, float alpha)
+{
+    C2D_Image img;
+    if (alpha <= 0 || !icon_image(index, &img))
+        return;
+    C2D_ImageTint tint;
+    C2D_AlphaImageTint(&tint, alpha > 1 ? 1 : alpha);
+    float half = ICON_SIZE * scale / 2;
+    C2D_DrawImageAt(img, (int)(cx - half), (int)(cy - half), 0.5f, &tint, scale, scale);
 }

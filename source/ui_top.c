@@ -10,7 +10,7 @@
 #define TOAST_TIME 2.8f
 #define POP_TIME   0.4f
 
-typedef enum { TOP_WELCOME, TOP_NEW, TOP_KNOWN, TOP_LATEST, TOP_HINT, TOP_TOUCHED } TopMode;
+typedef enum { TOP_WELCOME, TOP_NEW, TOP_KNOWN, TOP_LATEST, TOP_HINT, TOP_TOUCHED, TOP_WOVEN } TopMode;
 
 static const GameState* s_game;
 static const HintState* s_hints;
@@ -44,11 +44,13 @@ void ui_top_toast(const char* fmt, ...)
 void ui_top_on_combine(CombineOutcome outcome, ElementId a, ElementId b, ElementId result)
 {
     if (outcome == COMBINE_NOTHING) {
-        ui_top_toast("%s + %s: nothing happens.", g_elements[a].name, g_elements[b].name);
+        ui_top_toast("%s + %s: nothing happens.", element_name(a), element_name(b));
         return;
     }
-    s_gain = (s_gain_t > 0 ? s_gain : 0) + (outcome == COMBINE_NEW ? AETHER_NEW : AETHER_KNOWN);
-    s_gain_t = GAIN_TIME;
+    if (outcome != COMBINE_WOVEN) {  // woven elements earn no Aether
+        s_gain = (s_gain_t > 0 ? s_gain : 0) + (outcome == COMBINE_NEW ? AETHER_NEW : AETHER_KNOWN);
+        s_gain_t = GAIN_TIME;
+    }
     s_mode = outcome == COMBINE_NEW ? TOP_NEW : TOP_KNOWN;
     s_result = result;
     s_a = a;
@@ -58,17 +60,29 @@ void ui_top_on_combine(CombineOutcome outcome, ElementId a, ElementId b, Element
         ui_top_toast("Every element discovered - for now!");
 }
 
+void ui_top_on_woven(ElementId e, ElementId a, ElementId b)
+{
+    s_mode = TOP_WOVEN;
+    s_result = e;
+    s_a = a;
+    s_b = b;
+    s_anim = 0;
+}
+
 void ui_top_on_touch(ElementId e)
 {
-    if (!element_valid(e))
+    if (!element_info(e))
         return;
-    if ((s_mode == TOP_NEW || s_mode == TOP_TOUCHED) && s_result == e)
+    if ((s_mode == TOP_NEW || s_mode == TOP_WOVEN || s_mode == TOP_TOUCHED) && s_result == e)
         return;  // already showing it (a new discovery keeps its banner)
     int r;
     s_mode = TOP_TOUCHED;
     s_result = e;
     s_a = s_b = ELEMENT_NONE;  // a base element: no recipe
-    if (codex_found_recipes_for(s_game, e, &r, 1) > 0) {
+    if (element_is_woven(e)) {
+        s_a = s_game->woven[woven_index(e)].a;
+        s_b = s_game->woven[woven_index(e)].b;
+    } else if (codex_found_recipes_for(s_game, e, &r, 1) > 0) {
         s_a = recipe_a(r);
         s_b = recipe_b(r);
     }
@@ -111,9 +125,9 @@ static void draw_hint(void)
     gfx_text(x, 80, 24, T_INK, TEXT_LEFT, "%s", e->name);
     gfx_text(x, 116, 13, T_INK_DIM, TEXT_LEFT, "Try combining:");
     if (s_b != ELEMENT_NONE)
-        gfx_text(x, 134, 16, T_INK_RED, TEXT_LEFT, "%s + %s", g_elements[s_a].name, g_elements[s_b].name);
+        gfx_text(x, 134, 16, T_INK_RED, TEXT_LEFT, "%s + %s", element_name(s_a), element_name(s_b));
     else
-        gfx_text(x, 134, 16, T_INK_RED, TEXT_LEFT, "%s + ?", g_elements[s_a].name);
+        gfx_text(x, 134, 16, T_INK_RED, TEXT_LEFT, "%s + ?", element_name(s_a));
     if (s_b == ELEMENT_NONE)
         gfx_text(x, 166, 11, T_INK_DIM, TEXT_LEFT, "Use another hint to see the whole recipe.");
 }
@@ -161,18 +175,24 @@ static void draw_welcome(void)
 
 static void draw_result(void)
 {
-    const ElementInfo* e = &g_elements[s_result];
-    bool is_new = s_mode == TOP_NEW;
+    const ElementInfo* e = element_info(s_result);
+    bool woven = element_is_woven(s_result);
+    bool is_new = s_mode == TOP_NEW || s_mode == TOP_WOVEN;
     float icx = 72, icy = 122;
 
     if (is_new) {
-        gfx_text(200, 44, 13, T_INK_RED, TEXT_CENTER, "NEW DISCOVERY!");
         float glow = s_anim < 1.0f ? 1.0f : 0.6f;
         float spin = ui_motion() ? s_anim * 0.6f : 0;
-        draw_rays(icx, icy, 54, spin, T_RAYS_A((u8)(170 * glow)), T_RAYS_A(0));
+        if (s_mode == TOP_WOVEN) {
+            gfx_text(200, 44, 13, T_AETHER_INK, TEXT_CENTER, "NEWLY WOVEN!");
+            draw_rays(icx, icy, 54, spin, T_AETHER_GLOW_A((u8)(200 * glow)), T_AETHER_GLOW_A(0));
+        } else {
+            gfx_text(200, 44, 13, T_INK_RED, TEXT_CENTER, "NEW DISCOVERY!");
+            draw_rays(icx, icy, 54, spin, T_RAYS_A((u8)(170 * glow)), T_RAYS_A(0));
+        }
     } else if (s_mode != TOP_TOUCHED) {
-        gfx_text(200, 44, 12, T_INK_DIM, TEXT_CENTER,
-                 s_mode == TOP_LATEST ? "LATEST DISCOVERY" : "ALREADY DISCOVERED");
+        gfx_text(200, 44, 12, woven ? T_AETHER_INK : T_INK_DIM, TEXT_CENTER,
+                 woven ? "WOVEN ELEMENT" : s_mode == TOP_LATEST ? "LATEST DISCOVERY" : "ALREADY DISCOVERED");
     }
     ui_icon_disc(icx, icy);
 
@@ -185,14 +205,14 @@ static void draw_result(void)
     float x = 124;
     gfx_text(x, 62, 24, T_INK, TEXT_LEFT, "%s", e->name);
     ui_chip(x, 94, e->category);
-    if (s_a == ELEMENT_NONE)
-        gfx_text(x, 114, 13, T_INK_DIM, TEXT_LEFT, "A base element");
+    if (s_a == ELEMENT_NONE || s_b == ELEMENT_NONE)
+        gfx_text(x, 114, 13, woven ? T_AETHER_INK : T_INK_DIM, TEXT_LEFT, woven ? "Woven by you" : "A base element");
     else
-        gfx_text(x, 114, 13, T_INK_RED, TEXT_LEFT, "%s + %s", g_elements[s_a].name, g_elements[s_b].name);
+        gfx_text(x, 114, 13, T_INK_RED, TEXT_LEFT, "%s + %s", element_name(s_a), element_name(s_b));
     gfx_text_wrap(x, 136, 13, T_INK, 244, e->description);
 }
 
-void ui_top_draw(void)
+void ui_top_draw_header(void)
 {
     ui_desk();
     char note[32];
@@ -200,6 +220,11 @@ void ui_top_draw(void)
     ui_header("AETHERIUM", note, (float)s_game->count / ELEMENT_COUNT);
     float g = s_gain_t > 0 ? s_gain_t / GAIN_TIME : 0;
     ui_aether(LAYOUT_AETHER_X, LAYOUT_RIBBON_Y + 2, s_game->aether, g > 0.6f ? (g - 0.6f) / 0.4f : 0, s_gain, g);
+}
+
+void ui_top_draw(void)
+{
+    ui_top_draw_header();
 
     ui_card(TOP_CARD_X, TOP_CARD_Y, TOP_CARD_W, TOP_CARD_H, 0);
     if (s_mode == TOP_WELCOME)

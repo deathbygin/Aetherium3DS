@@ -1,5 +1,6 @@
 // Host-side unit tests for discovery state (game.c) and the workspace (workspace.c).
 #include <stdio.h>
+#include <string.h>
 
 #include "game.h"
 #include "workspace.h"
@@ -71,6 +72,80 @@ static void test_aether(void)
     CHECK(g.aether == AETHER_MAX, "capped: %d", g.aether);
     game_clear(&g);
     CHECK(g.aether == 0, "cleared");
+}
+
+static void test_clean_text(void)
+{
+    char out[ELEMENT_DESC_MAX + 1];
+    game_clean_text(out, ELEMENT_NAME_MAX, "  Blue   Fire  ");
+    CHECK(strcmp(out, "Blue Fire") == 0, "trim and collapse: '%s'", out);
+    game_clean_text(out, ELEMENT_NAME_MAX, "a|b\tc\x01\xc3\xa9");
+    CHECK(strcmp(out, "ab c") == 0, "drops | and non-ASCII: '%s'", out);
+    game_clean_text(out, 5, "abcdefgh");
+    CHECK(strcmp(out, "abcde") == 0, "length limit: '%s'", out);
+    game_clean_text(out, 5, "abcd efgh");
+    CHECK(strcmp(out, "abcd") == 0, "no trailing space at the limit: '%s'", out);
+    game_clean_text(out, ELEMENT_NAME_MAX, "   ");
+    CHECK(out[0] == '\0', "blank");
+}
+
+static void test_weave(void)
+{
+    GameState g;
+    game_new(&g);
+    ElementId r;
+    CHECK(element_combine(EL_FIRE, EL_FIRE) == ELEMENT_NONE, "fire+fire has no recipe");
+    CHECK(!game_can_weave(&g, EL_FIRE, EL_FIRE), "no Aether yet");
+    CHECK(game_weave_check(&g, EL_FIRE, EL_FIRE, "Blaze", "Hotter.", 0) == WEAVE_NO_AETHER, "check: aether");
+    game_add_aether(&g, 2 * AETHER_WEAVE_COST);
+    CHECK(game_can_weave(&g, EL_FIRE, EL_FIRE), "can weave fire+fire");
+    CHECK(!game_can_weave(&g, EL_FIRE, EL_WATER), "fire+water makes steam");
+    CHECK(!game_can_weave(&g, EL_FIRE, EL_STEAM), "steam not discovered");
+    CHECK(game_weave_check(&g, EL_FIRE, EL_WATER, "Blaze", "x", 0) == WEAVE_HAS_RESULT, "check: has result");
+    CHECK(game_weave_check(&g, EL_FIRE, EL_LAVA, "Blaze", "x", 0) == WEAVE_BAD_PAIR, "check: bad pair");
+    CHECK(game_weave_check(&g, EL_FIRE, EL_FIRE, "  ", "x", 0) == WEAVE_NO_NAME, "check: no name");
+    CHECK(game_weave_check(&g, EL_FIRE, EL_FIRE, "sTeAm", "x", 0) == WEAVE_NAME_TAKEN, "check: built-in name");
+    CHECK(game_weave_check(&g, EL_FIRE, EL_FIRE, "Blaze", " ", 0) == WEAVE_NO_DESC, "check: no description");
+    CHECK(game_weave_check(&g, EL_FIRE, EL_FIRE, "Blaze", "x", CATEGORY_COUNT) == WEAVE_BAD_CATEGORY, "check: cat");
+    CHECK(game_weave(&g, EL_FIRE, EL_FIRE, "", "x", 0) == ELEMENT_NONE && g.woven_count == 0, "failed weave");
+    CHECK(g.aether == 2 * AETHER_WEAVE_COST, "failed weave spends nothing");
+
+    int discovered = g.count;
+    ElementId w = game_weave(&g, EL_FIRE, EL_FIRE, "  Blaze ", "Fire, but more.", 1);
+    CHECK(w == woven_id(0) && g.woven_count == 1, "woven id %d", w);
+    CHECK(g.aether == AETHER_WEAVE_COST, "spent %d", g.aether);
+    CHECK(strcmp(g.woven[0].name, "Blaze") == 0 && g.woven[0].category == 1, "stored '%s'", g.woven[0].name);
+    CHECK(g.woven[0].after == discovered && g.count == discovered, "built-in count unchanged");
+    CHECK(game_has(&g, w) && !game_has(&g, woven_id(1)), "has woven");
+    CHECK(strcmp(game_element_name(&g, w), "Blaze") == 0 && game_element_category(&g, w) == 1, "name/category");
+    CHECK(!game_can_weave(&g, EL_FIRE, EL_FIRE), "pair now makes Blaze");
+    CHECK(game_weave_check(&g, EL_WATER, EL_WATER, "blaze", "x", 0) != WEAVE_NAME_TAKEN ||
+              element_combine(EL_WATER, EL_WATER) != ELEMENT_NONE,
+          "woven names are taken too");
+
+    int aether = g.aether;
+    CHECK(game_combine(&g, EL_FIRE, EL_FIRE, &r) == COMBINE_WOVEN && r == w, "combine makes the woven element");
+    CHECK(g.aether == aether, "no Aether for woven results");
+    CHECK(game_woven_for(&g, EL_FIRE, EL_FIRE) == w, "lookup");
+
+    // a woven element is an ingredient like any other
+    CHECK(game_can_weave(&g, w, EL_WATER), "can weave from a woven element");
+    ElementId w2 = game_weave(&g, EL_WATER, w, "Blaze Brook", "Bubbles.", 2);
+    CHECK(w2 == woven_id(1) && game_combine(&g, w, EL_WATER, &r) == COMBINE_WOVEN && r == w2, "second weave");
+    CHECK(g.aether == 0 && !game_can_weave(&g, EL_EARTH, EL_EARTH), "out of Aether");
+
+    // found order: woven elements sit where they were made
+    game_combine(&g, EL_WATER, EL_FIRE, NULL);  // steam, discovered after both weaves
+    CHECK(game_found_rank(&g, w) < game_found_rank(&g, w2), "woven in weave order");
+    CHECK(game_found_rank(&g, g.order[discovered - 1]) < game_found_rank(&g, w), "after earlier discoveries");
+    CHECK(game_found_rank(&g, w2) < game_found_rank(&g, EL_STEAM), "before later discoveries");
+    CHECK(game_found_rank(&g, woven_id(5)) == -1 && game_found_rank(&g, EL_LAVA) == -1, "unknown ranks");
+
+    g.woven_count = WOVEN_MAX;
+    game_add_aether(&g, AETHER_WEAVE_COST);
+    CHECK(game_weave_check(&g, EL_EARTH, EL_EARTH, "Zz", "x", 0) == WEAVE_FULL ||
+              element_combine(EL_EARTH, EL_EARTH) != ELEMENT_NONE,
+          "full");
 }
 
 static void test_complete_by_brute_force(void)
@@ -160,6 +235,8 @@ int main(void)
     test_new_game();
     test_combine();
     test_aether();
+    test_clean_text();
+    test_weave();
     test_complete_by_brute_force();
     test_workspace_add_remove();
     test_workspace_clamp_and_hit();

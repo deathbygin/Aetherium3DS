@@ -15,6 +15,9 @@ void ui_top_on_combine(CombineOutcome outcome, ElementId a, ElementId b, Element
 // with a recipe they found for it. A new discovery stays up until a different element is touched.
 void ui_top_on_touch(ElementId e);
 
+// Celebrates `e`, an element the player has just woven from a and b.
+void ui_top_on_woven(ElementId e, ElementId a, ElementId b);
+
 // Shows `e` as the latest discovery (used when a saved game is loaded).
 void ui_top_show_latest(ElementId e);
 
@@ -23,3 +26,5 @@ void ui_top_toast(const char* fmt, ...) __attribute__((format(printf, 1, 2)));
 
 void ui_top_update(float dt);
 void ui_top_draw(void);
+// Just the desk, header and Aether counter (for screens that draw their own card).
+void ui_top_draw_header(void);

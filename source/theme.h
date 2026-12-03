@@ -65,6 +65,16 @@
 #define T_AETHER_INK    RGB(86, 54, 152)      // the amount, on paper
 #define T_AETHER_GLOW_A(a) RGBA(196, 176, 255, (a))  // the gem's flash when Aether is earned
 
+// Weaving
+#define T_WEAVE_THREAD_A(a) RGBA(170, 130, 255, (a))  // threads and the rune circle
+#define T_WEAVE_FLASH_A(a)  RGBA(244, 238, 255, (a))  // the flash as the element forms
+#define T_CHECK_LIGHT   RGB(226, 216, 196)    // sprite editor: transparent pixels
+#define T_CHECK_DARK    RGB(204, 192, 170)
+#define T_TOOL_YELLOW   RGB(248, 176, 48)     // tool pictures
+#define T_TOOL_PINK     RGB(240, 154, 184)
+#define T_TOOL_BLUE     RGB(90, 140, 230)
+#define T_TOOL_GRAPHITE RGB(74, 68, 88)
+
 // --- Shape --------------------------------------------------------------------------------
 #define T_R_CARD        5   // corner radius of paper cards
 #define T_R_SLOT        8   // slots and wells

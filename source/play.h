@@ -13,6 +13,21 @@ typedef enum {
     PLAY_OPEN_PALETTE,  // Palette button (6th toolbar slot)
 } PlayAction;
 
+// A pair dropped together that made nothing: dropped element a (now at ax, ay)
+// onto b (at bx, by). Main may offer to weave something new from it.
+typedef struct {
+    ElementId a, b;
+    float ax, ay, bx, by;
+} WeaveRequest;
+
+// True once after a pair made nothing; fills *out.
+bool play_take_weave_request(WeaveRequest* out);
+// Replaces the pair's two items with `result` at b's place, hidden until play_reveal_weave
+// (the weaving animation shows it meanwhile).
+void play_apply_weave(const WeaveRequest* r, ElementId result);
+// Shows the woven element with a pop and a burst, and puts it in an empty toolbar slot.
+void play_reveal_weave(void);
+
 // Starts play on `g` with an empty workspace (or a copy of `ws` if not NULL).
 // `hints` is only read, for the Hint button's counter. New discoveries fill empty
 // slots of `palette`, which is otherwise changed only on the Palette page.

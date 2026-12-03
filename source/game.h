@@ -18,12 +18,28 @@ typedef struct {
     bool recipe_found[RECIPE_COUNT]; // combinations the player has actually made
     int recipes_found;
     int aether;
+    WovenDef woven[WOVEN_MAX];       // elements the player wove, by woven index
+    int woven_count;
 } GameState;
+
+// Why a weave can't be made (game_weave_check).
+typedef enum {
+    WEAVE_OK,
+    WEAVE_BAD_PAIR,     // an ingredient is unknown or undiscovered
+    WEAVE_HAS_RESULT,   // the pair already makes something
+    WEAVE_FULL,         // WOVEN_MAX reached
+    WEAVE_NO_AETHER,    // fewer than AETHER_WEAVE_COST
+    WEAVE_NO_NAME,
+    WEAVE_NAME_TAKEN,   // matches an element's name (any case)
+    WEAVE_NO_DESC,
+    WEAVE_BAD_CATEGORY,
+} WeaveCheck;
 
 typedef enum {
     COMBINE_NOTHING,  // no recipe for this pair
     COMBINE_KNOWN,    // recipe exists, result already discovered
     COMBINE_NEW,      // recipe exists, result newly discovered
+    COMBINE_WOVEN,    // the pair makes an element the player wove (earns nothing)
 } CombineOutcome;
 
 // Fresh game: only the base elements are discovered.
@@ -48,11 +64,39 @@ void game_backfill_recipes(GameState* g);
 // Adds Aether, capped at AETHER_MAX (negative amounts spend it, down to 0).
 void game_add_aether(GameState* g, int amount);
 
+// True for a discovered built-in element or an existing woven one.
 bool game_has(const GameState* g, ElementId e);
 bool game_complete(const GameState* g);
 
-// Position of `e` in discovery order, or -1.
+// Position of built-in `e` in discovery order, or -1.
 int game_order_index(const GameState* g, ElementId e);
+
+// Name and category of a built-in or woven element of this game ("?" / 0 if unknown).
+const char* game_element_name(const GameState* g, ElementId e);
+int game_element_category(const GameState* g, ElementId e);
+
+// Sort key for "found" order, built-in and woven elements together; -1 if not known.
+long game_found_rank(const GameState* g, ElementId e);
+
+// --- Weaving ------------------------------------------------------------------------
+// Copies text the player typed: printable ASCII only (no '|'), spaces collapsed and
+// trimmed, at most max_len characters.
+void game_clean_text(char* dst, int max_len, const char* src);
+
+// True if a + b could be woven now: both known, the pair makes nothing, there is room,
+// and the player has the Aether. (The prompt is only offered then.)
+bool game_can_weave(const GameState* g, ElementId a, ElementId b);
+
+// Checks a full weave (the text is checked as game_clean_text would leave it).
+WeaveCheck game_weave_check(const GameState* g, ElementId a, ElementId b, const char* name, const char* desc,
+                            int category);
+
+// Weaves a new element from a + b: spends AETHER_WEAVE_COST and adds it.
+// Returns its id, or ELEMENT_NONE if game_weave_check fails.
+ElementId game_weave(GameState* g, ElementId a, ElementId b, const char* name, const char* desc, int category);
+
+// The woven element that a + b makes, or ELEMENT_NONE.
+ElementId game_woven_for(const GameState* g, ElementId a, ElementId b);
 
 // Combines a and b. *result receives the recipe result (or ELEMENT_NONE).
 // A new result is marked discovered and appended to the discovery order.

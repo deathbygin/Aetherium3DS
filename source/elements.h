@@ -9,6 +9,13 @@
 typedef uint16_t ElementId;
 #define ELEMENT_NONE ((ElementId)0xFFFF)
 
+// Woven elements: made by the player (see game.h). Their ids follow the built-in ones,
+// ELEMENT_COUNT + 0 .. ELEMENT_COUNT + WOVEN_MAX - 1, in the order they were woven.
+#define WOVEN_MAX        200
+#define ELEMENT_TOTAL    (ELEMENT_COUNT + WOVEN_MAX)
+#define ELEMENT_NAME_MAX 14  // characters, for every element (checked by gen_elements.py)
+#define ELEMENT_DESC_MAX 64
+
 enum {
     ELEMENT_BASE = 1 << 0,      // available from the start
     ELEMENT_TERMINAL = 1 << 1,  // not used as an ingredient in any recipe
@@ -33,14 +40,36 @@ typedef struct {
     ElementId result;
 } RecipeEntry;
 
+typedef struct {
+    char name[ELEMENT_NAME_MAX + 1];
+    char desc[ELEMENT_DESC_MAX + 1];
+    uint8_t category;  // CAT_*
+    ElementId a, b;    // the pair it is woven from (ELEMENT_NONE if lost from a damaged save)
+    int16_t after;     // built-in discoveries made before it (places it in "found" order)
+} WovenDef;
+
+static inline bool element_is_woven(ElementId e) { return e >= ELEMENT_COUNT && e < ELEMENT_TOTAL; }
+static inline int woven_index(ElementId e) { return (int)e - ELEMENT_COUNT; }
+static inline ElementId woven_id(int i) { return (ElementId)(ELEMENT_COUNT + i); }
+
 extern const ElementInfo g_elements[ELEMENT_COUNT];
 extern const CategoryInfo g_categories[CATEGORY_COUNT];
 extern const RecipeEntry g_recipes[RECIPE_COUNT];
 
+// True for a built-in element id.
 static inline bool element_valid(ElementId e) { return e < ELEMENT_COUNT; }
 
-// Info for an element, or NULL if the id is out of range.
+// The woven elements the UI shows: main binds the live game's table once, and
+// element_info() then answers for woven ids too (count is read on every call).
+void elements_bind_woven(const WovenDef* defs, const int* count);
+
+// Info for a built-in element or a bound woven one, or NULL.
 const ElementInfo* element_info(ElementId e);
+// Its name, or "?" for an unknown id.
+const char* element_name(ElementId e);
+
+// The string id used in save files: the built-in id, or "~N" for woven element N.
+const char* element_key(ElementId e);
 
 // Result of combining a and b (order does not matter), or ELEMENT_NONE.
 ElementId element_combine(ElementId a, ElementId b);

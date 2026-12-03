@@ -24,7 +24,7 @@ void ws_clamp(float* x, float* y)
 
 int ws_add(Workspace* ws, ElementId el, float x, float y)
 {
-    if (ws->count >= WS_MAX_ITEMS || !element_valid(el))
+    if (ws->count >= WS_MAX_ITEMS || (!element_valid(el) && !element_is_woven(el)))
         return -1;
     ws_clamp(&x, &y);
     WsItem* it = &ws->items[ws->count];

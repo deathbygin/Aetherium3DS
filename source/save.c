@@ -70,11 +70,21 @@ size_t save_serialize(const SaveData* d, char* buf, size_t cap)
         first = false;
     }
 
-    if (!appendf(buf, cap, &n, "\nworkspace="))
+    if (!appendf(buf, cap, &n, "\n"))
+        return 0;
+    for (int i = 0; i < d->game.woven_count; i++) {
+        const WovenDef* w = &d->game.woven[i];
+        const char* cat = w->category < CATEGORY_COUNT ? g_categories[w->category].id : "-";
+        if (!appendf(buf, cap, &n, "woven=%s,%s,%s,%d|%s|%s\n", element_key(w->a), element_key(w->b), cat,
+                     (int)w->after, w->name, w->desc))
+            return 0;
+    }
+
+    if (!appendf(buf, cap, &n, "workspace="))
         return 0;
     for (int i = 0; i < d->ws.count; i++) {
         const WsItem* it = &d->ws.items[i];
-        if (!appendf(buf, cap, &n, "%s%s@%d,%d", i ? ";" : "", g_elements[it->el].id, (int)it->x, (int)it->y))
+        if (!appendf(buf, cap, &n, "%s%s@%d,%d", i ? ";" : "", element_key(it->el), (int)it->x, (int)it->y))
             return 0;
     }
 
@@ -86,12 +96,12 @@ size_t save_serialize(const SaveData* d, char* buf, size_t cap)
 
     if (!appendf(buf, cap, &n, "aether=%d\n", d->game.aether))
         return 0;
-    if (!appendf(buf, cap, &n, "settings=%d,%d,%d\npalette=", d->settings.music_vol, d->settings.sfx_vol,
-                 d->settings.reduce_motion ? 1 : 0))
+    if (!appendf(buf, cap, &n, "settings=%d,%d,%d,%d\npalette=", d->settings.music_vol, d->settings.sfx_vol,
+                 d->settings.reduce_motion ? 1 : 0, d->settings.weave_prompt ? 1 : 0))
         return 0;
     for (int i = 0; i < PALETTE_SLOTS; i++) {
         ElementId e = d->palette.slot[i];
-        if (!appendf(buf, cap, &n, "%s%s", i ? "," : "", element_valid(e) ? g_elements[e].id : "-"))
+        if (!appendf(buf, cap, &n, "%s%s", i ? "," : "", element_key(e)))
             return 0;
     }
     if (!appendf(buf, cap, &n, "\n"))
@@ -112,6 +122,66 @@ static char* trim(char* s)
     while (e > s && (e[-1] == ' ' || e[-1] == '\t' || e[-1] == '\r'))
         *--e = '\0';
     return s;
+}
+
+// A built-in id, or "~N" for woven element N of this game (it must exist already).
+static ElementId find_in(const GameState* g, const char* id)
+{
+    if (id[0] == '~') {
+        char* end;
+        long i = strtol(id + 1, &end, 10);
+        return end != id + 1 && *end == '\0' && i >= 0 && i < g->woven_count ? woven_id((int)i) : ELEMENT_NONE;
+    }
+    return element_find(id);
+}
+
+static int find_category(const char* id)
+{
+    for (int c = 0; c < CATEGORY_COUNT; c++)
+        if (strcmp(g_categories[c].id, id) == 0)
+            return c;
+    return -1;
+}
+
+// woven=a,b,category,after|name|desc. Every line becomes woven element N (the Nth
+// line), even a damaged one, so the "~N" ids in the rest of the file still match.
+static void parse_woven(char* value, GameState* g)
+{
+    if (g->woven_count >= WOVEN_MAX)
+        return;
+    WovenDef* w = &g->woven[g->woven_count];
+    memset(w, 0, sizeof(*w));
+    w->a = w->b = ELEMENT_NONE;
+    char* name = strchr(value, '|');
+    char* desc = name ? strchr(name + 1, '|') : NULL;
+    if (name)
+        *name++ = '\0';
+    if (desc)
+        *desc++ = '\0';
+    char* field[4] = { 0 };
+    char* p = value;
+    for (int i = 0; i < 4 && p; i++) {
+        char* sep = strchr(p, ',');
+        if (sep)
+            *sep = '\0';
+        field[i] = trim(p);
+        p = sep ? sep + 1 : NULL;
+    }
+    if (field[0] && field[1]) {
+        w->a = find_in(g, field[0]);
+        w->b = find_in(g, field[1]);
+        if (w->a == ELEMENT_NONE || w->b == ELEMENT_NONE)
+            w->a = w->b = ELEMENT_NONE;  // the element stays, its recipe is lost
+    }
+    int cat = field[2] ? find_category(field[2]) : -1;
+    w->category = (uint8_t)(cat < 0 ? 0 : cat);
+    long after = field[3] ? strtol(field[3], NULL, 10) : 0;
+    w->after = (int16_t)(after < 0 ? 0 : after > g->count ? g->count : after);
+    game_clean_text(w->name, ELEMENT_NAME_MAX, name ? name : "");
+    if (!w->name[0])
+        snprintf(w->name, sizeof(w->name), "Woven %d", (g->woven_count + 1) % 1000);
+    game_clean_text(w->desc, ELEMENT_DESC_MAX, desc ? desc : "");
+    g->woven_count++;
 }
 
 static void parse_discovered(char* list, GameState* g)
@@ -142,7 +212,7 @@ static void parse_workspace(char* list, const GameState* g, Workspace* ws)
             if (*end == ',') {
                 char* end2;
                 long y = strtol(end + 1, &end2, 10);
-                ElementId e = element_find(tok);
+                ElementId e = find_in(g, tok);
                 if (end2 != end + 1 && *end2 == '\0' && game_has(g, e))
                     ws_add(ws, e, (float)x, (float)y);  // clamps; ignored when full
             }
@@ -211,10 +281,16 @@ static void parse_settings(char* value, Settings* st)
         long motion = strtol(motion_start, &end, 10);
         if (end != motion_start)
             st->reduce_motion = motion != 0;
+        if (end != motion_start && *end == ',') {  // optional fourth value (weaving)
+            char* weave_start = end + 1;
+            long weave = strtol(weave_start, &end, 10);
+            if (end != weave_start)
+                st->weave_prompt = weave != 0;
+        }
     }
 }
 
-static void parse_palette(char* list, Palette* p)
+static void parse_palette(char* list, const GameState* g, Palette* p)
 {
     for (int i = 0; i < PALETTE_SLOTS; i++)
         p->slot[i] = ELEMENT_NONE;
@@ -222,7 +298,7 @@ static void parse_palette(char* list, Palette* p)
         char* sep = strchr(list, ',');
         if (sep)
             *sep = '\0';
-        p->slot[i] = element_find(trim(list));  // "-" or unknown -> ELEMENT_NONE
+        p->slot[i] = find_in(g, trim(list));  // "-" or unknown -> ELEMENT_NONE
         list = sep ? sep + 1 : NULL;
     }
 }
@@ -280,6 +356,8 @@ bool save_parse(const char* text, size_t len, SaveData* out)
     char* recipe_list = NULL;
     char* palette_list = NULL;
     char* aether = NULL;
+    char* woven[WOVEN_MAX];
+    int woven_lines = 0;
     *crc_nl = '\0';
     for (char* line = body; line && *line;) {
         char* nl = strchr(line, '\n');
@@ -300,7 +378,10 @@ bool save_parse(const char* text, size_t len, SaveData* out)
                 parse_hints(value, &out->hints);
             else if (strcmp(key, "hint") == 0)
                 parse_hint_target(value, &out->hints);
-            else if (strcmp(key, "aether") == 0)
+            else if (strcmp(key, "woven") == 0) {
+                if (woven_lines < WOVEN_MAX)
+                    woven[woven_lines++] = value;
+            } else if (strcmp(key, "aether") == 0)
                 aether = value;
             else if (strcmp(key, "settings") == 0)
                 parse_settings(value, &out->settings);
@@ -310,6 +391,8 @@ bool save_parse(const char* text, size_t len, SaveData* out)
         line = nl ? nl + 1 : NULL;
     }
     game_ensure_base(&out->game);
+    for (int i = 0; i < woven_lines; i++)  // after the discoveries: "after" is checked against them
+        parse_woven(woven[i], &out->game);
     if (aether) {
         long v = strtol(aether, NULL, 10);
         out->game.aether = v < 0 ? 0 : v > AETHER_MAX ? AETHER_MAX : (int)v;
@@ -322,7 +405,7 @@ bool save_parse(const char* text, size_t len, SaveData* out)
         parse_workspace(ws_list, &out->game, &out->ws);
     hints_validate(&out->hints, &out->game);
     if (palette_list) {
-        parse_palette(palette_list, &out->palette);
+        parse_palette(palette_list, &out->game, &out->palette);
         palette_validate(&out->palette, &out->game);
     } else {
         palette_default(&out->palette, &out->game);  // save from before the palette
@@ -391,7 +474,8 @@ bool save_write_file(const char* path, const SaveData* d)
         return false;
 
     size_t cap = (size_t)ELEMENT_COUNT * (MAX_TOKEN + 1) + (size_t)RECIPE_COUNT * (2 * MAX_TOKEN + 2) +
-                 (size_t)WS_MAX_ITEMS * (MAX_TOKEN + 24) + 512;
+                 (size_t)WS_MAX_ITEMS * (MAX_TOKEN + 24) +
+                 (size_t)WOVEN_MAX * (2 * MAX_TOKEN + ELEMENT_NAME_MAX + ELEMENT_DESC_MAX + 40) + 512;
     char* buf = malloc(cap);
     if (!buf)
         return false;
@@ -468,4 +552,80 @@ SaveStatus save_read_file(const char* path, SaveData* out)
     if (have_main)
         move_to_backup(path, path);
     return SAVE_CORRUPT;
+}
+
+// --- Woven sprites -------------------------------------------------------------
+// File: "AWSP" 1, then 1024 pixels as R G B A bytes, then the CRC32 of everything before.
+#define SPRITE_MAGIC     "AWSP"
+#define SPRITE_FILE_SIZE (5 + SPRITE_PIXELS * 4 + 4)
+
+bool save_sprite_path(char* out, size_t cap, const char* save_path, int index)
+{
+    const char* slash = strrchr(save_path, '/');
+    int dir_len = slash ? (int)(slash - save_path) : 0;
+    int w = slash ? snprintf(out, cap, "%.*s/woven/%d.spr", dir_len, save_path, index)
+                  : snprintf(out, cap, "woven/%d.spr", index);
+    return w > 0 && (size_t)w < cap;
+}
+
+bool save_write_sprite(const char* path, const uint32_t px[SPRITE_PIXELS])
+{
+    char tmp[MAX_PATH_LEN];
+    if (!with_suffix(tmp, path, ".tmp"))
+        return false;
+    uint8_t* buf = malloc(SPRITE_FILE_SIZE);
+    if (!buf)
+        return false;
+    memcpy(buf, SPRITE_MAGIC, 4);
+    buf[4] = 1;
+    for (int i = 0; i < SPRITE_PIXELS; i++) {
+        uint8_t* p = buf + 5 + i * 4;
+        p[0] = (uint8_t)(px[i] >> 24);
+        p[1] = (uint8_t)(px[i] >> 16);
+        p[2] = (uint8_t)(px[i] >> 8);
+        p[3] = (uint8_t)px[i];
+    }
+    uint32_t crc = save_crc32(buf, SPRITE_FILE_SIZE - 4);
+    for (int k = 0; k < 4; k++)
+        buf[SPRITE_FILE_SIZE - 4 + k] = (uint8_t)(crc >> (24 - 8 * k));
+
+    make_parent_dirs(path);
+    FILE* f = fopen(tmp, "wb");
+    bool ok = f != NULL;
+    if (ok) {
+        ok = fwrite(buf, 1, SPRITE_FILE_SIZE, f) == SPRITE_FILE_SIZE;
+        ok = (fflush(f) == 0) && ok;
+        ok = (fclose(f) == 0) && ok;
+    }
+    free(buf);
+    if (!ok) {
+        remove(tmp);
+        return false;
+    }
+    remove(path);
+    return rename(tmp, path) == 0;
+}
+
+bool save_read_sprite(const char* path, uint32_t px[SPRITE_PIXELS])
+{
+    FILE* f = fopen(path, "rb");
+    if (!f)
+        return false;
+    uint8_t* buf = malloc(SPRITE_FILE_SIZE + 1);
+    size_t n = buf ? fread(buf, 1, SPRITE_FILE_SIZE + 1, f) : 0;
+    fclose(f);
+    bool ok = n == SPRITE_FILE_SIZE && memcmp(buf, SPRITE_MAGIC, 4) == 0 && buf[4] == 1;
+    if (ok) {
+        uint32_t stored = 0;
+        for (int k = 0; k < 4; k++)
+            stored = (stored << 8) | buf[SPRITE_FILE_SIZE - 4 + k];
+        ok = stored == save_crc32(buf, SPRITE_FILE_SIZE - 4);
+    }
+    if (ok)
+        for (int i = 0; i < SPRITE_PIXELS; i++) {
+            const uint8_t* p = buf + 5 + i * 4;
+            px[i] = ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];
+        }
+    free(buf);
+    return ok;
 }

@@ -129,7 +129,7 @@ As first built, it had:
 - Undiscovered elements show their category, and the current hint target is highlighted.
 - Tapping the selected cell again, A, or the Place button puts the element on the workspace.
 
-### Weaving (custom elements, in progress on the `experimental` branch)
+### Weaving (custom elements, on the `experimental` branch)
 The main hook: when two elements make nothing, the player can weave a new element for that pair.
 - **Aether** is the currency. Combining two elements that make something earns 10 Aether for a new
   discovery and 1 for an element already discovered. Nothing about weaving or woven elements earns any.
@@ -146,8 +146,15 @@ The main hook: when two elements make nothing, the player can weave a new elemen
 - **Engine:** woven elements get ids from 500 up, their recipes live in the save, and each sprite is a
   small file in `sdmc:/3ds/Aetherium3DS/woven/`. Up to 200. They do not count toward "x / 500" and hints
   ignore them. Not in this version: editing or deleting a woven element, sharing.
-- **Chunks:** 1 Aether ✅ · 2 woven elements in the engine · 3 prompt, setting and form ·
-  4 sprite editor · 5 weaving animation.
+- **Save:** each woven element is a `woven=a,b,category,after|name|description` line (a and b are element
+  ids, or `~N` for woven element N; `after` = discoveries made before it, for the Found sort). Workspace and
+  toolbar entries use `~N` too. Pictures: `woven/N.spr` ("AWSP", version, 32x32 RGBA, CRC32), written
+  atomically; a missing or damaged one shows a stand-in gem. On screen they share one 512x512 texture.
+- **Animation:** the pair spirals together inside a turning circle of runes, a flash, then the element
+  pops in on the workspace and the top screen shows "NEWLY WOVEN!". A tap or A skips; with Reduce motion
+  it is a short glow.
+- **Chunks:** 1 Aether ✅ · 2 woven elements in the engine ✅ · 3 prompt, setting and form ✅ ·
+  4 sprite editor ✅ · 5 weaving animation ✅
 
 ### Audio
 - `ndsp` (`source/audio.c`) with 16-bit PCM WAVs in `romfs/audio/`: pick, drop, click, combine, discover, fizzle,

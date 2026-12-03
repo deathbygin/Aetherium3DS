@@ -21,10 +21,12 @@
 #include "palpage.h"
 #include "play.h"
 #include "save.h"
+#include "sprite.h"
 #include "theme.h"
 #include "title.h"
 #include "ui.h"
 #include "ui_top.h"
+#include "weave.h"
 
 #define FRAME_DT      (1.0f / 60.0f)
 #define WS_SAVE_DELAY 20.0f
@@ -41,6 +43,7 @@ static bool s_palette_dirty;
 static SaveData s_save;          // scratch for loading/saving (too big for the stack)
 static int s_saved_count = -1;   // discoveries in the last successful save
 static int s_saved_recipes = -1; // found recipes in the last successful save
+static int s_saved_woven = -1;   // woven elements in the last successful save
 static int s_seen_count;         // discoveries already credited to the hint system
 static bool s_ws_dirty;
 static bool s_hints_dirty;
@@ -64,6 +67,7 @@ static void save_now(void)
     if (save_write_file(SAVE_PATH, &s_save)) {
         s_saved_count = s_game.count;
         s_saved_recipes = s_game.recipes_found;
+        s_saved_woven = s_game.woven_count;
         s_ws_dirty = false;
         s_hints_dirty = false;
         s_settings_dirty = false;
@@ -78,7 +82,8 @@ static void save_now(void)
 
 static bool progress_unsaved(void)
 {
-    return s_game.count != s_saved_count || s_game.recipes_found != s_saved_recipes || s_hints_dirty ||
+    return s_game.count != s_saved_count || s_game.recipes_found != s_saved_recipes ||
+           s_game.woven_count != s_saved_woven || s_hints_dirty ||
            (s_palette_dirty && !palpage_is_open()) ||
            (s_settings_dirty && !menu_is_open());
 }
@@ -98,8 +103,20 @@ static void on_apt_event(APT_HookType hook, void* param)
 }
 
 // --- Game lifecycle ---------------------------------------------------------------------
+// Puts woven element i's sprite (from the SD card, or a stand-in gem) into the icon texture.
+static void load_woven_sprite(int i)
+{
+    static uint32_t px[SPRITE_PIXELS];
+    char path[256];
+    if (!save_sprite_path(path, sizeof(path), SAVE_PATH, i) || !save_read_sprite(path, px))
+        sprite_placeholder(px, i);
+    gfx_woven_set(i, px);
+}
+
 static void init_screens(const Workspace* ws)
 {
+    for (int i = 0; i < s_game.woven_count; i++)
+        load_woven_sprite(i);
     play_init(&s_game, ws, &s_hints, &s_palette);
     palpage_init(&s_game, &s_palette);
     ui_top_init(&s_game, &s_hints);
@@ -122,6 +139,7 @@ static void start_game(void)
         ui_top_toast("Welcome back! %d of %d elements discovered.", s_game.count, ELEMENT_COUNT);
         s_saved_count = s_game.count;
         s_saved_recipes = s_game.recipes_found;
+        s_saved_woven = s_game.woven_count;
         return;
     }
     game_new(&s_game);
@@ -187,6 +205,41 @@ static void track_hint_progress(float dt)
     }
 }
 
+// --- Weaving --------------------------------------------------------------------------------
+// A pair made nothing: offer to weave something new, if the player can and wants to.
+static void offer_weave(void)
+{
+    WeaveRequest r;
+    if (!play_take_weave_request(&r) || weave_is_open())
+        return;
+    if (s_settings.weave_prompt && game_can_weave(&s_game, r.a, r.b))
+        weave_open(&s_game, &r);
+}
+
+static void on_weave_event(WeaveEvent ev)
+{
+    ElementId e = weave_result();
+    const WeaveRequest* r = weave_request();
+    switch (ev) {
+    case WEAVE_CREATED: {  // keep the picture and the element, then let the animation play
+        char path[256];
+        if (!save_sprite_path(path, sizeof(path), SAVE_PATH, woven_index(e)) ||
+            !save_write_sprite(path, weave_pixels()))
+            ui_top_toast("Could not save the picture to the SD card.");
+        play_apply_weave(r, e);
+        save_now();
+        break;
+    }
+    case WEAVE_REVEALED:
+        play_reveal_weave();
+        ui_top_on_woven(e, r->a, r->b);
+        s_palette_dirty = true;
+        break;
+    default:
+        break;
+    }
+}
+
 // --- Main ----------------------------------------------------------------------------------
 static int fatal(const char* msg)
 {
@@ -216,6 +269,7 @@ int main(void)
     if (!gfx_init() || gfx_icon_count() != ELEMENT_COUNT) {
         rc = fatal("icon sheet missing or out of date.");
     } else {
+        elements_bind_woven(s_game.woven, &s_game.woven_count);  // names etc. of woven elements
         audio_init();
         ui_init();
         start_game();
@@ -242,7 +296,10 @@ int main(void)
                 }
                 title_update(FRAME_DT);
             } else {
-                if (menu_is_open()) {
+                if (weave_is_open()) {
+                    paused = true;
+                    on_weave_event(weave_input(down, held, up));
+                } else if (menu_is_open()) {
                     paused = true;
                     switch (menu_input(down)) {
                     case MENU_NEW_GAME: new_game(); break;
@@ -261,7 +318,7 @@ int main(void)
                     case PALPAGE_ADD: {  // A: put it on the workspace, stay on the page
                         char msg[64];
                         if (play_place_element(added)) {
-                            snprintf(msg, sizeof(msg), "Added %s to the workspace.", g_elements[added].name);
+                            snprintf(msg, sizeof(msg), "Added %s to the workspace.", element_name(added));
                             palpage_message(msg);
                         } else {
                             palpage_message("The workspace is full.");
@@ -290,8 +347,11 @@ int main(void)
                     }
                 }
 
+                offer_weave();
+                on_weave_event(weave_update(FRAME_DT));
+
                 // Released (or cancelled) an element picked up on the Palette page: back to the page
-                if (palpage_wants_resume() && !play_page_drag_active())
+                if (palpage_wants_resume() && !play_page_drag_active() && !weave_is_open())
                     palpage_resume();
                 s_palette_dirty |= play_take_palette_dirty();
 
@@ -329,6 +389,8 @@ int main(void)
             C2D_SceneBegin(top);
             if (s_scene == SCENE_TITLE)
                 title_draw_top();
+            else if (weave_owns_top())
+                weave_draw_top();
             else if (palpage_is_open())
                 palpage_draw_top();
             else
@@ -341,10 +403,11 @@ int main(void)
             if (s_scene == SCENE_TITLE) {
                 title_draw_bottom();
             } else {
-                if (palpage_is_open())
+                if (palpage_is_open() && !weave_full_bottom())
                     palpage_draw_bottom();
-                else
+                else if (!weave_full_bottom())
                     play_draw();
+                weave_draw_bottom();
                 menu_draw();
             }
             if (s_fade > 0)

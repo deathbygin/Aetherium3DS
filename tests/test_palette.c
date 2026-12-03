@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "codex.h"
 #include "palette.h"
 #include "save.h"
 
@@ -117,6 +118,37 @@ static void test_search(void)
     CHECK(n == 0, "undiscovered never shown");
 }
 
+static void test_woven(void)
+{
+    static GameState g;
+    Palette p;
+    game_new(&g);
+    palette_default(&p, &g);
+    game_combine(&g, EL_WATER, EL_FIRE, NULL);  // steam, found 5th
+    g.aether = 100;
+    ElementId w = game_weave(&g, EL_FIRE, EL_STEAM, "Zephyrite", "A woven gem.", 0);
+    game_combine(&g, EL_EARTH, EL_FIRE, NULL);  // lava, found after the weave
+    CHECK(w == woven_id(0), "woven %d", w);
+    CHECK(palette_on_discover(&p, w), "woven element fills the empty slot");
+    CHECK(p.slot[4] == w, "slot 4 = woven");
+    palette_validate(&p, &g);
+    CHECK(p.slot[4] == w, "validate keeps a woven element");
+    g.woven_count = 0;  // gone (e.g. a new game)
+    palette_validate(&p, &g);
+    CHECK(p.slot[4] == ELEMENT_NONE, "validate drops a missing woven element");
+    g.woven_count = 1;
+
+    ElementId list[ELEMENT_TOTAL], out[ELEMENT_TOTAL];
+    int n = codex_build(&g, SORT_FOUND, list);
+    CHECK(n == ELEMENT_COUNT + 1, "codex includes woven: %d", n);
+    CHECK(list[4] == EL_STEAM && list[5] == w && list[6] == EL_LAVA, "found order: %d %d %d", list[4], list[5],
+          list[6]);
+    n = codex_build(&g, SORT_NAME, list);
+    CHECK(list[6] == w, "A-Z: Zephyrite last of the 7 found (%d)", list[6]);
+    n = palette_filter(list, n, &g, "zeph", out);
+    CHECK(n == 1 && out[0] == w, "search finds woven");
+}
+
 static void test_save_line(void)
 {
     SaveData a, b;
@@ -154,6 +186,7 @@ int main(void)
     test_assign();
     test_validate();
     test_search();
+    test_woven();
     test_save_line();
     printf("%s: %d checks, %d failed (palette)\n", s_failures ? "FAILED" : "OK", s_checks, s_failures);
     return s_failures ? 1 : 0;

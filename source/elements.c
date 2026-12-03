@@ -1,5 +1,6 @@
 #include "elements.h"
 
+#include <stdio.h>
 #include <string.h>
 
 static uint32_t pair_key(ElementId a, ElementId b)
@@ -7,9 +8,50 @@ static uint32_t pair_key(ElementId a, ElementId b)
     return a <= b ? ((uint32_t)a << 16) | b : ((uint32_t)b << 16) | a;
 }
 
+static const WovenDef* s_woven;
+static const int* s_woven_count;
+static ElementInfo s_woven_info[WOVEN_MAX];
+static char s_woven_keys[WOVEN_MAX][6];
+
+void elements_bind_woven(const WovenDef* defs, const int* count)
+{
+    s_woven = defs;
+    s_woven_count = count;
+}
+
+const char* element_key(ElementId e)
+{
+    if (element_valid(e))
+        return g_elements[e].id;
+    if (!element_is_woven(e))
+        return "-";
+    int i = woven_index(e);
+    if (!s_woven_keys[i][0])
+        snprintf(s_woven_keys[i], sizeof(s_woven_keys[i]), "~%d", i);
+    return s_woven_keys[i];
+}
+
 const ElementInfo* element_info(ElementId e)
 {
-    return element_valid(e) ? &g_elements[e] : NULL;
+    if (element_valid(e))
+        return &g_elements[e];
+    if (!element_is_woven(e) || !s_woven || woven_index(e) >= *s_woven_count)
+        return NULL;
+    int i = woven_index(e);
+    const WovenDef* d = &s_woven[i];
+    ElementInfo* info = &s_woven_info[i];  // refreshed on every call: the table can change
+    info->id = element_key(e);
+    info->name = d->name;
+    info->description = d->desc;
+    info->category = d->category;
+    info->flags = 0;
+    return info;
+}
+
+const char* element_name(ElementId e)
+{
+    const ElementInfo* info = element_info(e);
+    return info ? info->name : "?";
 }
 
 int element_recipe_index(ElementId a, ElementId b)

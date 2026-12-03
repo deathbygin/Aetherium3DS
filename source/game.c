@@ -1,5 +1,7 @@
 #include "game.h"
 
+#include <ctype.h>
+
 #include <string.h>
 
 void game_clear(GameState* g)
@@ -31,6 +33,8 @@ void game_new(GameState* g)
 
 bool game_has(const GameState* g, ElementId e)
 {
+    if (element_is_woven(e))
+        return woven_index(e) < g->woven_count;
     return element_valid(e) && g->discovered[e];
 }
 
@@ -45,6 +49,32 @@ int game_order_index(const GameState* g, ElementId e)
         if (g->order[i] == e)
             return i;
     return -1;
+}
+
+const char* game_element_name(const GameState* g, ElementId e)
+{
+    if (element_valid(e))
+        return g_elements[e].name;
+    return game_has(g, e) ? g->woven[woven_index(e)].name : "?";
+}
+
+int game_element_category(const GameState* g, ElementId e)
+{
+    if (element_valid(e))
+        return g_elements[e].category;
+    return game_has(g, e) ? g->woven[woven_index(e)].category : 0;
+}
+
+long game_found_rank(const GameState* g, ElementId e)
+{
+    // Built-in k: (2k+1)W. Woven i, made after n built-in discoveries: 2nW + i,
+    // which falls between built-in n-1 and built-in n.
+    if (element_is_woven(e)) {
+        int i = woven_index(e);
+        return i < g->woven_count ? 2L * g->woven[i].after * WOVEN_MAX + i : -1;
+    }
+    int k = game_order_index(g, e);
+    return k < 0 ? -1 : (2L * k + 1) * WOVEN_MAX;
 }
 
 bool game_mark_recipe(GameState* g, int index)
@@ -83,14 +113,109 @@ CombineOutcome game_combine(GameState* g, ElementId a, ElementId b, ElementId* r
 {
     int i = element_recipe_index(a, b);
     ElementId r = i < 0 ? ELEMENT_NONE : g_recipes[i].result;
+    if (r == ELEMENT_NONE) {
+        r = game_woven_for(g, a, b);
+        if (result)
+            *result = r;
+        return r == ELEMENT_NONE ? COMBINE_NOTHING : COMBINE_WOVEN;
+    }
     if (result)
         *result = r;
-    if (r == ELEMENT_NONE)
-        return COMBINE_NOTHING;
     game_mark_recipe(g, i);
     bool is_new = game_discover(g, r);
     game_add_aether(g, is_new ? AETHER_NEW : AETHER_KNOWN);
     return is_new ? COMBINE_NEW : COMBINE_KNOWN;
+}
+
+ElementId game_woven_for(const GameState* g, ElementId a, ElementId b)
+{
+    for (int i = 0; i < g->woven_count; i++) {
+        const WovenDef* d = &g->woven[i];
+        if ((d->a == a && d->b == b) || (d->a == b && d->b == a))
+            return woven_id(i);
+    }
+    return ELEMENT_NONE;
+}
+
+void game_clean_text(char* dst, int max_len, const char* src)
+{
+    int n = 0;
+    bool space = false;
+    for (; src && *src && n < max_len; src++) {
+        unsigned char c = (unsigned char)*src;
+        if (c == ' ' || c == '\t' || c == '\n' || c == '\r') {
+            space = n > 0;
+            continue;
+        }
+        if (c < 32 || c > 126 || c == '|')
+            continue;
+        if (space) {
+            if (n >= max_len - 1)
+                break;  // no room for the space and another character
+            dst[n++] = ' ';
+        }
+        space = false;
+        dst[n++] = (char)c;
+    }
+    dst[n] = '\0';
+}
+
+static bool same_name(const char* x, const char* y)
+{
+    for (; *x && *y; x++, y++)
+        if (tolower((unsigned char)*x) != tolower((unsigned char)*y))
+            return false;
+    return *x == *y;
+}
+
+bool game_can_weave(const GameState* g, ElementId a, ElementId b)
+{
+    return game_has(g, a) && game_has(g, b) && element_combine(a, b) == ELEMENT_NONE &&
+           game_woven_for(g, a, b) == ELEMENT_NONE && g->woven_count < WOVEN_MAX && g->aether >= AETHER_WEAVE_COST;
+}
+
+WeaveCheck game_weave_check(const GameState* g, ElementId a, ElementId b, const char* name, const char* desc,
+                            int category)
+{
+    if (!game_has(g, a) || !game_has(g, b))
+        return WEAVE_BAD_PAIR;
+    if (element_combine(a, b) != ELEMENT_NONE || game_woven_for(g, a, b) != ELEMENT_NONE)
+        return WEAVE_HAS_RESULT;
+    if (g->woven_count >= WOVEN_MAX)
+        return WEAVE_FULL;
+    if (g->aether < AETHER_WEAVE_COST)
+        return WEAVE_NO_AETHER;
+    char clean[ELEMENT_DESC_MAX + 1];
+    game_clean_text(clean, ELEMENT_NAME_MAX, name);
+    if (!clean[0])
+        return WEAVE_NO_NAME;
+    for (int i = 0; i < ELEMENT_COUNT; i++)
+        if (same_name(clean, g_elements[i].name))
+            return WEAVE_NAME_TAKEN;
+    for (int i = 0; i < g->woven_count; i++)
+        if (same_name(clean, g->woven[i].name))
+            return WEAVE_NAME_TAKEN;
+    game_clean_text(clean, ELEMENT_DESC_MAX, desc);
+    if (!clean[0])
+        return WEAVE_NO_DESC;
+    if (category < 0 || category >= CATEGORY_COUNT)
+        return WEAVE_BAD_CATEGORY;
+    return WEAVE_OK;
+}
+
+ElementId game_weave(GameState* g, ElementId a, ElementId b, const char* name, const char* desc, int category)
+{
+    if (game_weave_check(g, a, b, name, desc, category) != WEAVE_OK)
+        return ELEMENT_NONE;
+    WovenDef* d = &g->woven[g->woven_count];
+    game_clean_text(d->name, ELEMENT_NAME_MAX, name);
+    game_clean_text(d->desc, ELEMENT_DESC_MAX, desc);
+    d->category = (uint8_t)category;
+    d->a = a;
+    d->b = b;
+    d->after = (int16_t)g->count;
+    game_add_aether(g, -AETHER_WEAVE_COST);
+    return woven_id(g->woven_count++);
 }
 
 void game_add_aether(GameState* g, int amount)

@@ -35,7 +35,7 @@ static Palette* s_pal;
 static bool s_open;
 static CodexSort s_sort = SORT_FOUND;
 static char s_query[PALETTE_QUERY_MAX + 1];
-static ElementId s_list[ELEMENT_COUNT];
+static ElementId s_list[ELEMENT_TOTAL];
 static int s_count;
 static int s_sel;  // index into s_list
 static float s_scroll;
@@ -92,9 +92,9 @@ static ElementId selected(void)
 
 static void rebuild(ElementId keep)
 {
-    ElementId all[ELEMENT_COUNT];
-    codex_build(s_game, s_sort, all);
-    s_count = palette_filter(all, ELEMENT_COUNT, s_game, s_query, s_list);
+    ElementId all[ELEMENT_TOTAL];
+    int n = codex_build(s_game, s_sort, all);
+    s_count = palette_filter(all, n, s_game, s_query, s_list);
     s_sel = 0;
     for (int i = 0; i < s_count; i++)
         if (s_list[i] == keep)
@@ -204,7 +204,7 @@ static PalPageAction assign(int slot, ElementId e)
     palette_assign(s_pal, slot, e);
     audio_play(SFX_DROP);
     char msg[64];
-    snprintf(msg, sizeof(msg), "%s is in slot %d.", g_elements[e].name, slot + 1);
+    snprintf(msg, sizeof(msg), "%s is in slot %d.", element_name(e), slot + 1);
     palpage_message(msg);
     return PALPAGE_CHANGED;
 }
@@ -386,7 +386,7 @@ void palpage_draw_top(void)
     ui_card(TOP_CARD_X, TOP_CARD_Y, TOP_CARD_W, PAL_CARD_H, 0);
     ElementId e = selected();
     if (e != ELEMENT_NONE) {
-        const ElementInfo* info = &g_elements[e];
+        const ElementInfo* info = element_info(e);
         ui_icon_disc(72, 98);
         gfx_icon_centered(e, 72, 98, 2.0f);
         gfx_text(124, 48, 24, T_INK, TEXT_LEFT, "%s", info->name);

@@ -9,7 +9,10 @@
 //   hints=1,3,120      (banked, discoveries towards next, seconds towards next)
 //   hint=lava,1        (active hint target and level; omitted when none)
 //   aether=35          (the weaving currency)
-//   settings=60,80     (music and sound volume, 0-100)
+//   woven=fire,water,fire,6|Ember|A spark that never goes out.
+//                      (a woven element: its pair, category, built-in discoveries before it,
+//                       name and description; the Nth line is element "~N-1")
+//   settings=60,80,0,1 (music and sound volume 0-100, reduce motion, weave prompt)
 //   palette=fire,water,-,air,steam  (toolbar slots; - = empty)
 //   crc=1a2b3c4d
 // Elements are stored by string id. The CRC32 covers every byte before the crc line.
@@ -27,7 +30,12 @@
 #include "workspace.h"
 
 #define SAVE_VERSION  1
-#define SAVE_MAX_FILE (64 * 1024)
+#define SAVE_MAX_FILE (128 * 1024)
+
+// Sprites of woven elements: 32x32, one file each next to the save (woven/<i>.spr).
+// Pixels are 0xRRGGBBAA, row by row from the top left.
+#define SPRITE_SIZE   32
+#define SPRITE_PIXELS (SPRITE_SIZE * SPRITE_SIZE)
 
 typedef struct {
     GameState game;
@@ -56,3 +64,9 @@ bool save_write_file(const char* path, const SaveData* d);
 
 // Reads <path> (or <path>.tmp if an earlier write was interrupted).
 SaveStatus save_read_file(const char* path, SaveData* out);
+
+// Path of woven element `index`'s sprite for the save at save_path. False if too long.
+bool save_sprite_path(char* out, size_t cap, const char* save_path, int index);
+// Writes a sprite (atomically, creating folders) / reads one; false if missing or damaged.
+bool save_write_sprite(const char* path, const uint32_t px[SPRITE_PIXELS]);
+bool save_read_sprite(const char* path, uint32_t px[SPRITE_PIXELS]);

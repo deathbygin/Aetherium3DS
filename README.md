@@ -126,9 +126,28 @@ The **Palette page** lists every discovered element:
 | Tap Close or Palette, or B / R / START | Back to the workspace |
 
 **Aether** (the gem on the header ribbon) is earned by combining: 10 for a new discovery, 1 for an element
-you already know. It will pay for weaving new elements of your own (in progress).
+you already know.
 
-Progress is saved automatically to `sdmc:/3ds/Aetherium3DS/save.dat`. In Azahar, that is
+**Weaving.** When two elements make nothing and you have 25 Aether, the game offers to weave something new
+from them (turn this off with START → Weave prompt). Name it and describe it (the 3DS keyboard opens when you
+tap a field), pick a category, then draw its 32x32 picture:
+
+| Editor control | Action |
+|---|---|
+| Touch the canvas | Draw with the current tool |
+| Pencil, eraser, fill, eyedropper | The four tool buttons |
+| Square buttons | Brush size 1, 2 or 3 |
+| Colour swatches | Pick a colour (the eyedropper picks one from the drawing) |
+| Undo / redo buttons, or L / R | Undo or redo a stroke |
+| Back, or B | Back to the form |
+| Weave! | Spend the 25 Aether and weave it |
+
+The new element takes the place of the pair on the workspace, fills an empty toolbar slot and joins the
+Palette page. That pair makes it from then on, and it can be woven with other elements too. Backing out
+before Weave! spends nothing. Woven elements earn no Aether and don't count toward "x / 500". Up to 200.
+
+Progress is saved automatically to `sdmc:/3ds/Aetherium3DS/save.dat` (woven elements' pictures go in
+`woven/` beside it). In Azahar, that is
 `%APPDATA%\Azahar\sdmc\3ds\Aetherium3DS\save.dat`.
 
 ## Source modules
@@ -145,10 +164,12 @@ Progress is saved automatically to `sdmc:/3ds/Aetherium3DS/save.dat`. In Azahar,
 | `palette.c` | Toolbar slots and name search (plain C, tested) |
 | `wav.c` | WAV parser (plain C, tested) |
 | `audio.c` | Sound effects and music through ndsp |
-| `settings.h` | Volume and Reduce motion settings (saved in the save file as `settings=music,sfx,motion`) |
+| `settings.h` | Volume, Reduce motion and Weave prompt settings (saved as `settings=music,sfx,motion,weave`) |
+| `sprite.c` | The weaving editor's 32x32 drawing: brush, line, flood fill, undo/redo, swatches (plain C, tested) |
+| `weave.c` | Weaving: the prompt, the form, the sprite editor and the weaving animation |
 | `palpage.c` | Palette page: all discovered elements, sort, search, picking an element up to drag on the workspace |
 | `title.c` | Title screen: the script logo and the orbiting base elements |
-| `menu.c` | START menu with volume and motion settings |
+| `menu.c` | START menu with volume, motion and weave prompt settings |
 | `play.c` | Bottom screen: palette toolbar, drag & drop, cursor, drop resolution |
 | `ui_top.c` | Top screen: progress, the card for the last touched element or new discovery, hints, messages |
 | `theme.h`, `ui.c` | Design tokens and the shared UI components (press and focus animations, reduced motion) |

@@ -47,6 +47,9 @@ static bool s_dirty;
 static bool s_palette_dirty;
 static const HintState* s_hints;
 static PlayAction s_action;
+static WeaveRequest s_weave;      // the last pair that made nothing
+static bool s_weave_pending;
+static ElementId s_hidden = ELEMENT_NONE;  // a just-woven element, hidden until its reveal
 
 void play_init(GameState* g, const Workspace* ws, const HintState* hints, Palette* palette)
 {
@@ -61,6 +64,63 @@ void play_init(GameState* g, const Workspace* ws, const HintState* hints, Palett
     s_flash_t = 0;
     s_dirty = false;
     fx_clear();
+    s_weave_pending = false;
+    s_hidden = ELEMENT_NONE;
+}
+
+bool play_take_weave_request(WeaveRequest* out)
+{
+    if (!s_weave_pending)
+        return false;
+    s_weave_pending = false;
+    *out = s_weave;
+    return true;
+}
+
+// The item holding `el` nearest (x, y), or -1.
+static int find_item(ElementId el, float x, float y)
+{
+    int best = -1;
+    float best_d = 0;
+    for (int i = 0; i < s_ws.count; i++) {
+        if (s_ws.items[i].el != el)
+            continue;
+        float d = fabsf(s_ws.items[i].x - x) + fabsf(s_ws.items[i].y - y);
+        if (best < 0 || d < best_d) {
+            best = i;
+            best_d = d;
+        }
+    }
+    return best;
+}
+
+void play_apply_weave(const WeaveRequest* r, ElementId result)
+{
+    int i = find_item(r->a, r->ax, r->ay);
+    if (i >= 0)
+        ws_remove(&s_ws, i);
+    i = find_item(r->b, r->bx, r->by);
+    if (i >= 0)
+        ws_remove(&s_ws, i);
+    i = ws_add(&s_ws, result, r->bx, r->by);
+    s_hidden = i >= 0 ? result : ELEMENT_NONE;
+    s_dirty = true;
+}
+
+void play_reveal_weave(void)
+{
+    if (s_hidden == ELEMENT_NONE)
+        return;
+    int i = find_item(s_hidden, -1000, -1000);
+    if (i >= 0) {
+        s_ws.items[i].pop = 1.0f;
+        u32 color = g_categories[element_info(s_hidden)->category].color;
+        fx_burst(s_ws.items[i].x + ICON_SIZE / 2, s_ws.items[i].y + ICON_SIZE / 2, color, 28, 150);
+    }
+    palette_on_discover(s_palette, s_hidden);
+    s_flash_el = s_hidden;
+    s_flash_t = FLASH_TIME;
+    s_hidden = ELEMENT_NONE;
 }
 
 bool play_take_palette_dirty(void)
@@ -242,7 +302,7 @@ static void resolve_drop(void)
     s_dirty = true;
     float cx = d.x + ICON_SIZE / 2, cy = d.y + ICON_SIZE / 2;
     float px = d.x + d.off_x, py = d.y + d.off_y;  // the pointer
-    const char* name = g_elements[d.el].name;
+    const char* name = element_name(d.el);
     char msg[64];
 
     if (!d.moved) {
@@ -298,7 +358,7 @@ static void resolve_drop(void)
     if (outcome == COMBINE_NOTHING) {
         audio_play(SFX_FIZZLE);
         if (d.from_page) {
-            snprintf(msg, sizeof(msg), "%s and %s don't combine.", name, g_elements[target.el].name);
+            snprintf(msg, sizeof(msg), "%s and %s don't combine.", name, element_name(target.el));
             palpage_message(msg);
         }
         // Bounce the dropped item off to the side of the target so both stay visible.
@@ -309,10 +369,13 @@ static void resolve_drop(void)
             nx = target.x + NUDGE;
         s_ws.items[t].shake = SHAKE_TIME;
         int i = ws_add(&s_ws, d.el, nx, d.y);
-        if (i >= 0)
+        if (i >= 0) {
             s_ws.items[i].shake = SHAKE_TIME;
-        else
+            s_weave = (WeaveRequest){ d.el, target.el, s_ws.items[i].x, s_ws.items[i].y, target.x, target.y };
+            s_weave_pending = true;
+        } else {
             ui_top_toast("The workspace is full. Drag something to Clear to remove it.");
+        }
         return;
     }
 
@@ -321,10 +384,10 @@ static void resolve_drop(void)
     if (i >= 0)
         s_ws.items[i].pop = 1.0f;
     if (d.from_page) {
-        snprintf(msg, sizeof(msg), "%s%s!", outcome == COMBINE_NEW ? "New: " : "Made ", g_elements[result].name);
+        snprintf(msg, sizeof(msg), "%s%s!", outcome == COMBINE_NEW ? "New: " : "Made ", element_name(result));
         palpage_message(msg);
     }
-    u32 color = g_categories[g_elements[result].category].color;
+    u32 color = g_categories[element_info(result)->category].color;
     float bx = target.x + ICON_SIZE / 2, by = target.y + ICON_SIZE / 2;
     if (outcome == COMBINE_NEW) {
         fx_burst(bx, by, color, 28, 150);
@@ -416,7 +479,7 @@ static void draw_item(ElementId el, float x, float y, float shake, float pop, bo
     float scale = 1.0f + 0.35f * pop;
     gfx_icon_centered(el, (int)x + ICON_SIZE / 2, (int)y + ICON_SIZE / 2, scale);
     if (label)
-        ui_text_shadow(x + ICON_SIZE / 2, y + ICON_SIZE + 1, 10, T_CREAM, TEXT_CENTER, "%s", g_elements[el].name);
+        ui_text_shadow(x + ICON_SIZE / 2, y + ICON_SIZE + 1, 10, T_CREAM, TEXT_CENTER, "%s", element_name(el));
 }
 
 void toolbar_draw(const Palette* p, int highlight, bool open)
@@ -474,6 +537,8 @@ void play_draw(void)
 
     for (int i = 0; i < s_ws.count; i++) {
         const WsItem* it = &s_ws.items[i];
+        if (it->el == s_hidden)
+            continue;  // the weaving animation draws it
         if (i == target)
             ui_target_ring((int)it->x - 3, (int)it->y - 3, ICON_SIZE + 6, ICON_SIZE + 6, s_drag.active);
         draw_item(it->el, it->x, it->y, it->shake, it->pop, true);

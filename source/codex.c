@@ -12,10 +12,10 @@ const char* codex_sort_name(CodexSort s)
     }
 }
 
-static int name_cmp(ElementId a, ElementId b)
+static int name_cmp(const GameState* g, ElementId a, ElementId b)
 {
-    const char* x = g_elements[a].name;
-    const char* y = g_elements[b].name;
+    const char* x = game_element_name(g, a);
+    const char* y = game_element_name(g, b);
     for (; *x && *y; x++, y++) {
         int d = tolower((unsigned char)*x) - tolower((unsigned char)*y);
         if (d)
@@ -30,23 +30,29 @@ static int name_cmp(ElementId a, ElementId b)
 static int compare(const GameState* g, CodexSort sort, ElementId a, ElementId b)
 {
     bool da = game_has(g, a), db = game_has(g, b);
-    if (sort == SORT_CATEGORY && g_elements[a].category != g_elements[b].category)
-        return (int)g_elements[a].category - (int)g_elements[b].category;
+    int ca = game_element_category(g, a), cb = game_element_category(g, b);
+    if (sort == SORT_CATEGORY && ca != cb)
+        return ca - cb;
     if (da != db)
         return da ? -1 : 1;  // discovered first
     if (!da)
         return (int)a - (int)b;  // undiscovered: stable by id
-    if (sort == SORT_FOUND)
-        return game_order_index(g, a) - game_order_index(g, b);
-    return name_cmp(a, b);
+    if (sort == SORT_FOUND) {
+        long ra = game_found_rank(g, a), rb = game_found_rank(g, b);
+        return ra < rb ? -1 : ra > rb ? 1 : 0;
+    }
+    return name_cmp(g, a, b);
 }
 
-void codex_build(const GameState* g, CodexSort sort, ElementId out[ELEMENT_COUNT])
+int codex_build(const GameState* g, CodexSort sort, ElementId out[ELEMENT_TOTAL])
 {
+    int n = 0;
     for (int i = 0; i < ELEMENT_COUNT; i++)
-        out[i] = (ElementId)i;
+        out[n++] = (ElementId)i;
+    for (int i = 0; i < g->woven_count; i++)
+        out[n++] = woven_id(i);
     // Insertion sort: small n, and the order is rebuilt only on open / sort change.
-    for (int i = 1; i < ELEMENT_COUNT; i++) {
+    for (int i = 1; i < n; i++) {
         ElementId v = out[i];
         int j = i - 1;
         while (j >= 0 && compare(g, sort, out[j], v) > 0) {
@@ -55,6 +61,7 @@ void codex_build(const GameState* g, CodexSort sort, ElementId out[ELEMENT_COUNT
         }
         out[j + 1] = v;
     }
+    return n;
 }
 
 int codex_found_recipes_for(const GameState* g, ElementId e, int* out, int max)

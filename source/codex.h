@@ -12,8 +12,9 @@ typedef enum {
 
 const char* codex_sort_name(CodexSort s);
 
-// Fills out[ELEMENT_COUNT] with every element in display order.
-void codex_build(const GameState* g, CodexSort sort, ElementId out[ELEMENT_COUNT]);
+// Fills out[] with every built-in element and every woven one, in display order.
+// Returns how many (ELEMENT_COUNT + woven).
+int codex_build(const GameState* g, CodexSort sort, ElementId out[ELEMENT_TOTAL]);
 
 // Found recipes that make `e`: fills up to `max` recipe indices, returns the total found.
 int codex_found_recipes_for(const GameState* g, ElementId e, int* out, int max);

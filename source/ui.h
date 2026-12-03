@@ -20,7 +20,8 @@ typedef enum {
     UI_ID_TITLE_GO,
     UI_ID_MENU0,                     // menu rows: UI_ID_MENU0 + row
     UI_ID_SLOT0 = UI_ID_MENU0 + 8,   // toolbar: UI_ID_SLOT0 + slot (the Palette button is slot 5)
-    UI_ID_COUNT = UI_ID_SLOT0 + 6,
+    UI_ID_WEAVE0 = UI_ID_SLOT0 + 6,  // weaving screens: UI_ID_WEAVE0 + control
+    UI_ID_COUNT = UI_ID_WEAVE0 + 32,
 } UiId;
 
 // Control flags
@@ -92,3 +93,15 @@ void ui_cursor(float x, float y);
 void ui_scrim(float w, float h);
 // Parchment dialog with a wax seal at the top.
 void ui_dialog(float x, float y, float w, float h);
+
+// --- Weaving -------------------------------------------------------------------------------
+// Parchment box with wrapped text (multi-line fields).
+void ui_textbox(int id, float x, float y, float w, float h, const char* text, bool placeholder);
+// Tool pictures for the sprite editor, 20 x 20 with the top-left at (x, y).
+enum { UI_GLYPH_PENCIL, UI_GLYPH_ERASER, UI_GLYPH_FILL, UI_GLYPH_PICKER, UI_GLYPH_UNDO, UI_GLYPH_REDO,
+       UI_GLYPH_COUNT };
+void ui_glyph(int glyph, float x, float y, bool dim);
+// A colour swatch; the selected one has a brass ring.
+void ui_swatch(int id, float x, float y, float size, u32 color, bool selected);
+// Checkerboard showing transparency.
+void ui_checker(float x, float y, float w, float h, float cell);

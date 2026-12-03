@@ -184,9 +184,9 @@ check-data:
 	@$(PYTHON) tools/gen_elements.py --check
 
 # Host-side unit tests for the plain-C logic modules (no 3DS hardware needed).
-TESTS		:=	elements game save progress wav palette
+TESTS		:=	elements game save progress wav palette sprite
 TEST_SRCS	:=	source/elements.c source/elements_data.c source/game.c source/workspace.c source/save.c \
-				source/hints.c source/codex.c source/wav.c source/palette.c
+				source/hints.c source/codex.c source/wav.c source/palette.c source/sprite.c
 
 test: $(GENERATED) | $(BUILD)
 	@for t in $(TESTS); do \

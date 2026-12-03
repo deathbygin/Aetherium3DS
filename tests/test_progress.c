@@ -166,7 +166,7 @@ static void test_codex_sort(void)
     game_new(&g);
     game_combine(&g, EL_WATER, EL_FIRE, NULL);  // steam
     game_combine(&g, EL_EARTH, EL_FIRE, NULL);  // lava
-    ElementId list[ELEMENT_COUNT];
+    ElementId list[ELEMENT_TOTAL];
 
     codex_build(&g, SORT_FOUND, list);
     for (int i = 0; i < g.count; i++)

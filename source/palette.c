@@ -15,7 +15,7 @@ void palette_validate(Palette* p, const GameState* g)
         ElementId e = p->slot[i];
         if (e == ELEMENT_NONE)
             continue;
-        bool bad = !element_valid(e) || !game_has(g, e);
+        bool bad = !game_has(g, e);
         for (int j = 0; j < i && !bad; j++)
             bad = p->slot[j] == e;
         if (bad)
@@ -76,7 +76,7 @@ int palette_filter(const ElementId* list, int n, const GameState* g, const char*
     int count = 0;
     for (int i = 0; i < n; i++) {
         ElementId e = list[i];
-        if (game_has(g, e) && palette_name_matches(g_elements[e].name, query))
+        if (game_has(g, e) && palette_name_matches(game_element_name(g, e), query))
             out[count++] = e;
     }
     return count;

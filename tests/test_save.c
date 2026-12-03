@@ -54,7 +54,7 @@ static void test_settings(void)
     a.settings.sfx_vol = 100;
     a.settings.reduce_motion = 1;
     size_t n = save_serialize(&a, s_buf, sizeof(s_buf));
-    CHECK(strstr(s_buf, "\nsettings=30,100,1\n") != NULL, "settings line:\n%s", s_buf);
+    CHECK(strstr(s_buf, "\nsettings=30,100,1,1\n") != NULL, "settings line:\n%s", s_buf);
     CHECK(save_parse(s_buf, n, &b), "parse");
     CHECK(b.settings.music_vol == 30 && b.settings.sfx_vol == 100, "settings round trip %d %d",
           b.settings.music_vol, b.settings.sfx_vol);
@@ -275,6 +275,91 @@ static void test_aether(void)
     CHECK(save_parse(text, n, &b) && b.game.aether == 12, "line order does not matter: %d", b.game.aether);
 }
 
+static void test_woven(void)
+{
+    SaveData a, b;
+    sample(&a);
+    game_add_aether(&a.game, 3 * AETHER_WEAVE_COST);
+    ElementId w0 = game_weave(&a.game, EL_FIRE, EL_FIRE, "Blaze", "Fire, but more.", 1);
+    ElementId w1 = game_weave(&a.game, w0, EL_WATER, "Blaze Brook", "Bubbles, warmly.", 2);
+    CHECK(w0 != ELEMENT_NONE && w1 != ELEMENT_NONE, "woven two");
+    ws_add(&a.ws, w1, 100, 60);
+    palette_assign(&a.palette, 4, w0);
+    a.settings.weave_prompt = 0;
+
+    size_t n = save_serialize(&a, s_buf, sizeof(s_buf));
+    CHECK(n > 0 && strstr(s_buf, "\nwoven=fire,fire,") != NULL, "woven line:\n%s", s_buf);
+    CHECK(strstr(s_buf, "|Blaze|Fire, but more.\n") != NULL, "name and description");
+    CHECK(strstr(s_buf, "\nwoven=~0,water,") != NULL || strstr(s_buf, "\nwoven=water,~0,") != NULL,
+          "woven ingredient by ~id:\n%s", s_buf);
+    CHECK(strstr(s_buf, "~1@100,60") != NULL, "workspace keeps woven items:\n%s", s_buf);
+    CHECK(strstr(s_buf, ",0\npalette=") != NULL, "weave prompt setting off");
+
+    CHECK(save_parse(s_buf, n, &b), "parse");
+    CHECK(b.game.woven_count == 2, "count %d", b.game.woven_count);
+    CHECK(strcmp(b.game.woven[1].name, "Blaze Brook") == 0 && strcmp(b.game.woven[1].desc, "Bubbles, warmly.") == 0,
+          "text '%s'", b.game.woven[1].name);
+    CHECK(b.game.woven[0].category == 1 && b.game.woven[1].category == 2, "categories");
+    CHECK(b.game.woven[0].after == a.game.woven[0].after, "after");
+    ElementId r;
+    CHECK(game_combine(&b.game, EL_WATER, w0, &r) == COMBINE_WOVEN && r == w1, "recipe survives");
+    bool on_ws = false;
+    for (int i = 0; i < b.ws.count; i++)
+        on_ws |= b.ws.items[i].el == w1;
+    CHECK(on_ws, "workspace item");
+    CHECK(b.palette.slot[4] == w0, "palette slot");
+    CHECK(b.settings.weave_prompt == 0, "setting round trip");
+    CHECK(b.game.aether == a.game.aether, "aether");
+
+    // damaged lines keep their place, so later ~ids still match
+    char text[2048];
+    n = make_save("discovered=fire,water,earth,air\n"
+                  "woven=nope,fire,zzz,9999||\n"
+                  "woven=fire,fire,weather,2|Gust|Wind.\n"
+                  "woven=~5,fire,weather,0|Late|Refers ahead.\n"
+                  "workspace=~1@10,10;~3@20,20\n",
+                  text, sizeof(text));
+    CHECK(save_parse(text, n, &b), "damaged woven parse");
+    CHECK(b.game.woven_count == 3, "kept all three: %d", b.game.woven_count);
+    CHECK(b.game.woven[0].a == ELEMENT_NONE && strcmp(b.game.woven[0].name, "Woven 1") == 0, "bad pair, no name");
+    CHECK(b.game.woven[0].after <= b.game.count, "after clamped");
+    CHECK(b.game.woven[1].a == EL_FIRE && strcmp(b.game.woven[1].name, "Gust") == 0, "good line");
+    CHECK(b.game.woven[2].a == ELEMENT_NONE, "forward reference is not allowed");
+    CHECK(b.ws.count == 1 && b.ws.items[0].el == woven_id(1), "unknown ~id dropped from the workspace");
+
+    n = make_save("settings=50,50,1\n", text, sizeof(text));
+    CHECK(save_parse(text, n, &b) && b.settings.weave_prompt == 1, "older settings: prompt on");
+}
+
+static void test_sprites(void)
+{
+    char path[256];
+    CHECK(save_sprite_path(path, sizeof(path), "sdmc:/3ds/Aetherium3DS/save.dat", 7) &&
+              strcmp(path, "sdmc:/3ds/Aetherium3DS/woven/7.spr") == 0,
+          "path '%s'", path);
+    CHECK(save_sprite_path(path, sizeof(path), TEST_PATH, 3), "test path");
+    CHECK(!save_sprite_path(path, 10, TEST_PATH, 3), "too long");
+
+    static uint32_t px[SPRITE_PIXELS], back[SPRITE_PIXELS];
+    for (int i = 0; i < SPRITE_PIXELS; i++)
+        px[i] = 0x01020300u * (uint32_t)i + (i % 3 ? 0xFF : 0);
+    remove(path);
+    CHECK(!save_read_sprite(path, back), "missing file");
+    CHECK(save_write_sprite(path, px), "write");
+    CHECK(save_read_sprite(path, back) && memcmp(px, back, sizeof(px)) == 0, "round trip");
+
+    FILE* f = fopen(path, "r+b");  // flip one pixel byte: the CRC catches it
+    if (f) {
+        fseek(f, 100, SEEK_SET);
+        fputc(0x5A, f);
+        fclose(f);
+    }
+    CHECK(!save_read_sprite(path, back), "damaged file");
+    write_raw(path, "AWSP", 4);
+    CHECK(!save_read_sprite(path, back), "short file");
+    remove(path);
+}
+
 int main(void)
 {
     test_crc();
@@ -284,6 +369,8 @@ int main(void)
     test_files();
     test_settings();
     test_aether();
+    test_woven();
+    test_sprites();
     printf("%s: %d checks, %d failed (save)\n", s_failures ? "FAILED" : "OK", s_checks, s_failures);
     return s_failures ? 1 : 0;
 }

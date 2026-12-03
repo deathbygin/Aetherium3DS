@@ -19,13 +19,18 @@ void gfx_exit(void);
 // Call once per frame before drawing any text.
 void gfx_begin_frame(void);
 
+// Built-in icons only; woven elements (ids from ELEMENT_COUNT) draw from their own texture.
 size_t gfx_icon_count(void);
+// Sets woven element i's 32x32 sprite (pixels 0xRRGGBBAA, row by row).
+void gfx_woven_set(int i, const uint32_t* px);
 // Draws icon `index` with its top-left at (x, y), scaled by an integer factor.
 void gfx_icon(size_t index, float x, float y, float scale);
 // Draws icon `index` centred on (cx, cy).
 void gfx_icon_centered(size_t index, float cx, float cy, float scale);
 // Same, as a flat silhouette in `color` (for undiscovered elements).
 void gfx_icon_silhouette(size_t index, float cx, float cy, float scale, u32 color);
+// Same, faded to alpha (0..1).
+void gfx_icon_fade(size_t index, float cx, float cy, float scale, float alpha);
 
 // printf-style text. `size` is in pixels (approximate line height).
 void gfx_text(float x, float y, float size, u32 color, int align, const char* fmt, ...)
