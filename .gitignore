@@ -7,4 +7,3 @@ romfs/gfx/
 __pycache__/
 *.cia
 stable-base/
-.tools/
