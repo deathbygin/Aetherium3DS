@@ -1,12 +1,13 @@
 """Builds the app's HOME menu art from the element icons:
   icon.png          48x48 SMDH icon (Homebrew Launcher and the CIA's HOME menu icon)
   cia/banner.png    256x128 HOME menu banner (CIA only)
-  cia/banner.wav    the banner's jingle (CIA only; a copy of the discovery chime)
+  cia/banner.wav    the banner's jingle (CIA only): the discovery chime as 44.1 kHz 16-bit stereo,
+                    the format known to work in HOME Menu banners (3 s at most)
 
 Usage: python tools/make_app_art.py     (Windows python: needs Pillow)
 """
 import os
-import shutil
+import wave
 
 from PIL import Image, ImageDraw, ImageFont
 
@@ -76,11 +77,36 @@ def make_banner():
     img.save(os.path.join(ROOT, "cia", "banner.png"))
 
 
+def make_jingle(src, dst, rate=44100):
+    """Converts a 16-bit PCM WAV to `rate` Hz stereo (linear resampling)."""
+    with wave.open(src) as w:
+        ch, width, src_rate, n = w.getnchannels(), w.getsampwidth(), w.getframerate(), w.getnframes()
+        raw = w.readframes(n)
+    assert width == 2, "16-bit PCM expected"
+    samples = [int.from_bytes(raw[i:i + 2], "little", signed=True) for i in range(0, len(raw), 2)]
+    mono = [sum(samples[i * ch:(i + 1) * ch]) / ch for i in range(n)]
+    out_n = n * rate // src_rate
+    assert out_n <= 3 * rate, "banner jingle longer than 3 s"
+    frames = bytearray()
+    for j in range(out_n):
+        t = j * src_rate / rate
+        i = int(t)
+        a = mono[i]
+        b = mono[i + 1] if i + 1 < n else a
+        v = max(-32768, min(32767, round(a + (b - a) * (t - i))))
+        frames += v.to_bytes(2, "little", signed=True) * 2
+    with wave.open(dst, "wb") as w:
+        w.setnchannels(2)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(bytes(frames))
+
+
 def main():
     os.makedirs(os.path.join(ROOT, "cia"), exist_ok=True)
     make_icon()
     make_banner()
-    shutil.copyfile(os.path.join(ROOT, "romfs", "audio", "discover.wav"), os.path.join(ROOT, "cia", "banner.wav"))
+    make_jingle(os.path.join(ROOT, "romfs", "audio", "discover.wav"), os.path.join(ROOT, "cia", "banner.wav"))
     print("wrote icon.png, cia/banner.png, cia/banner.wav")
 
 

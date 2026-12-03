@@ -87,7 +87,7 @@ The game opens on a title screen; tap or press A to continue, START to quit.
 
 1. Bump `APP_VERSION` in the `Makefile` (it is shown on the title screen and stored in the CIA).
 2. If the base element icons changed, run `python tools/make_app_art.py` (icon.png, CIA banner and jingle).
-   Then run `python tools/gen_banner.py` to rebuild the animated 3D HOME Menu banner (`cia/banner.bnr`: the elements orbiting the sun; preview in `art/banner_preview.gif`).
+   The CIA's HOME Menu banner is static: `make cia` builds it with bannertool from `cia/banner.png` and `cia/banner.wav`. (`tools/gen_banner.py` makes an animated 3D banner, `cia/banner_3d.bnr`, but it froze the HOME Menu on a real 3DS, so it is not used.)
 3. `make test`, then `make cia`, and ship `Aetherium3DS.3dsx` and `Aetherium3DS.cia`.
 
 The CIA is built by `makerom` and `bannertool` (both in devkitPro's tools) from `cia/app.rsf`, `cia/banner.png`,

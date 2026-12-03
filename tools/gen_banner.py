@@ -1,7 +1,13 @@
 """Builds the CIA's animated 3D HOME Menu banner: the four base elements orbiting the sun,
 like the title screen.
 
-  cia/banner.bnr          the banner (CBMD: compressed CGFX model + the jingle)
+NOT USED: this banner froze the HOME Menu on a real 3DS (it works in Azahar), so the CIA
+build uses a static bannertool banner instead (see the Makefile). The file is kept as
+cia/banner_3d.bnr for reference. A working animated banner should be rebuilt the way
+hardware-tested banners are made (pycgfx, one mesh per rigid animated node, plain
+Transform CANM members, the SMDH's extendedbanner flag) rather than by patching.
+
+  cia/banner_3d.bnr          the banner (CBMD: compressed CGFX model + the jingle)
   art/banner_atlas.png    its texture: the desk background on top, the element sprites below
   art/banner_preview.gif  the animation, rendered back from the finished banner file
 
@@ -647,10 +653,10 @@ def main():
         body.append(0)
     struct.pack_into("<I", body, 0x84, len(body))
     body += cbmd[cwav_off:]
-    open(os.path.join(ROOT, "cia", "banner.bnr"), "wb").write(body)
+    open(os.path.join(ROOT, "cia", "banner_3d.bnr"), "wb").write(body)
     atlas.save(os.path.join(ROOT, "art", "banner_atlas.png"))
     render_preview(new_cg, os.path.join(ROOT, "art", "banner_preview.gif"))
-    print(f"cia/banner.bnr: {len(body)} bytes (model {len(new_cg)} bytes, compressed {len(comp)})")
+    print(f"cia/banner_3d.bnr: {len(body)} bytes (model {len(new_cg)} bytes, compressed {len(comp)})")
 
 
 if __name__ == "__main__":
