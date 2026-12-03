@@ -1,6 +1,7 @@
 #include "share_ui.h"
 
 #include <citro2d.h>
+#include <malloc.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -336,7 +337,7 @@ static void camera_stop(void)
 
 static bool camera_start(void)
 {
-    s_cam_buf = malloc(CAM_BYTES);
+    s_cam_buf = memalign(0x1000, CAM_BYTES);  // whole cache lines: see camera_poll
     s_reader = share_reader_new(CAM_W, CAM_H);
     if (!s_cam_buf || !s_reader)
         return false;
@@ -419,7 +420,10 @@ static void camera_poll(void)
 {
     if (!s_cam_on)
         return;
+    // The camera writes the buffer by DMA, behind the CPU's data cache: drop any cached copy
+    // before each transfer and after it lands, or the CPU keeps reading the first frame.
     if (!s_cam_waiting) {
+        GSPGPU_InvalidateDataCache(s_cam_buf, CAM_BYTES);
         if (R_FAILED(CAMU_SetReceiving(&s_cam_event, s_cam_buf, PORT_CAM1, CAM_BYTES, (s16)s_cam_unit)))
             return;
         s_cam_waiting = true;
@@ -427,6 +431,7 @@ static void camera_poll(void)
     if (svcWaitSynchronization(s_cam_event, 0) == 0) {
         svcCloseHandle(s_cam_event);
         s_cam_waiting = false;
+        GSPGPU_InvalidateDataCache(s_cam_buf, CAM_BYTES);
         camera_frame();
     }
 }
