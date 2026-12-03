@@ -42,6 +42,43 @@ static void sample(SaveData* d)
     ws_add(&d->ws, EL_FIRE, 60, 28);
     ws_add(&d->ws, EL_CLOUD, 200, 140);
     hints_new(&d->hints);
+    settings_default(&d->settings);
+}
+
+static void test_settings(void)
+{
+    SaveData a, b;
+    sample(&a);
+    a.settings.music_vol = 30;
+    a.settings.sfx_vol = 100;
+    size_t n = save_serialize(&a, s_buf, sizeof(s_buf));
+    CHECK(strstr(s_buf, "\nsettings=30,100\n") != NULL, "settings line:\n%s", s_buf);
+    CHECK(save_parse(s_buf, n, &b), "parse");
+    CHECK(b.settings.music_vol == 30 && b.settings.sfx_vol == 100, "settings round trip %d %d",
+          b.settings.music_vol, b.settings.sfx_vol);
+
+    char text[512];
+    n = make_save("discovered=fire\n", text, sizeof(text));
+    CHECK(save_parse(text, n, &b), "old save without settings");
+    CHECK(b.settings.music_vol == MUSIC_VOL_DEFAULT && b.settings.sfx_vol == SFX_VOL_DEFAULT, "defaults");
+
+    n = make_save("settings=-40,9999\n", text, sizeof(text));
+    CHECK(save_parse(text, n, &b), "out-of-range settings parse");
+    CHECK(b.settings.music_vol == 0 && b.settings.sfx_vol == 100, "clamped %d %d", b.settings.music_vol,
+          b.settings.sfx_vol);
+
+    n = make_save("settings=43,junk\n", text, sizeof(text));
+    CHECK(save_parse(text, n, &b), "bad settings parse");
+    CHECK(b.settings.music_vol == MUSIC_VOL_DEFAULT && b.settings.sfx_vol == SFX_VOL_DEFAULT,
+          "bad settings ignored");
+
+    n = make_save("settings=44,56\n", text, sizeof(text));
+    save_parse(text, n, &b);
+    CHECK(b.settings.music_vol == 40 && b.settings.sfx_vol == 60, "rounded to steps %d %d",
+          b.settings.music_vol, b.settings.sfx_vol);
+
+    CHECK(settings_clamp_volume(5) == 10 && settings_clamp_volume(4) == 0, "clamp rounding");
+    CHECK(settings_clamp_volume(-15) == 0 && settings_clamp_volume(150) == 100, "clamp range");
 }
 
 static void test_crc(void)
@@ -210,6 +247,7 @@ int main(void)
     test_rejects_damage();
     test_lenient_content();
     test_files();
+    test_settings();
     printf("%s: %d checks, %d failed (save)\n", s_failures ? "FAILED" : "OK", s_checks, s_failures);
     return s_failures ? 1 : 0;
 }

@@ -84,6 +84,9 @@ size_t save_serialize(const SaveData* d, char* buf, size_t cap)
     if (h->target != ELEMENT_NONE && !appendf(buf, cap, &n, "hint=%s,%d\n", g_elements[h->target].id, h->level))
         return 0;
 
+    if (!appendf(buf, cap, &n, "settings=%d,%d\n", d->settings.music_vol, d->settings.sfx_vol))
+        return 0;
+
     uint32_t crc = save_crc32(buf, n);
     if (!appendf(buf, cap, &n, "crc=%08lx\n", (unsigned long)crc))
         return 0;
@@ -181,11 +184,31 @@ static void parse_hint_target(char* value, HintState* h)
     h->level = (int)strtol(comma + 1, NULL, 10);
 }
 
+static void parse_settings(char* value, Settings* st)
+{
+    char* end;
+    long music = strtol(value, &end, 10);
+    if (end == value || *end != ',')
+        return;
+    char* sfx_start = end + 1;
+    long sfx = strtol(sfx_start, &end, 10);
+    if (end == sfx_start)
+        return;
+    st->music_vol = settings_clamp_volume((int)(music < 0 ? 0 : music > 1000 ? 1000 : music));
+    st->sfx_vol = settings_clamp_volume((int)(sfx < 0 ? 0 : sfx > 1000 ? 1000 : sfx));
+}
+
+static void reset_data(SaveData* d)
+{
+    game_clear(&d->game);
+    ws_clear(&d->ws);
+    hints_new(&d->hints);
+    settings_default(&d->settings);
+}
+
 bool save_parse(const char* text, size_t len, SaveData* out)
 {
-    game_clear(&out->game);
-    ws_clear(&out->ws);
-    hints_new(&out->hints);
+    reset_data(out);
     if (!text || len == 0 || len > SAVE_MAX_FILE)
         return false;
 
@@ -245,6 +268,8 @@ bool save_parse(const char* text, size_t len, SaveData* out)
                 parse_hints(value, &out->hints);
             else if (strcmp(key, "hint") == 0)
                 parse_hint_target(value, &out->hints);
+            else if (strcmp(key, "settings") == 0)
+                parse_settings(value, &out->settings);
         }
         line = nl ? nl + 1 : NULL;
     }
@@ -260,11 +285,8 @@ bool save_parse(const char* text, size_t len, SaveData* out)
 
 done:
     free(s);
-    if (!ok) {
-        game_clear(&out->game);
-        ws_clear(&out->ws);
-        hints_new(&out->hints);
-    }
+    if (!ok)
+        reset_data(out);
     return ok;
 }
 
@@ -394,8 +416,7 @@ SaveStatus save_read_file(const char* path, SaveData* out)
     }
 
     if (!have_main && !have_tmp) {
-        game_clear(&out->game);
-        ws_clear(&out->ws);
+        reset_data(out);
         return SAVE_NONE;
     }
     if (have_main)

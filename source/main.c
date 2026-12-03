@@ -4,11 +4,13 @@
 // Encyclopedia: both screens (book.c). START menu: menu.c.
 // Progress is saved to the SD card (save.c) on every new discovery or recipe,
 // when a hint is used, WS_SAVE_DELAY seconds after the workspace changes, and
-// when the app is suspended or closed.
+// when the app is suspended or closed. Volume changes are saved when the menu closes.
+// Sounds and music: audio.c (ndsp); the game runs silently if the DSP is unavailable.
 #include <3ds.h>
 #include <citro2d.h>
 #include <stdio.h>
 
+#include "audio.h"
 #include "book.h"
 #include "colors.h"
 #include "game.h"
@@ -25,12 +27,14 @@
 
 static GameState s_game;
 static HintState s_hints;
+static Settings s_settings;
 static SaveData s_save;          // scratch for loading/saving (too big for the stack)
 static int s_saved_count = -1;   // discoveries in the last successful save
 static int s_saved_recipes = -1; // found recipes in the last successful save
 static int s_seen_count;         // discoveries already credited to the hint system
 static bool s_ws_dirty;
 static bool s_hints_dirty;
+static bool s_settings_dirty;
 static float s_since_save;
 static bool s_save_warned;
 static aptHookCookie s_apt_hook;
@@ -40,12 +44,14 @@ static void save_now(void)
 {
     s_save.game = s_game;
     s_save.hints = s_hints;
+    s_save.settings = s_settings;
     play_snapshot_workspace(&s_save.ws);
     if (save_write_file(SAVE_PATH, &s_save)) {
         s_saved_count = s_game.count;
         s_saved_recipes = s_game.recipes_found;
         s_ws_dirty = false;
         s_hints_dirty = false;
+        s_settings_dirty = false;
         s_save_warned = false;
     } else if (!s_save_warned) {
         ui_top_toast("Could not save to the SD card.");
@@ -56,13 +62,14 @@ static void save_now(void)
 
 static bool progress_unsaved(void)
 {
-    return s_game.count != s_saved_count || s_game.recipes_found != s_saved_recipes || s_hints_dirty;
+    return s_game.count != s_saved_count || s_game.recipes_found != s_saved_recipes || s_hints_dirty ||
+           (s_settings_dirty && !menu_is_open());
 }
 
 static void save_if_needed(void)
 {
     s_ws_dirty |= play_take_dirty();
-    if (progress_unsaved() || s_ws_dirty || s_since_save > 0)  // time counts towards hints too
+    if (progress_unsaved() || s_ws_dirty || s_settings_dirty || s_since_save > 0)  // time counts towards hints too
         save_now();
 }
 
@@ -85,6 +92,8 @@ static void init_screens(const Workspace* ws)
 static void start_game(void)
 {
     SaveStatus status = save_read_file(SAVE_PATH, &s_save);
+    s_settings = s_save.settings;  // defaults unless loaded
+    audio_set_volumes(s_settings.music_vol, s_settings.sfx_vol);
     if (status == SAVE_OK) {
         s_game = s_save.game;
         s_hints = s_save.hints;
@@ -121,6 +130,7 @@ static void use_hint(void)
     case HINT_NEW:
     case HINT_UPGRADED:
     case HINT_REPEAT:
+        audio_play(SFX_HINT);
         if (hints_recipe(&s_hints, &s_game, &a, &b))
             ui_top_show_hint(s_hints.target, a, s_hints.level >= 2 ? b : ELEMENT_NONE);
         if (r == HINT_REPEAT && s_hints.level == 1)
@@ -129,10 +139,12 @@ static void use_hint(void)
             s_hints_dirty = true;
         break;
     case HINT_EMPTY:
+        audio_play(SFX_FIZZLE);
         ui_top_toast("No hints left. You earn one every %d discoveries or %d minutes.",
                      HINT_PER_DISCOVERIES, (int)(HINT_PLAY_SECONDS / 60));
         break;
     case HINT_ALL_FOUND:
+        audio_play(SFX_FIZZLE);
         ui_top_toast("There is nothing new to make right now.");
         break;
     }
@@ -147,6 +159,7 @@ static void track_hint_progress(float dt)
     }
     earned += hints_update(&s_hints, dt);
     if (earned > 0) {
+        audio_play(SFX_EARN);
         ui_top_toast("You earned a hint! Press Y (or tap Hint) to use it.");
         s_hints_dirty = true;
     }
@@ -181,7 +194,9 @@ int main(void)
     if (!gfx_init() || gfx_icon_count() != ELEMENT_COUNT) {
         rc = fatal("icon sheet missing or out of date.");
     } else {
+        audio_init();
         start_game();
+        audio_music_start();
         aptHook(&s_apt_hook, on_apt_event, NULL);
 
         bool quit = false;
@@ -195,6 +210,11 @@ int main(void)
                 switch (menu_input(down)) {
                 case MENU_NEW_GAME: new_game(); break;
                 case MENU_QUIT:     quit = true; break;
+                case MENU_SETTINGS:
+                    audio_set_volumes(s_settings.music_vol, s_settings.sfx_vol);
+                    audio_play(SFX_CLICK);  // a sample of the new sound volume
+                    s_settings_dirty = true;
+                    break;
                 default:            break;
                 }
             } else if (book_is_open()) {
@@ -203,7 +223,7 @@ int main(void)
                     play_place_element(placed);
             } else if (down & KEY_START) {
                 play_cancel();
-                menu_open();
+                menu_open(&s_settings);
             } else if (down & KEY_X) {
                 play_cancel();
                 book_open();
@@ -251,6 +271,7 @@ int main(void)
 
         save_if_needed();
         aptUnhook(&s_apt_hook);
+        audio_exit();
     }
 
     gfx_exit();

@@ -27,6 +27,10 @@ make test         # host unit tests for the element database (MinGW gcc)
 make check-data   # validate data/*.csv without generating anything
 ```
 
+**Audio:** sound effects and the music loop in `romfs/audio/` are made by `python tools/gen_audio.py`
+(Windows Python, needs numpy). Any of them can be replaced by your own 16-bit PCM WAV (mono or stereo, any sample rate).
+On a real 3DS, sound needs `sdmc:/3ds/dspfirm.cdc` (dumped with DSP1); without it the game runs silently.
+
 ## Element data
 
 Game content lives in `data/`:
@@ -64,7 +68,7 @@ Open `Aetherium3DS.3dsx` in Azahar (File → Load File), or copy it to `sdmc:/3d
 | L / R, or tap ‹ › | Change tray page |
 | X, or tap Encyclopedia | Open the Encyclopedia (D-pad browse, A place, Y sort, B close) |
 | Y, or tap Hint | Use a hint |
-| START | Menu: Resume, Start over, Save & quit |
+| START | Menu: Resume, Music and Sounds volume (Left/Right or tap either half), Start over, Save & quit |
 
 Progress is saved automatically to `sdmc:/3ds/Aetherium3DS/save.dat`. In Azahar, that is
 `%APPDATA%\Azahar\sdmc\3ds\Aetherium3DS\save.dat`.
@@ -80,8 +84,11 @@ Progress is saved automatically to `sdmc:/3ds/Aetherium3DS/save.dat`. In Azahar,
 | `save.c` | Save file format, CRC, atomic writes, corruption recovery (plain C, tested) |
 | `hints.c` | Hint earning, targets and levels (plain C, tested) |
 | `codex.c` | Encyclopedia ordering and found-recipe queries (plain C, tested) |
+| `wav.c` | WAV parser (plain C, tested) |
+| `audio.c` | Sound effects and music through ndsp |
+| `settings.h` | Volume settings (saved in the save file) |
 | `book.c` | Encyclopedia screen (grid + detail view) |
-| `menu.c` | START menu |
+| `menu.c` | START menu with volume settings |
 | `play.c` | Bottom screen: tray, drag & drop, cursor, drop resolution |
 | `ui_top.c` | Top screen: progress, discovery panel, messages |
 | `fx.c` | Particle bursts |
@@ -93,7 +100,8 @@ Progress is saved automatically to `sdmc:/3ds/Aetherium3DS/save.dat`. In Azahar,
 |---|---|
 | `source/` | C source, listed below |
 | `data/` | Element, category and recipe CSVs |
+| `romfs/audio/` | Sound effects and music (generated WAVs) |
 | `gfx/` | Icons (`icons/` final, `icons_gen/` placeholders) and the generated `element_icons.t3s` |
 | `tests/` | Host unit tests (`make test`) |
 | `art/` | Style guide and Phase 0 style samples |
-| `tools/` | Python helpers: `gen_elements.py` (data pipeline), `gen_icons.py` (placeholders), `art_explore.py` (style samples), `make_app_icon.py` (48×48 `icon.png`) |
+| `tools/` | Python helpers: `gen_elements.py` (data pipeline), `gen_icons.py` (placeholders), `art_explore.py` (style samples), `make_app_icon.py` (48×48 `icon.png`), `gen_audio.py` (sounds and music) |

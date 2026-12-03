@@ -8,16 +8,18 @@
 //   workspace=steam@12,28;fire@60,28
 //   hints=1,3,120      (banked, discoveries towards next, seconds towards next)
 //   hint=lava,1        (active hint target and level; omitted when none)
+//   settings=60,80     (music and sound volume, 0-100)
 //   crc=1a2b3c4d
 // Elements are stored by string id. The CRC32 covers every byte before the crc line.
 // Unknown keys and unknown element ids are ignored; missing base elements are re-added.
 // Saves without a recipes line (milestone 4) get recipes back-filled; saves without
-// a hints line start with the new-game hint state.
+// a hints line start with the new-game hint state, and without settings the defaults.
 #include <stddef.h>
 #include <stdint.h>
 
 #include "game.h"
 #include "hints.h"
+#include "settings.h"
 #include "workspace.h"
 
 #define SAVE_VERSION  1
@@ -27,6 +29,7 @@ typedef struct {
     GameState game;
     Workspace ws;
     HintState hints;
+    Settings settings;
 } SaveData;
 
 typedef enum {

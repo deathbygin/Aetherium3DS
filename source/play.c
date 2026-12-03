@@ -3,6 +3,7 @@
 #include <math.h>
 #include <stdlib.h>
 
+#include "audio.h"
 #include "colors.h"
 #include "fx.h"
 #include "ui_top.h"
@@ -81,6 +82,8 @@ static int tray_pages(void)
 static void tray_turn(int delta)
 {
     int pages = tray_pages();
+    if (pages > 1)
+        audio_play(SFX_CLICK);
     s_page = ((s_page + delta) % pages + pages) % pages;
 }
 
@@ -120,6 +123,7 @@ static void drag_begin(ElementId el, float px, float py, float item_x, float ite
     s_drag = (Drag){ .active = true, .by_cursor = by_cursor, .from_ws = from_ws, .el = el,
                      .x = item_x, .y = item_y, .off_x = px - item_x, .off_y = py - item_y,
                      .orig_x = item_x, .orig_y = item_y, .start_x = px, .start_y = py };
+    audio_play(SFX_PICK);
 }
 
 static void pointer_down(float px, float py, bool by_cursor)
@@ -150,6 +154,7 @@ static void pointer_down(float px, float py, bool by_cursor)
         for (int i = 0; i < s_ws.count; i++)
             fx_burst(s_ws.items[i].x + 16, s_ws.items[i].y + 16, 0x8C8CA0, 4, 60);
         ws_clear(&s_ws);
+        audio_play(SFX_REMOVE);
         s_dirty = true;
         return;
     }
@@ -192,6 +197,7 @@ static void place_new(ElementId el, float x, float y)
         return;
     }
     s_ws.items[i].pop = 1.0f;
+    audio_play(SFX_DROP);
 }
 
 void play_place_element(ElementId e)
@@ -215,6 +221,7 @@ static void resolve_drop(void)
     if (!d.moved) {
         if (d.from_ws) {  // a tap on an item: put it back (on top)
             ws_add(&s_ws, d.el, d.orig_x, d.orig_y);
+            audio_play(SFX_DROP);
             return;
         }
         play_place_element(d.el);  // a tap on the tray: spawn the element on the workspace
@@ -222,8 +229,10 @@ static void resolve_drop(void)
     }
 
     if (cy >= TRAY_Y) {  // dropped on the tray: remove it
-        if (d.from_ws)
+        if (d.from_ws) {
             fx_burst(cx, TRAY_Y - 4, 0x8C8CA0, 6, 70);
+            audio_play(SFX_REMOVE);
+        }
         return;
     }
 
@@ -239,6 +248,7 @@ static void resolve_drop(void)
     ui_top_on_combine(outcome, d.el, target.el, result);
 
     if (outcome == COMBINE_NOTHING) {
+        audio_play(SFX_FIZZLE);
         // Bounce the dropped item off to the side of the target so both stay visible.
         float nx = d.x >= target.x ? target.x + NUDGE : target.x - NUDGE;
         if (nx > WS_MAX_X)
@@ -262,11 +272,13 @@ static void resolve_drop(void)
     float bx = target.x + ICON_SIZE / 2, by = target.y + ICON_SIZE / 2;
     if (outcome == COMBINE_NEW) {
         fx_burst(bx, by, color, 28, 150);
+        audio_play(SFX_DISCOVER);
         tray_show(result);
         s_flash_el = result;
         s_flash_t = FLASH_TIME;
     } else {
         fx_burst(bx, by, color, 10, 90);
+        audio_play(SFX_COMBINE);
     }
 }
 

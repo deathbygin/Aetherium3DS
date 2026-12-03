@@ -120,10 +120,14 @@ Aetherium3DS/
 - Tapping the selected cell again, A, or the Place button puts the element on the workspace.
 
 ### Audio
-- `ndsp` with SFX as raw PCM/WAV in romfs (pick up, drop, combine, discovery, fizzle, UI click).
-- Music: one or two looping ambient tracks streamed from romfs (OGG via tremor/libvorbisidec, if it is in the toolchain).
-  Otherwise uncompressed PCM.
-- Separate volume settings for music and SFX, stored in the save.
+- `ndsp` (`source/audio.c`) with 16-bit PCM WAVs in `romfs/audio/`: pick, drop, click, combine, discover, fizzle,
+  remove, hint, earn. Channel 0 plays the music loop; channels 1–7 take sound effects round-robin.
+- Music: one looping ambient track (72 BPM, Am–F–C–G, about 53 s), uncompressed 22 kHz mono (2.3 MB), loaded
+  into memory at start. Streaming/OGG can come later if more tracks are added.
+- All sounds and the music are synthesised by `tools/gen_audio.py`, so they are original. Any file can be
+  replaced with another PCM16 WAV (mono or stereo, any rate).
+- Music and Sounds volumes (0–100 %, steps of 10) are set in the START menu and saved as `settings=music,sfx`.
+- If the DSP can't start, the game runs silently.
 - Azahar emulates the DSP, so audio can be tested there without anything extra. (On real hardware, `ndsp` needs a dumped `dspfirm.cdc`; this matters only if we test on a 3DS later.)
 
 ---
@@ -138,7 +142,7 @@ Aetherium3DS/
 | 3 | **Core loop** ✅ | Tray, drag & drop, combining, discovery feedback on the top screen, button controls |
 | 4 | **Persistence** ✅ | SD save/load, autosave, corruption handling, new game / reset in the menu |
 | 5 | **Encyclopedia + hints** ✅ | Grid, sort, detail view, hint earning and display |
-| 6 | **Audio** | SFX for every interaction, music loop, volume settings |
+| 6 | **Audio** ✅ | SFX for every interaction, music loop, volume settings |
 | 7 | **Content complete** | All ~100 elements, recipes, descriptions and icons; tree validated and play-tested for pacing |
 | 8 | **Polish & release** | Title screen, particles and animations, SMDH icon/banner, README, optional `.cia` build |
 
@@ -155,6 +159,6 @@ Pacing aims: each tier unlocks the next before the player runs out of combinatio
 recipe; most elements are used in at least one later recipe; and about 2–3 elements are newly reachable at any time.
 
 ## Still to decide
-- Music: compose, license (e.g. CC0), or generate simple chiptune loops
+- Music: the generated ambient loop is a placeholder; replace it with a composed or CC0 track before release?
 - Whether to add a final goal or ending element after v1
 - Language support (English only for v1?)

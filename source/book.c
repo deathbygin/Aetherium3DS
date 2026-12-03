@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "audio.h"
 #include "codex.h"
 #include "colors.h"
 
@@ -87,6 +88,7 @@ void book_open(void)
     s_touching = s_scrolling = false;
     ElementId keep = s_game->order[s_game->count - 1];  // start on the latest discovery
     rebuild(keep);
+    audio_play(SFX_CLICK);
 }
 
 bool book_is_open(void)
@@ -104,6 +106,8 @@ static void move_sel(int delta)
     int n = s_sel + delta;
     if (n < 0) n = 0;
     if (n >= ELEMENT_COUNT) n = ELEMENT_COUNT - 1;
+    if (n != s_sel)
+        audio_play(SFX_CLICK);
     s_sel = n;
     scroll_to_selection();
 }
@@ -125,8 +129,10 @@ static int cell_at(float px, float py)
 
 static BookAction place_selected(ElementId* placed)
 {
-    if (!game_has(s_game, selected()))
+    if (!game_has(s_game, selected())) {
+        audio_play(SFX_FIZZLE);  // not discovered yet
         return BOOK_NONE;
+    }
     *placed = selected();
     s_open = false;
     return BOOK_PLACE;
@@ -135,6 +141,7 @@ static BookAction place_selected(ElementId* placed)
 static void cycle_sort(void)
 {
     s_sort = (CodexSort)((s_sort + 1) % SORT_COUNT);
+    audio_play(SFX_CLICK);
     rebuild(selected());
 }
 
@@ -144,6 +151,7 @@ BookAction book_input(u32 down, u32 held, u32 up, ElementId* placed)
         return BOOK_NONE;
     if (down & (KEY_B | KEY_X | KEY_START)) {
         s_open = false;
+        audio_play(SFX_CLICK);
         return BOOK_CLOSE;
     }
     if (down & (KEY_DRIGHT | KEY_CPAD_RIGHT)) move_sel(+1);
@@ -167,6 +175,7 @@ BookAction book_input(u32 down, u32 held, u32 up, ElementId* placed)
                 return place_selected(placed);
             else if (in_rect(px, py, CLOSE_X, BAR_Y, CLOSE_W, BAR_H)) {
                 s_open = false;
+                audio_play(SFX_CLICK);
                 return BOOK_CLOSE;
             }
         } else {
@@ -193,6 +202,7 @@ BookAction book_input(u32 down, u32 held, u32 up, ElementId* placed)
                 if (i == s_sel)
                     return place_selected(placed);
                 s_sel = i;
+                audio_play(SFX_CLICK);
             }
         }
     }
