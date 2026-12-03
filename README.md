@@ -106,7 +106,7 @@ versions so that a new CIA installs over the old one.
 | Tap Clear | Remove everything from the workspace |
 | R, or tap Palette | Open the Palette page (see below) |
 | Y, or tap Hint | Use a hint |
-| START | Menu: Resume, Music and Sounds volume (Left/Right or tap either half), Weave prompt, Start over, Save & quit |
+| START | Menu: Resume, Share elements, Music and Sounds volume (Left/Right or tap either half), Weave prompt, Start over, Save & quit |
 
 The top screen shows the last element you touched; a new discovery stays there until you touch a different element.
 The toolbar at the bottom has 5 element slots and the Palette button. New discoveries fill empty slots.
@@ -144,6 +144,18 @@ The new element takes the place of the pair on the workspace, fills an empty too
 Palette page. That pair makes it from then on, and it can be woven with other elements too. Backing out
 before Weave! spends nothing. Woven elements earn no Aether and don't count toward "x / 500". Up to 200.
 
+**Share elements** (START → Share elements) trades woven elements by QR code. Only elements woven from
+two of the game's own elements can be shared, so an imported one never needs other woven elements.
+
+- **Send an element:** pick one of your woven elements and confirm. Its name, description, category, recipe
+  and picture become a QR code, shown on the top screen and saved as a card (the picture above the code) to
+  `sdmc:/3ds/Aetherium3DS/Shared/<name>.png`.
+- **Receive an element:** point the outer camera at a friend's code, on paper or another screen. The game
+  checks that it is an undamaged Aetherium code, that you don't already have the element, that its two
+  ingredients don't already make something, and that its name is free. Then it asks "Add?": the element
+  joins your collection at once, with no Aether cost, even if you haven't found its ingredients yet. B or
+  Cancel leaves the camera.
+
 Progress is saved automatically to `sdmc:/3ds/Aetherium3DS/save.dat` (woven elements' pictures go in
 `woven/` beside it). In Azahar, that is
 `%APPDATA%\Azahar\sdmc\3ds\Aetherium3DS\save.dat`.
@@ -165,6 +177,9 @@ Progress is saved automatically to `sdmc:/3ds/Aetherium3DS/save.dat` (woven elem
 | `settings.h` | Volume and Weave prompt settings (saved as `settings=music,sfx,0,weave`) |
 | `sprite.c` | The weaving editor's 32x32 drawing: brush, line, flood fill, undo/redo, swatches (plain C, tested) |
 | `weave.c` | Weaving: the prompt, the form, the sprite editor and the weaving animation |
+| `share.c` | Share codes: packing a woven element (recipe, text, palette-compressed sprite, CRC) and the import checks (plain C, tested) |
+| `share_qr.c` | QR codes (qrcodegen), the exported PNG card, and the camera QR reader (quirc) (plain C, tested) |
+| `share_ui.c` | Share elements screens: picking, the QR display, the camera and the import dialog |
 | `palpage.c` | Palette page: all discovered elements, sort, search, picking an element up to drag on the workspace |
 | `title.c` | Title screen: the script logo and the orbiting base elements |
 | `menu.c` | START menu with volume and weave prompt settings |
@@ -179,6 +194,7 @@ Progress is saved automatically to `sdmc:/3ds/Aetherium3DS/save.dat` (woven elem
 | Path | Contents |
 |---|---|
 | `source/` | C source, listed below |
+| `source/third_party/` | Vendored QR libraries: [qrcodegen](https://github.com/nayuki/QR-Code-generator) (MIT) and [quirc](https://github.com/dlbeer/quirc) (ISC); see its README for versions and licences |
 | `data/` | Element, category and recipe CSVs |
 | `romfs/audio/` | Sound effects and music (generated WAVs) |
 | `gfx/` | Icons (`icons/` final, `icons_gen/` placeholders) and the generated `element_icons.t3s` |

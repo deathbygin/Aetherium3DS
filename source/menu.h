@@ -1,5 +1,6 @@
 #pragma once
-// START menu, drawn over the bottom screen: resume, volume settings, start over, save & quit.
+// START menu, drawn over the bottom screen: resume, Share Elements, volume settings, start over,
+// save & quit.
 #include <3ds.h>
 #include <stdbool.h>
 
@@ -11,6 +12,7 @@ typedef enum {
     MENU_NEW_GAME,  // confirmed
     MENU_QUIT,
     MENU_SETTINGS,  // a setting changed (the menu stays open); apply and save the settings
+    MENU_SHARE,     // open Share Elements (share_ui.c)
 } MenuAction;
 
 void menu_open(Settings* settings);  // the menu edits *settings in place

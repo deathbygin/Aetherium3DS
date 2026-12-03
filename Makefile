@@ -33,7 +33,7 @@ include $(DEVKITARM)/3ds_rules
 #---------------------------------------------------------------------------------
 TARGET		:=	Aetherium3DS
 BUILD		:=	build
-SOURCES		:=	source
+SOURCES		:=	source source/third_party/qrcodegen source/third_party/quirc
 DATA		:=	embed
 INCLUDES	:=	include
 GRAPHICS	:=	gfx
@@ -59,6 +59,8 @@ CFLAGS	:=	-g -Wall -Wextra -std=gnu11 -O2 -mword-relocations \
 			$(ARCH)
 
 CFLAGS	+=	$(INCLUDE) -D__3DS__ -DAPP_VERSION=\"$(APP_VERSION)\"
+# quirc (the QR reader): single precision is much faster on the 3DS
+CFLAGS	+=	-DQUIRC_FLOAT_TYPE=float -DQUIRC_USE_TGMATH
 
 CXXFLAGS	:= $(CFLAGS) -fno-rtti -fno-exceptions -std=gnu++11
 
@@ -184,14 +186,20 @@ check-data:
 	@$(PYTHON) tools/gen_elements.py --check
 
 # Host-side unit tests for the plain-C logic modules (no 3DS hardware needed).
-TESTS		:=	elements game save progress wav palette sprite
+TESTS		:=	elements game save progress wav palette sprite share
 TEST_SRCS	:=	source/elements.c source/elements_data.c source/game.c source/workspace.c source/save.c \
-				source/hints.c source/codex.c source/wav.c source/palette.c source/sprite.c
+				source/hints.c source/codex.c source/wav.c source/palette.c source/sprite.c \
+				source/share.c source/share_qr.c
+# Vendored libraries: compiled once for the host, without -Werror (their code, unchanged)
+TEST_LIBS	:=	source/third_party/qrcodegen/qrcodegen.c $(wildcard source/third_party/quirc/*.c)
 
 test: $(GENERATED) | $(BUILD)
+	@for f in $(TEST_LIBS); do \
+		PATH="$(dir $(HOSTCC)):$$PATH" $(HOSTCC) -std=c11 -O1 -w -c $$f -o $(BUILD)/host_$$(basename $$f .c).o || exit 1; \
+	done
 	@for t in $(TESTS); do \
 		PATH="$(dir $(HOSTCC)):$$PATH" $(HOSTCC) -std=c11 -Wall -Wextra -Werror -O1 -static -Isource \
-			-o $(BUILD)/test_$$t.exe tests/test_$$t.c $(TEST_SRCS) || exit 1; \
+			-o $(BUILD)/test_$$t.exe tests/test_$$t.c $(TEST_SRCS) $(BUILD)/host_*.o -lm || exit 1; \
 		$(BUILD)/test_$$t.exe || exit 1; \
 	done
 
@@ -248,6 +256,9 @@ $(OUTPUT).3dsx	:	$(OUTPUT).elf $(_3DSXDEPS)
 $(OFILES_SOURCES) : $(HFILES)
 
 $(OUTPUT).elf	:	$(OFILES)
+
+# Vendored libraries (source/third_party): their own code, unchanged, so no warnings
+qrcodegen.o decode.o identify.o quirc.o version_db.o : CFLAGS += -w
 
 #---------------------------------------------------------------------------------
 # you need a rule like this for each extension you use as binary data

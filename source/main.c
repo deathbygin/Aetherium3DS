@@ -2,7 +2,7 @@
 // Starts on the title screen (title.c), then fades into the game.
 // Top screen: progress, discoveries and hints (ui_top.c).
 // Bottom screen: workspace + tray, played by touch (play.c).
-// Palette page: both screens (palpage.c). START menu: menu.c.
+// Palette page: both screens (palpage.c). START menu: menu.c. Share Elements: share_ui.c.
 // Progress is saved to the SD card (save.c) on every new discovery or recipe,
 // when a hint is used, WS_SAVE_DELAY seconds after the workspace changes, and
 // when the app is suspended or closed. Settings changes are saved when the menu closes.
@@ -21,6 +21,7 @@
 #include "palpage.h"
 #include "play.h"
 #include "save.h"
+#include "share_ui.h"
 #include "sprite.h"
 #include "theme.h"
 #include "title.h"
@@ -239,6 +240,23 @@ static void on_weave_event(WeaveEvent ev)
     }
 }
 
+// --- Share Elements ----------------------------------------------------------------------------
+static void on_share_event(ShareEvent ev)
+{
+    if (ev != SHARE_IMPORTED)
+        return;
+    // a friend's element joined the game: keep its picture and save
+    ElementId e = share_imported();
+    char path[256];
+    if (!save_sprite_path(path, sizeof(path), SAVE_PATH, woven_index(e)) ||
+        !save_write_sprite(path, share_imported_pixels()))
+        ui_top_toast("Could not save the picture to the SD card.");
+    gfx_woven_set(woven_index(e), share_imported_pixels());
+    s_palette_dirty = true;
+    save_now();
+    ui_top_show_latest(e);
+}
+
 // --- Main ----------------------------------------------------------------------------------
 static int fatal(const char* msg)
 {
@@ -298,11 +316,15 @@ int main(void)
                 if (weave_is_open()) {
                     paused = true;
                     on_weave_event(weave_input(down, held, up));
+                } else if (share_is_open()) {
+                    paused = true;
+                    on_share_event(share_input(down, held, up));
                 } else if (menu_is_open()) {
                     paused = true;
                     switch (menu_input(down)) {
                     case MENU_NEW_GAME: new_game(); break;
                     case MENU_QUIT:     quit = true; break;
+                    case MENU_SHARE:    share_open(&s_game, SAVE_PATH); break;
                     case MENU_SETTINGS:
                         audio_set_volumes(s_settings.music_vol, s_settings.sfx_vol);
                         audio_play(SFX_CLICK);  // a sample of the new sound volume
@@ -347,6 +369,7 @@ int main(void)
 
                 offer_weave();
                 on_weave_event(weave_update(FRAME_DT));
+                on_share_event(share_update(FRAME_DT));
 
                 // Released (or cancelled) an element picked up on the Palette page: back to the page
                 if (palpage_wants_resume() && !play_page_drag_active() && !weave_is_open())
@@ -389,6 +412,8 @@ int main(void)
                 title_draw_top();
             else if (weave_owns_top())
                 weave_draw_top();
+            else if (share_is_open())
+                share_draw_top();
             else if (palpage_is_open())
                 palpage_draw_top();
             else
@@ -400,6 +425,8 @@ int main(void)
             C2D_SceneBegin(bottom);
             if (s_scene == SCENE_TITLE) {
                 title_draw_bottom();
+            } else if (share_is_open()) {
+                share_draw_bottom();
             } else {
                 if (palpage_is_open() && !weave_full_bottom())
                     palpage_draw_bottom();
@@ -414,6 +441,7 @@ int main(void)
             C3D_FrameEnd(0);
         }
 
+        share_close();  // stops the camera
         save_if_needed();
         aptUnhook(&s_apt_hook);
         audio_exit();

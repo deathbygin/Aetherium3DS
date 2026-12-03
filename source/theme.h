@@ -68,6 +68,8 @@
 // Weaving
 #define T_WEAVE_THREAD_A(a) RGBA(170, 130, 255, (a))  // threads and the rune circle
 #define T_WEAVE_FLASH_A(a)  RGBA(244, 238, 255, (a))  // the flash as the element forms
+#define T_QR_PAPER      RGB(255, 255, 255)    // QR codes scan best as plain black on white
+#define T_CAMERA_BG     RGB(12, 8, 4)         // around the camera picture
 #define T_CHECK_LIGHT   RGB(226, 216, 196)    // sprite editor: transparent pixels
 #define T_CHECK_DARK    RGB(204, 192, 170)
 #define T_TOOL_YELLOW   RGB(248, 176, 48)     // tool pictures

@@ -145,7 +145,7 @@ The main hook: when two elements make nothing, the player can weave a new elemen
   the Palette page, and works like any element (it can be woven with others too).
 - **Engine:** woven elements get ids from 500 up, their recipes live in the save, and each sprite is a
   small file in `sdmc:/3ds/Aetherium3DS/woven/`. Up to 200. They do not count toward "x / 500" and hints
-  ignore them. Not in this version: editing or deleting a woven element, sharing.
+  ignore them. Not in this version: editing or deleting a woven element.
 - **Save:** each woven element is a `woven=a,b,category,after|name|description` line (a and b are element
   ids, or `~N` for woven element N; `after` = discoveries made before it, for the Found sort). Workspace and
   toolbar entries use `~N` too. Pictures: `woven/N.spr` ("AWSP", version, 32x32 RGBA, CRC32), written
@@ -154,6 +154,25 @@ The main hook: when two elements make nothing, the player can weave a new elemen
   pops in on the workspace and the top screen shows "NEWLY WOVEN!". A tap or A skips.
 - **Chunks:** 1 Aether ✅ · 2 woven elements in the engine ✅ · 3 prompt, setting and form ✅ ·
   4 sprite editor ✅ · 5 weaving animation ✅
+
+### Share elements (on the `experimental` branch)
+Trading woven elements by QR code, from START → Share elements.
+- **First generation only:** an element can be shared only if both its ingredients are game elements, so
+  an import never depends on other woven elements.
+- **Code format (v1):** "AETH", version 1, then the a and b element ids, the category id, the name and the
+  description as length-prefixed strings, a palette (up to 64 RGBA colours; clear pixels count as one), and
+  the 32x32 picture as palette indexes, either bit-packed or as runs, whichever is shorter, then a CRC32. A
+  typical element is under 200 bytes; the worst case stays under 1100. Ids are the game's stable ids, so
+  codes still work after new elements are added; a code from a newer version is refused with a message.
+- **QR:** byte mode, low error correction (raised when it costs nothing), the smallest version that fits,
+  made with qrcodegen. Send shows it on the top screen and writes `Shared/<name>.png` beside the save: the
+  picture at 4x above the code at 4 px per module with a 4-module quiet zone (an indexed PNG written by the
+  game itself, stored deflate).
+- **Camera:** the outer camera at 640x480, previewed on the top screen. Frames go as greyscale to quirc on a
+  worker thread; each is also tried at half size, since quirc misses some codes at some sizes.
+- **Import checks:** valid code, not already owned (same name and recipe), the pair doesn't already make
+  something, the name is free, room left (200). Then "Add?", and it is added straight away: no Aether,
+  and the ingredients need not be discovered (they show as "?" until they are).
 
 ### Audio
 - `ndsp` (`source/audio.c`) with 16-bit PCM WAVs in `romfs/audio/`: pick, drop, click, combine, discover, fizzle,

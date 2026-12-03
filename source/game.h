@@ -95,6 +95,13 @@ WeaveCheck game_weave_check(const GameState* g, ElementId a, ElementId b, const 
 // Returns its id, or ELEMENT_NONE if game_weave_check fails.
 ElementId game_weave(GameState* g, ElementId a, ElementId b, const char* name, const char* desc, int category);
 
+// Importing a woven element shared by another player (share.c): like weaving, but a and b
+// must be built-in elements (discovered or not) and no Aether is spent. The element joins
+// the game straight away. game_import returns its id, or ELEMENT_NONE if the check fails.
+WeaveCheck game_import_check(const GameState* g, ElementId a, ElementId b, const char* name, const char* desc,
+                             int category);
+ElementId game_import(GameState* g, ElementId a, ElementId b, const char* name, const char* desc, int category);
+
 // The woven element that a + b makes, or ELEMENT_NONE.
 ElementId game_woven_for(const GameState* g, ElementId a, ElementId b);
 

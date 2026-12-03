@@ -174,16 +174,19 @@ bool game_can_weave(const GameState* g, ElementId a, ElementId b)
            game_woven_for(g, a, b) == ELEMENT_NONE && g->woven_count < WOVEN_MAX && g->aether >= AETHER_WEAVE_COST;
 }
 
-WeaveCheck game_weave_check(const GameState* g, ElementId a, ElementId b, const char* name, const char* desc,
-                            int category)
+// The checks for weaving (woven = true: the player's own weave, which needs both
+// ingredients discovered and the Aether) and for importing a shared element (built-in
+// ingredients, discovered or not; free).
+static WeaveCheck check_new_woven(const GameState* g, ElementId a, ElementId b, const char* name, const char* desc,
+                                  int category, bool woven)
 {
-    if (!game_has(g, a) || !game_has(g, b))
+    if (woven ? !game_has(g, a) || !game_has(g, b) : !element_valid(a) || !element_valid(b))
         return WEAVE_BAD_PAIR;
     if (element_combine(a, b) != ELEMENT_NONE || game_woven_for(g, a, b) != ELEMENT_NONE)
         return WEAVE_HAS_RESULT;
     if (g->woven_count >= WOVEN_MAX)
         return WEAVE_FULL;
-    if (g->aether < AETHER_WEAVE_COST)
+    if (woven && g->aether < AETHER_WEAVE_COST)
         return WEAVE_NO_AETHER;
     char clean[ELEMENT_DESC_MAX + 1];
     game_clean_text(clean, ELEMENT_NAME_MAX, name);
@@ -203,10 +206,20 @@ WeaveCheck game_weave_check(const GameState* g, ElementId a, ElementId b, const 
     return WEAVE_OK;
 }
 
-ElementId game_weave(GameState* g, ElementId a, ElementId b, const char* name, const char* desc, int category)
+WeaveCheck game_weave_check(const GameState* g, ElementId a, ElementId b, const char* name, const char* desc,
+                            int category)
 {
-    if (game_weave_check(g, a, b, name, desc, category) != WEAVE_OK)
-        return ELEMENT_NONE;
+    return check_new_woven(g, a, b, name, desc, category, true);
+}
+
+WeaveCheck game_import_check(const GameState* g, ElementId a, ElementId b, const char* name, const char* desc,
+                             int category)
+{
+    return check_new_woven(g, a, b, name, desc, category, false);
+}
+
+static ElementId add_woven(GameState* g, ElementId a, ElementId b, const char* name, const char* desc, int category)
+{
     WovenDef* d = &g->woven[g->woven_count];
     game_clean_text(d->name, ELEMENT_NAME_MAX, name);
     game_clean_text(d->desc, ELEMENT_DESC_MAX, desc);
@@ -214,8 +227,22 @@ ElementId game_weave(GameState* g, ElementId a, ElementId b, const char* name, c
     d->a = a;
     d->b = b;
     d->after = (int16_t)g->count;
-    game_add_aether(g, -AETHER_WEAVE_COST);
     return woven_id(g->woven_count++);
+}
+
+ElementId game_weave(GameState* g, ElementId a, ElementId b, const char* name, const char* desc, int category)
+{
+    if (game_weave_check(g, a, b, name, desc, category) != WEAVE_OK)
+        return ELEMENT_NONE;
+    game_add_aether(g, -AETHER_WEAVE_COST);
+    return add_woven(g, a, b, name, desc, category);
+}
+
+ElementId game_import(GameState* g, ElementId a, ElementId b, const char* name, const char* desc, int category)
+{
+    if (game_import_check(g, a, b, name, desc, category) != WEAVE_OK)
+        return ELEMENT_NONE;
+    return add_woven(g, a, b, name, desc, category);
 }
 
 void game_add_aether(GameState* g, int amount)
