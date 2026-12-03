@@ -1,23 +1,27 @@
 #pragma once
-// Bottom screen: workspace, tray, drag & drop (touch) and cursor (buttons).
+// Bottom screen: workspace, palette toolbar, drag & drop (touch) and cursor (buttons).
 #include <3ds.h>
 
 #include "game.h"
 #include "hints.h"
+#include "palette.h"
 #include "workspace.h"
 
 typedef enum {
     PLAY_NONE,
     PLAY_OPEN_BOOK,  // Encyclopedia button
     PLAY_USE_HINT,   // Hint button
+    PLAY_OPEN_PALETTE,  // Palette button (6th toolbar slot)
 } PlayAction;
 
 // Starts play on `g` with an empty workspace (or a copy of `ws` if not NULL).
-// `hints` is only read, for the Hint button's counter.
-void play_init(GameState* g, const Workspace* ws, const HintState* hints);
+// `hints` is only read, for the Hint button's counter. New discoveries fill empty
+// slots of `palette`, which is otherwise changed only on the Palette page.
+void play_init(GameState* g, const Workspace* ws, const HintState* hints, Palette* palette);
 
-// Puts an element on the workspace at a free spot (from the encyclopedia).
-void play_place_element(ElementId e);
+// Puts an element on the workspace at a free spot (from the Encyclopedia or the
+// Palette page). False if the workspace is full.
+bool play_place_element(ElementId e);
 
 // Drops any element being dragged (it goes back where it came from).
 void play_cancel(void);
@@ -32,3 +36,9 @@ bool play_take_dirty(void);
 PlayAction play_input(u32 down, u32 held, u32 up);
 void play_update(float dt);
 void play_draw(void);
+
+// The toolbar, shared with the Palette page. Slot under (px, py): 0..4 elements,
+// BAR_PALETTE for the Palette button, or -1.
+int toolbar_slot_at(float px, float py);
+// highlight: slot to outline (or -1); open: draw the Palette button as active.
+void toolbar_draw(const Palette* p, int highlight, bool open);

@@ -32,7 +32,7 @@ typedef struct {
 static GameState* s_game;
 static Workspace s_ws;
 static Drag s_drag;
-static int s_page;
+static Palette* s_palette;
 static ElementId s_flash_el = ELEMENT_NONE;
 static float s_flash_t;
 static float s_cx = BOTTOM_W / 2, s_cy = 120;  // button cursor
@@ -44,16 +44,16 @@ static bool s_dirty;
 static const HintState* s_hints;
 static PlayAction s_action;
 
-void play_init(GameState* g, const Workspace* ws, const HintState* hints)
+void play_init(GameState* g, const Workspace* ws, const HintState* hints, Palette* palette)
 {
     s_game = g;
+    s_palette = palette;
     s_hints = hints;
     if (ws)
         s_ws = *ws;
     else
         ws_clear(&s_ws);
     s_drag.active = false;
-    s_page = 0;
     s_flash_t = 0;
     s_dirty = false;
     fx_clear();
@@ -74,42 +74,26 @@ void play_snapshot_workspace(Workspace* out)
 }
 
 // --- Tray ----------------------------------------------------------------------
-static int tray_pages(void)
+static float slot_x(int i)
 {
-    return (s_game->count + TRAY_PER_PAGE - 1) / TRAY_PER_PAGE;
+    return BAR_X0 + i * BAR_STEP;
 }
 
-static void tray_turn(int delta)
+int toolbar_slot_at(float px, float py)
 {
-    int pages = tray_pages();
-    if (pages > 1)
-        audio_play(SFX_CLICK);
-    s_page = ((s_page + delta) % pages + pages) % pages;
+    if (py < TRAY_Y)
+        return -1;
+    for (int i = 0; i < BAR_SLOTS; i++)  // generous: the gaps between slots count too
+        if (px >= slot_x(i) - (BAR_STEP - BAR_SLOT) / 2 && px < slot_x(i) + BAR_SLOT + (BAR_STEP - BAR_SLOT) / 2)
+            return i;
+    return -1;
 }
 
-static float tray_slot_x(int i)
+// Element in the toolbar slot under (px, py), or ELEMENT_NONE.
+static ElementId bar_element_at(float px, float py)
 {
-    return TRAY_X0 + i * TRAY_STEP;
-}
-
-// Element in the tray slot under (px, py), or ELEMENT_NONE.
-static ElementId tray_element_at(float px, float py)
-{
-    if (py < TRAY_SLOT_Y || py >= TRAY_SLOT_Y + TRAY_SLOT)
-        return ELEMENT_NONE;
-    for (int i = 0; i < TRAY_PER_PAGE; i++) {
-        int idx = s_page * TRAY_PER_PAGE + i;
-        if (idx < s_game->count && px >= tray_slot_x(i) && px < tray_slot_x(i) + TRAY_SLOT)
-            return s_game->order[idx];
-    }
-    return ELEMENT_NONE;
-}
-
-static void tray_show(ElementId e)
-{
-    int idx = game_order_index(s_game, e);
-    if (idx >= 0)
-        s_page = idx / TRAY_PER_PAGE;
+    int i = toolbar_slot_at(px, py);
+    return i >= 0 && i < PALETTE_SLOTS ? s_palette->slot[i] : ELEMENT_NONE;
 }
 
 // --- Pointer (touch or cursor) -------------------------------------------------
@@ -129,15 +113,11 @@ static void drag_begin(ElementId el, float px, float py, float item_x, float ite
 static void pointer_down(float px, float py, bool by_cursor)
 {
     if (py >= TRAY_Y) {
-        if (px < TRAY_X0 - 2) {
-            tray_turn(-1);
+        if (toolbar_slot_at(px, py) == BAR_PALETTE) {
+            s_action = PLAY_OPEN_PALETTE;
             return;
         }
-        if (px >= tray_slot_x(TRAY_PER_PAGE - 1) + TRAY_SLOT + 2) {
-            tray_turn(+1);
-            return;
-        }
-        ElementId e = tray_element_at(px, py);
+        ElementId e = bar_element_at(px, py);
         if (e != ELEMENT_NONE)
             drag_begin(e, px, py, px - ICON_SIZE / 2, py - ICON_SIZE / 2, false, by_cursor);
         return;
@@ -189,26 +169,28 @@ void play_cancel(void)
     drag_cancel();
 }
 
-static void place_new(ElementId el, float x, float y)
+static bool place_new(ElementId el, float x, float y)
 {
     int i = ws_add(&s_ws, el, x, y);
     if (i < 0) {
-        ui_top_toast("The workspace is full. Drop something on the tray to remove it.");
-        return;
+        ui_top_toast("The workspace is full. Drop something on the palette to remove it.");
+        audio_play(SFX_FIZZLE);
+        return false;
     }
     s_ws.items[i].pop = 1.0f;
     audio_play(SFX_DROP);
+    return true;
 }
 
-void play_place_element(ElementId e)
+bool play_place_element(ElementId e)
 {
     float x, y;
     if (!ws_find_free_spot(&s_ws, &x, &y)) {
         x = WS_MAX_X / 2;
         y = WS_MAX_Y / 2;
     }
-    place_new(e, x, y);
     s_dirty = true;
+    return place_new(e, x, y);
 }
 
 static void resolve_drop(void)
@@ -228,7 +210,7 @@ static void resolve_drop(void)
         return;
     }
 
-    if (cy >= TRAY_Y) {  // dropped on the tray: remove it
+    if (cy >= TRAY_Y) {  // dropped on the toolbar: remove it
         if (d.from_ws) {
             fx_burst(cx, TRAY_Y - 4, 0x8C8CA0, 6, 70);
             audio_play(SFX_REMOVE);
@@ -260,7 +242,7 @@ static void resolve_drop(void)
         if (i >= 0)
             s_ws.items[i].shake = SHAKE_TIME;
         else
-            ui_top_toast("The workspace is full. Drop something on the tray to remove it.");
+            ui_top_toast("The workspace is full. Drop something on the palette to remove it.");
         return;
     }
 
@@ -273,7 +255,7 @@ static void resolve_drop(void)
     if (outcome == COMBINE_NEW) {
         fx_burst(bx, by, color, 28, 150);
         audio_play(SFX_DISCOVER);
-        tray_show(result);
+        palette_on_discover(s_palette, result);
         s_flash_el = result;
         s_flash_t = FLASH_TIME;
     } else {
@@ -319,10 +301,10 @@ static void cursor_input(u32 down, u32 held)
 PlayAction play_input(u32 down, u32 held, u32 up)
 {
     s_action = PLAY_NONE;
-    if (down & KEY_L)
-        tray_turn(-1);
-    if (down & KEY_R)
-        tray_turn(+1);
+    if (down & KEY_R) {
+        s_action = PLAY_OPEN_PALETTE;
+        return s_action;
+    }
 
     if (down & KEY_TOUCH) {
         if (s_drag.active)  // touch takes over from a cursor drag
@@ -377,35 +359,37 @@ static void draw_cursor(void)
     C2D_DrawTriangle(x, y, C_GOLD, x, y + 13, C_GOLD, x + 9, y + 10, C_GOLD, 0.5f);
 }
 
-static void draw_tray(void)
+static void draw_palette_button(float x, float y, bool active, bool hover)
+{
+    gfx_panel(x, y, BAR_SLOT, BAR_SLOT, active ? C_PANEL : C_SLOT, active ? C_GOLD : hover ? C_TEXT_DIM : C_GOLD_DIM);
+    // A small 3x3 grid of element colours
+    static const u32 dots[9] = { 0xE2452B, 0x2F7FE0, 0x8A5A32, 0x9FB3C8, 0x3F9A3A, 0xE8B830, 0xD9863A, 0xB07ACF, 0x8C8C9C };
+    for (int i = 0; i < 9; i++)
+        gfx_rect(x + 10 + (i % 3) * 7, y + 5 + (i / 3) * 7, 5, 5, gfx_rgb24(dots[i]));
+    gfx_text(x + BAR_SLOT / 2, y + 26, 9, active ? C_GOLD : C_TEXT_DIM, TEXT_CENTER, "Palette");
+}
+
+void toolbar_draw(const Palette* p, int highlight, bool open)
 {
     gfx_rect(0, TRAY_Y, BOTTOM_W, SCREEN_H - TRAY_Y, C_TRAY);
     gfx_rect(0, TRAY_Y, BOTTOM_W, 1, C_PANEL_LN);
-
-    int pages = tray_pages();
-    u32 arrow = pages > 1 ? C_TEXT_DIM : C_SLOT;
-    gfx_text(10, 204, 18, arrow, TEXT_LEFT, "<");
-    gfx_text(310, 204, 18, arrow, TEXT_RIGHT, ">");
-
-    for (int i = 0; i < TRAY_PER_PAGE; i++) {
-        int idx = s_page * TRAY_PER_PAGE + i;
-        if (idx >= s_game->count)
-            break;
-        ElementId e = s_game->order[idx];
-        float x = tray_slot_x(i);
+    for (int i = 0; i < PALETTE_SLOTS; i++) {
+        float x = slot_x(i);
+        ElementId e = p->slot[i];
         u32 border = C_SLOT;
-        if (e == s_flash_el && s_flash_t > 0 && fmodf(s_flash_t, 0.4f) > 0.2f)
+        if (i == highlight)
             border = C_GOLD;
-        else if (s_cursor_on && !s_drag.active && tray_element_at(s_cx, s_cy) == e)
-            border = C_TEXT_DIM;
-        gfx_panel(x, TRAY_SLOT_Y, TRAY_SLOT, TRAY_SLOT, C_SLOT, border);
-        gfx_icon(e, x + 3, TRAY_SLOT_Y + 3, 1.0f);
+        else if (e != ELEMENT_NONE && e == s_flash_el && s_flash_t > 0 && fmodf(s_flash_t, 0.4f) > 0.2f)
+            border = C_GOLD;
+        if (e == ELEMENT_NONE) {
+            gfx_panel(x, BAR_SLOT_Y, BAR_SLOT, BAR_SLOT, C_TRAY, i == highlight ? C_GOLD : C_SLOT);
+            gfx_text(x + BAR_SLOT / 2, BAR_SLOT_Y + 9, 18, C_SLOT, TEXT_CENTER, "+");
+        } else {
+            gfx_panel(x, BAR_SLOT_Y, BAR_SLOT, BAR_SLOT, C_SLOT, border);
+            gfx_icon(e, x + 4, BAR_SLOT_Y + 4, 1.0f);
+        }
     }
-    if (pages > 1) {  // page dots
-        float x0 = BOTTOM_W / 2 - (pages - 1) * 4;
-        for (int p = 0; p < pages; p++)
-            gfx_rect(x0 + p * 8 - 1, TRAY_Y - 5, 3, 3, p == s_page ? C_GOLD : C_SLOT);
-    }
+    draw_palette_button(slot_x(BAR_PALETTE), BAR_SLOT_Y, open, highlight == BAR_PALETTE);
 }
 
 void play_draw(void)
@@ -416,7 +400,7 @@ void play_draw(void)
             gfx_rect(x, y, 1, 1, C_WORK_DOT);
 
     if (s_ws.count == 0 && !s_drag.active) {
-        gfx_text(160, 80, 13, C_TEXT_HINT, TEXT_CENTER, "Drag elements up from the tray,");
+        gfx_text(160, 80, 13, C_TEXT_HINT, TEXT_CENTER, "Drag elements up from the palette,");
         gfx_text(160, 97, 13, C_TEXT_HINT, TEXT_CENTER, "or tap one to place it here.");
     }
     gfx_panel(BOOK_X, BTN_ROW_Y, BOOK_W, BTN_ROW_H, C_TRAY, C_PANEL_LN);
@@ -446,7 +430,10 @@ void play_draw(void)
         draw_item(it->el, it->x, it->y, it->shake, it->pop, true);
     }
 
-    draw_tray();
+    int hover = -1;
+    if (s_cursor_on && !s_drag.active)
+        hover = toolbar_slot_at(s_cx, s_cy);
+    toolbar_draw(s_palette, hover, false);
     fx_draw();
 
     if (s_drag.active) {

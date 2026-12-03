@@ -76,17 +76,29 @@ versions so that a new CIA installs over the old one.
 
 | Input | Action |
 |---|---|
-| Touch: drag from the tray | Pull an element onto the workspace |
-| Touch: tap a tray element | Place it on the workspace |
+| Touch: drag from a toolbar slot | Pull an element onto the workspace |
+| Touch: tap a toolbar slot | Place it on the workspace |
 | Touch: drag onto another element | Combine them |
-| Touch: drag onto the tray | Remove it from the workspace |
+| Touch: drag onto the toolbar | Remove it from the workspace |
 | Circle Pad / D-pad | Move the cursor |
-| A | Grab or drop at the cursor (A twice on the tray places the element) |
+| A | Grab or drop at the cursor (A twice on a toolbar slot places the element) |
 | B | Cancel a cursor grab |
-| L / R, or tap ‹ › | Change tray page |
+| R, or tap Palette | Open the Palette page (see below) |
 | X, or tap Encyclopedia | Open the Encyclopedia (D-pad browse, A place, Y sort, B close) |
 | Y, or tap Hint | Use a hint |
 | START | Menu: Resume, Music and Sounds volume (Left/Right or tap either half), Start over, Save & quit |
+
+The toolbar at the bottom has 5 element slots and the Palette button. New discoveries fill empty slots.
+The **Palette page** lists every discovered element:
+
+| Input | Action |
+|---|---|
+| Tap an element, or A | Add it to the workspace (the page stays open) |
+| Hold an element, then drag | Drop it on a toolbar slot to put it there |
+| X, then Left/Right and A | Put the selected element in a toolbar slot (B cancels) |
+| Tap Sort, or Y | Sort: found order, A–Z, or category |
+| Tap the search box, or SELECT | Search by name (tap × to clear) |
+| Tap Close or Palette, or B / R / START | Back to the workspace |
 
 Progress is saved automatically to `sdmc:/3ds/Aetherium3DS/save.dat`. In Azahar, that is
 `%APPDATA%\Azahar\sdmc\3ds\Aetherium3DS\save.dat`.
@@ -102,13 +114,15 @@ Progress is saved automatically to `sdmc:/3ds/Aetherium3DS/save.dat`. In Azahar,
 | `save.c` | Save file format, CRC, atomic writes, corruption recovery (plain C, tested) |
 | `hints.c` | Hint earning, targets and levels (plain C, tested) |
 | `codex.c` | Encyclopedia ordering and found-recipe queries (plain C, tested) |
+| `palette.c` | Toolbar slots and name search (plain C, tested) |
 | `wav.c` | WAV parser (plain C, tested) |
 | `audio.c` | Sound effects and music through ndsp |
 | `settings.h` | Volume settings (saved in the save file) |
 | `book.c` | Encyclopedia screen (grid + detail view) |
+| `palpage.c` | Palette page: all discovered elements, sort, search, drag to a toolbar slot |
 | `title.c` | Title screen and the star field |
 | `menu.c` | START menu with volume settings |
-| `play.c` | Bottom screen: tray, drag & drop, cursor, drop resolution |
+| `play.c` | Bottom screen: palette toolbar, drag & drop, cursor, drop resolution |
 | `ui_top.c` | Top screen: progress, discovery panel, messages |
 | `fx.c` | Particle bursts |
 | `gfx.c`, `colors.h`, `layout.h` | Drawing helpers, palette, layout constants |

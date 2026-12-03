@@ -7,13 +7,15 @@
 #define SCREEN_H  240
 #define ICON_SIZE 32
 
-// Bottom screen: workspace above, tray below.
+// Bottom screen: workspace above, the palette toolbar below
+// (5 element slots, then the Palette button in the 6th slot).
 #define TRAY_Y        192
-#define TRAY_PER_PAGE 6
-#define TRAY_X0       30
-#define TRAY_STEP     44
-#define TRAY_SLOT     38
-#define TRAY_SLOT_Y   197
+#define BAR_SLOTS     6
+#define BAR_X0        15
+#define BAR_STEP      50
+#define BAR_SLOT      40
+#define BAR_SLOT_Y    196
+#define BAR_PALETTE   5   // index of the Palette button
 
 // Where item top-left corners may sit (room is left below for the name label).
 #define WS_MIN_X 0

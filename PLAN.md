@@ -80,17 +80,19 @@ Aetherium3DS/
 - Optional: "terminal" elements, which can't be combined further, are marked so the UI can grey them out.
 
 ### Screens
-- **Bottom (320×240, touch):** the workspace. A scrolling tray of discovered elements runs along the bottom; drag one onto
-  the canvas, then drop it on another element to combine. There is a trash zone, and a "clear workspace" button.
+- **Bottom (320×240, touch):** the workspace. A palette toolbar runs along the bottom: 5 element slots and a Palette
+  button that opens the Palette page (every discovered element, with sort and search; tap to add to the workspace,
+  hold and drag onto a toolbar slot to put it there). Drag a slot's element onto the canvas, then drop it on another
+  element to combine. Dropping an item on the toolbar removes it, and there is a "clear workspace" button.
 - **Top (400×240):** the last discovery shown large (icon, name, description), discovery counter "37 / 100".
   When the Encyclopedia is open, its detail view appears here.
-- **Buttons:** D-pad/Circle Pad moves a cursor over the tray and workspace, A picks up and drops, B cancels, X opens the Encyclopedia,
-  Y uses a hint, L/R scroll the tray pages, START opens the menu or saves and quits.
+- **Buttons:** D-pad/Circle Pad moves a cursor over the toolbar and workspace, A picks up and drops, B cancels, X opens the Encyclopedia,
+  Y uses a hint, R opens the Palette page, START opens the menu or saves and quits.
 
 ### Combine flow
 1. Drop A onto B, then look up the pair.
 2. **New result:** both items merge into the result with a burst effect and a sound, the top screen celebrates it, the element is
-   added to the tray, and the game autosaves.
+   put in an empty toolbar slot if there is one, and the game autosaves.
 3. **Known result:** the items merge without the celebration.
 4. **No recipe:** a short shake and a "fizzle" sound, and the items stay where they are.
 
@@ -99,6 +101,7 @@ Aetherium3DS/
 - Format: a short text file (header + version, `key=value` lines, CRC32 line). Elements are stored by **string id**,
   so adding or reordering elements never breaks a save. Unknown keys are ignored, so new fields need no format change.
   Milestone 5 added `recipes=` (found combinations), `hints=` and `hint=`. Older saves get recipes filled in.
+  The toolbar is saved as `palette=fire,-,earth,air,steam` (`-` = empty slot); saves without it get the first five elements.
 - Writes go to `save.dat.tmp`, which is then renamed. If a write is interrupted, the `.tmp` file is picked up on the next start.
 - When it saves: on every new discovery, 20 s after a workspace change, from START → Save & quit, and when the app
   is suspended (HOME), put to sleep or closed.

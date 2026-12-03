@@ -91,28 +91,39 @@ void title_draw_top(void)
     float cx = 200, cy = 132;
     float pulse = sinf(s_t * 2.2f);
 
-    // The four base elements orbit the glowing orb on a tilted ring. Elements behind
-    // the orb (upper half of the ring) are drawn first, smaller and dimmer.
+    // The four base elements orbit the glowing orb on a tilted ring. Their size follows
+    // their depth smoothly (1x at the back, 2x at the front), and they are drawn back to
+    // front with the orb in between.
     static const ElementId base[] = { EL_FIRE, EL_WATER, EL_EARTH, EL_AIR };
-    float ang[4], px[4], py[4], depth[4];
+    float px[4], py[4], depth[4];
+    int order[4];
     for (int i = 0; i < 4; i++) {
-        ang[i] = s_t * 0.45f + i * TAU / 4;
+        float ang = s_t * 0.45f + i * TAU / 4;
         float r = 120 * intro;
-        px[i] = cx + cosf(ang[i]) * r;
-        py[i] = cy + sinf(ang[i]) * r * 0.32f;
-        depth[i] = sinf(ang[i]);  // -1 back .. 1 front
+        px[i] = cx + cosf(ang) * r;
+        py[i] = cy + sinf(ang) * r * 0.32f;
+        depth[i] = sinf(ang);  // -1 back .. 1 front
+        order[i] = i;
     }
-    for (int pass = 0; pass < 2; pass++) {
-        if (pass == 1)
-            draw_orb(cx, cy, pulse);
-        for (int i = 0; i < 4; i++) {
-            bool front = depth[i] >= 0;
-            if (front != (pass == 1))
-                continue;
-            float scale = depth[i] > 0.35f ? 2.0f : 1.0f;  // integer scales keep pixels crisp
-            gfx_icon_centered(base[i], px[i], py[i], scale);
+    for (int i = 1; i < 4; i++)  // insertion sort, back to front
+        for (int j = i; j > 0 && depth[order[j]] < depth[order[j - 1]]; j--) {
+            int t = order[j];
+            order[j] = order[j - 1];
+            order[j - 1] = t;
         }
+    bool orb_drawn = false;
+    for (int k = 0; k < 4; k++) {
+        int i = order[k];
+        if (!orb_drawn && depth[i] >= 0) {
+            draw_orb(cx, cy, pulse);
+            orb_drawn = true;
+        }
+        float f = (depth[i] + 1) * 0.5f;     // 0 back .. 1 front
+        float scale = 1.0f + f * f * (3 - 2 * f);  // smoothstep 1..2
+        gfx_icon_centered(base[i], floorf(px[i]), floorf(py[i]), scale);
     }
+    if (!orb_drawn)
+        draw_orb(cx, cy, pulse);
 
     // Logo
     float logo_y = 26 - 14 * (1 - intro);

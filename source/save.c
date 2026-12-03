@@ -84,7 +84,14 @@ size_t save_serialize(const SaveData* d, char* buf, size_t cap)
     if (h->target != ELEMENT_NONE && !appendf(buf, cap, &n, "hint=%s,%d\n", g_elements[h->target].id, h->level))
         return 0;
 
-    if (!appendf(buf, cap, &n, "settings=%d,%d\n", d->settings.music_vol, d->settings.sfx_vol))
+    if (!appendf(buf, cap, &n, "settings=%d,%d\npalette=", d->settings.music_vol, d->settings.sfx_vol))
+        return 0;
+    for (int i = 0; i < PALETTE_SLOTS; i++) {
+        ElementId e = d->palette.slot[i];
+        if (!appendf(buf, cap, &n, "%s%s", i ? "," : "", element_valid(e) ? g_elements[e].id : "-"))
+            return 0;
+    }
+    if (!appendf(buf, cap, &n, "\n"))
         return 0;
 
     uint32_t crc = save_crc32(buf, n);
@@ -198,12 +205,26 @@ static void parse_settings(char* value, Settings* st)
     st->sfx_vol = settings_clamp_volume((int)(sfx < 0 ? 0 : sfx > 1000 ? 1000 : sfx));
 }
 
+static void parse_palette(char* list, Palette* p)
+{
+    for (int i = 0; i < PALETTE_SLOTS; i++)
+        p->slot[i] = ELEMENT_NONE;
+    for (int i = 0; list && i < PALETTE_SLOTS; i++) {
+        char* sep = strchr(list, ',');
+        if (sep)
+            *sep = '\0';
+        p->slot[i] = element_find(trim(list));  // "-" or unknown -> ELEMENT_NONE
+        list = sep ? sep + 1 : NULL;
+    }
+}
+
 static void reset_data(SaveData* d)
 {
     game_clear(&d->game);
     ws_clear(&d->ws);
     hints_new(&d->hints);
     settings_default(&d->settings);
+    palette_default(&d->palette, &d->game);
 }
 
 bool save_parse(const char* text, size_t len, SaveData* out)
@@ -248,6 +269,7 @@ bool save_parse(const char* text, size_t len, SaveData* out)
     // Lists that refer to discoveries are parsed after them, whatever the line order.
     char* ws_list = NULL;
     char* recipe_list = NULL;
+    char* palette_list = NULL;
     *crc_nl = '\0';
     for (char* line = body; line && *line;) {
         char* nl = strchr(line, '\n');
@@ -270,6 +292,8 @@ bool save_parse(const char* text, size_t len, SaveData* out)
                 parse_hint_target(value, &out->hints);
             else if (strcmp(key, "settings") == 0)
                 parse_settings(value, &out->settings);
+            else if (strcmp(key, "palette") == 0)
+                palette_list = value;
         }
         line = nl ? nl + 1 : NULL;
     }
@@ -281,6 +305,12 @@ bool save_parse(const char* text, size_t len, SaveData* out)
     if (ws_list)
         parse_workspace(ws_list, &out->game, &out->ws);
     hints_validate(&out->hints, &out->game);
+    if (palette_list) {
+        parse_palette(palette_list, &out->palette);
+        palette_validate(&out->palette, &out->game);
+    } else {
+        palette_default(&out->palette, &out->game);  // save from before the palette
+    }
     ok = true;
 
 done:

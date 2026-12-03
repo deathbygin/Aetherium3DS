@@ -192,7 +192,7 @@ void ui_top_draw(void)
         gfx_text(200, 218, 13, RGBA(238, 214, 150, a), TEXT_CENTER, "%s", s_toast);
     } else {
         gfx_text(200, 220, 11, C_TEXT_HINT, TEXT_CENTER,
-                 "A: grab/drop   B: cancel   X: encyclopedia   Y: hint (%d)   START: menu",
+                 "A: grab/drop   X: encyclopedia   Y: hint (%d)   R: palette   START: menu",
                  s_hints ? s_hints->banked : 0);
     }
 }

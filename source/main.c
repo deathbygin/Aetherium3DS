@@ -18,6 +18,8 @@
 #include "gfx.h"
 #include "hints.h"
 #include "menu.h"
+#include "palette.h"
+#include "palpage.h"
 #include "play.h"
 #include "save.h"
 #include "title.h"
@@ -33,6 +35,8 @@ typedef enum { SCENE_TITLE, SCENE_GAME } Scene;
 static GameState s_game;
 static HintState s_hints;
 static Settings s_settings;
+static Palette s_palette;
+static bool s_palette_dirty;
 static SaveData s_save;          // scratch for loading/saving (too big for the stack)
 static int s_saved_count = -1;   // discoveries in the last successful save
 static int s_saved_recipes = -1; // found recipes in the last successful save
@@ -54,6 +58,7 @@ static void save_now(void)
     s_save.game = s_game;
     s_save.hints = s_hints;
     s_save.settings = s_settings;
+    s_save.palette = s_palette;
     play_snapshot_workspace(&s_save.ws);
     if (save_write_file(SAVE_PATH, &s_save)) {
         s_saved_count = s_game.count;
@@ -61,6 +66,7 @@ static void save_now(void)
         s_ws_dirty = false;
         s_hints_dirty = false;
         s_settings_dirty = false;
+        s_palette_dirty = false;
         s_save_warned = false;
     } else if (!s_save_warned) {
         ui_top_toast("Could not save to the SD card.");
@@ -72,6 +78,7 @@ static void save_now(void)
 static bool progress_unsaved(void)
 {
     return s_game.count != s_saved_count || s_game.recipes_found != s_saved_recipes || s_hints_dirty ||
+           (s_palette_dirty && !palpage_is_open()) ||
            (s_settings_dirty && !menu_is_open());
 }
 
@@ -92,7 +99,8 @@ static void on_apt_event(APT_HookType hook, void* param)
 // --- Game lifecycle ---------------------------------------------------------------------
 static void init_screens(const Workspace* ws)
 {
-    play_init(&s_game, ws, &s_hints);
+    play_init(&s_game, ws, &s_hints, &s_palette);
+    palpage_init(&s_game, &s_palette);
     ui_top_init(&s_game, &s_hints);
     book_init(&s_game, &s_hints);
     s_seen_count = s_game.count;
@@ -107,6 +115,7 @@ static void start_game(void)
     if (status == SAVE_OK) {
         s_game = s_save.game;
         s_hints = s_save.hints;
+        s_palette = s_save.palette;
         init_screens(&s_save.ws);
         ui_top_show_latest(s_game.order[s_game.count - 1]);
         ui_top_toast("Welcome back! %d of %d elements discovered.", s_game.count, ELEMENT_COUNT);
@@ -116,6 +125,7 @@ static void start_game(void)
     }
     game_new(&s_game);
     hints_new(&s_hints);
+    palette_default(&s_palette, &s_game);
     init_screens(NULL);
     s_saved_count = -1;  // write the first save straight away
     if (status == SAVE_CORRUPT)
@@ -126,6 +136,7 @@ static void new_game(void)
 {
     game_new(&s_game);
     hints_new(&s_hints);
+    palette_default(&s_palette, &s_game);
     init_screens(NULL);
     save_now();
     ui_top_toast("A fresh start. Good luck!");
@@ -244,6 +255,16 @@ int main(void)
                     ElementId placed;
                     if (book_input(down, held, up, &placed) == BOOK_PLACE)
                         play_place_element(placed);
+                } else if (palpage_is_open()) {
+                    ElementId added;
+                    switch (palpage_input(down, held, up, &added)) {
+                    case PALPAGE_ADD:
+                        if (!play_place_element(added))
+                            palpage_message("The workspace is full.");
+                        break;
+                    case PALPAGE_CHANGED: s_palette_dirty = true; break;
+                    default:              break;
+                    }
                 } else if (down & KEY_START) {
                     play_cancel();
                     menu_open(&s_settings);
@@ -256,6 +277,7 @@ int main(void)
                     switch (play_input(down, held, up)) {
                     case PLAY_OPEN_BOOK: play_cancel(); book_open(); break;
                     case PLAY_USE_HINT:  use_hint(); break;
+                    case PLAY_OPEN_PALETTE: play_cancel(); palpage_open(); break;
                     default:             break;
                     }
                 }
@@ -263,6 +285,7 @@ int main(void)
                 play_update(FRAME_DT);
                 ui_top_update(FRAME_DT);
                 book_update(FRAME_DT);
+                palpage_update(FRAME_DT);
                 track_hint_progress(paused ? 0 : FRAME_DT);
 
                 // Autosave
@@ -295,6 +318,8 @@ int main(void)
                 title_draw_top();
             else if (book_is_open())
                 book_draw_top();
+            else if (palpage_is_open())
+                palpage_draw_top();
             else
                 ui_top_draw();
             if (s_fade > 0)
@@ -307,6 +332,8 @@ int main(void)
             } else {
                 if (book_is_open())
                     book_draw_bottom();
+                else if (palpage_is_open())
+                    palpage_draw_bottom();
                 else
                     play_draw();
                 menu_draw();

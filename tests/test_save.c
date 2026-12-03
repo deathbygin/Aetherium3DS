@@ -43,6 +43,7 @@ static void sample(SaveData* d)
     ws_add(&d->ws, EL_CLOUD, 200, 140);
     hints_new(&d->hints);
     settings_default(&d->settings);
+    palette_default(&d->palette, &d->game);
 }
 
 static void test_settings(void)
