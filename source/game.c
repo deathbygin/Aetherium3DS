@@ -88,5 +88,13 @@ CombineOutcome game_combine(GameState* g, ElementId a, ElementId b, ElementId* r
     if (r == ELEMENT_NONE)
         return COMBINE_NOTHING;
     game_mark_recipe(g, i);
-    return game_discover(g, r) ? COMBINE_NEW : COMBINE_KNOWN;
+    bool is_new = game_discover(g, r);
+    game_add_aether(g, is_new ? AETHER_NEW : AETHER_KNOWN);
+    return is_new ? COMBINE_NEW : COMBINE_KNOWN;
+}
+
+void game_add_aether(GameState* g, int amount)
+{
+    long v = (long)g->aether + amount;
+    g->aether = v < 0 ? 0 : v > AETHER_MAX ? AETHER_MAX : (int)v;
 }

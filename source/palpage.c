@@ -381,6 +381,7 @@ void palpage_draw_top(void)
     char note[32];
     snprintf(note, sizeof(note), "%d / %d discovered", s_game->count, ELEMENT_COUNT);
     ui_header("PALETTE", note, (float)s_game->count / ELEMENT_COUNT);
+    ui_aether(LAYOUT_AETHER_X, LAYOUT_RIBBON_Y + 2, s_game->aether, 0, 0, 0);
 
     ui_card(TOP_CARD_X, TOP_CARD_Y, TOP_CARD_W, PAL_CARD_H, 0);
     ElementId e = selected();

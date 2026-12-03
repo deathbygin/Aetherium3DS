@@ -4,12 +4,20 @@
 
 #include "elements.h"
 
+// Aether: the currency for weaving new elements. Earned only by combining built-in
+// elements: a new discovery, or making an element already discovered.
+#define AETHER_NEW         10
+#define AETHER_KNOWN       1
+#define AETHER_WEAVE_COST  25
+#define AETHER_MAX         999999
+
 typedef struct {
     bool discovered[ELEMENT_COUNT];
     ElementId order[ELEMENT_COUNT];  // discovery order (the tray shows this)
     int count;
     bool recipe_found[RECIPE_COUNT]; // combinations the player has actually made
     int recipes_found;
+    int aether;
 } GameState;
 
 typedef enum {
@@ -37,6 +45,9 @@ bool game_mark_recipe(GameState* g, int index);
 // that has no found recipe one recipe whose ingredients are both discovered.
 void game_backfill_recipes(GameState* g);
 
+// Adds Aether, capped at AETHER_MAX (negative amounts spend it, down to 0).
+void game_add_aether(GameState* g, int amount);
+
 bool game_has(const GameState* g, ElementId e);
 bool game_complete(const GameState* g);
 
@@ -45,4 +56,5 @@ int game_order_index(const GameState* g, ElementId e);
 
 // Combines a and b. *result receives the recipe result (or ELEMENT_NONE).
 // A new result is marked discovered and appended to the discovery order.
+// Earns AETHER_NEW for a new result, AETHER_KNOWN for a known one.
 CombineOutcome game_combine(GameState* g, ElementId a, ElementId b, ElementId* result);

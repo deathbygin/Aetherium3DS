@@ -8,6 +8,7 @@
 //   workspace=steam@12,28;fire@60,28
 //   hints=1,3,120      (banked, discoveries towards next, seconds towards next)
 //   hint=lava,1        (active hint target and level; omitted when none)
+//   aether=35          (the weaving currency)
 //   settings=60,80     (music and sound volume, 0-100)
 //   palette=fire,water,-,air,steam  (toolbar slots; - = empty)
 //   crc=1a2b3c4d
@@ -15,7 +16,7 @@
 // Unknown keys and unknown element ids are ignored; missing base elements are re-added.
 // Saves without a recipes line (milestone 4) get recipes back-filled; saves without
 // a hints line start with the new-game hint state, without settings the defaults, and
-// without a palette line the first five discoveries.
+// without a palette line the first five discoveries, and without an aether line 0.
 #include <stddef.h>
 #include <stdint.h>
 

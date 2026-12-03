@@ -222,6 +222,35 @@ void ui_header(const char* title, const char* note, float progress)
     ui_progress(LAYOUT_PROGRESS_X, LAYOUT_PROGRESS_Y, LAYOUT_PROGRESS_W, progress);
 }
 
+static void aether_gem(float cx, float cy, float flash)
+{
+    const float w = 4, h = 6;
+    if (flash > 0)
+        gfx_circle(cx, cy, 6 + 3 * flash, T_AETHER_GLOW_A((u8)(150 * flash)));
+    gfx_triangle(cx, cy - h - 1, cx - w - 1, cy, cx + w + 1, cy, T_AETHER_DARK);  // outline
+    gfx_triangle(cx, cy + h + 1, cx - w - 1, cy, cx + w + 1, cy, T_AETHER_DARK);
+    gfx_triangle(cx, cy - h, cx - w, cy, cx, cy, T_AETHER_LIGHT);  // lit upper-left facet
+    gfx_triangle(cx, cy - h, cx, cy, cx + w, cy, T_AETHER);
+    gfx_triangle(cx, cy + h, cx - w, cy, cx, cy, T_AETHER);
+    gfx_triangle(cx, cy + h, cx, cy, cx + w, cy, T_AETHER_DARK);
+    gfx_rect((int)cx - 2, (int)cy - 3, 1, 1, T_SHEEN_A(230));
+}
+
+void ui_aether(float x, float y, int amount, float flash, int gain, float fade)
+{
+    char buf[16];
+    snprintf(buf, sizeof(buf), "%d", amount);
+    float tw = gfx_text_width(14, buf), w = 9 + 4 + tw;
+    float x0 = (int)(x - w / 2);
+    aether_gem(x0 + 4, y + 7, flash);
+    gfx_text(x0 + 13, y, 14, T_AETHER_INK, TEXT_LEFT, "%s", buf);
+    if (gain > 0 && fade > 0) {
+        float rise = ui_motion() ? (1 - fade) * 4 : 0;
+        u8 a = (u8)(255 * (fade < 0.5f ? fade * 2 : 1));
+        gfx_text(x0 + w + 5, y - rise, 14, (T_AETHER_INK & 0x00FFFFFF) | ((u32)a << 24), TEXT_LEFT, "+%d", gain);
+    }
+}
+
 static void pin(float x, float y)
 {
     gfx_circle(x, y, T_PIN_R, T_BRASS_DARK);

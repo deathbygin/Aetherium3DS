@@ -125,6 +125,9 @@ The **Palette page** lists every discovered element:
 | Tap the search box, or SELECT | Search by name (tap × to clear) |
 | Tap Close or Palette, or B / R / START | Back to the workspace |
 
+**Aether** (the gem on the header ribbon) is earned by combining: 10 for a new discovery, 1 for an element
+you already know. It will pay for weaving new elements of your own (in progress).
+
 Progress is saved automatically to `sdmc:/3ds/Aetherium3DS/save.dat`. In Azahar, that is
 `%APPDATA%\Azahar\sdmc\3ds\Aetherium3DS\save.dat`.
 

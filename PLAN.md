@@ -129,6 +129,26 @@ As first built, it had:
 - Undiscovered elements show their category, and the current hint target is highlighted.
 - Tapping the selected cell again, A, or the Place button puts the element on the workspace.
 
+### Weaving (custom elements, in progress on the `experimental` branch)
+The main hook: when two elements make nothing, the player can weave a new element for that pair.
+- **Aether** is the currency. Combining two elements that make something earns 10 Aether for a new
+  discovery and 1 for an element already discovered. Nothing about weaving or woven elements earns any.
+  It shows on the header ribbon (gem + amount; "+N" beside it when earned) and is saved as `aether=`.
+  Older saves start at 0. Repeating a known combination is allowed to earn Aether (no cap for now).
+- **Prompt:** a combination with no result offers to weave, for 25 Aether, only if the player has 25.
+  A menu setting turns the prompt off. Backing out at any step spends nothing.
+- **Form:** name and description (3DS keyboard; the built-in limits of 14 and 64 characters), and a
+  category from the existing list. The recipe is the pair. Names may not match any existing element.
+- **Sprite editor:** 32x32, with pencil, eraser, brush size, fill, undo/redo, colour swatches and an
+  eyedropper.
+- **Result:** a weaving animation, then the new element replaces the two inputs where they met, joins
+  the Palette page, and works like any element (it can be woven with others too).
+- **Engine:** woven elements get ids from 500 up, their recipes live in the save, and each sprite is a
+  small file in `sdmc:/3ds/Aetherium3DS/woven/`. Up to 200. They do not count toward "x / 500" and hints
+  ignore them. Not in this version: editing or deleting a woven element, sharing.
+- **Chunks:** 1 Aether ✅ · 2 woven elements in the engine · 3 prompt, setting and form ·
+  4 sprite editor · 5 weaving animation.
+
 ### Audio
 - `ndsp` (`source/audio.c`) with 16-bit PCM WAVs in `romfs/audio/`: pick, drop, click, combine, discover, fizzle,
   remove, hint, earn. Channel 0 plays the music loop; channels 1–7 take sound effects round-robin.

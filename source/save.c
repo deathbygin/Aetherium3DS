@@ -84,6 +84,8 @@ size_t save_serialize(const SaveData* d, char* buf, size_t cap)
     if (h->target != ELEMENT_NONE && !appendf(buf, cap, &n, "hint=%s,%d\n", g_elements[h->target].id, h->level))
         return 0;
 
+    if (!appendf(buf, cap, &n, "aether=%d\n", d->game.aether))
+        return 0;
     if (!appendf(buf, cap, &n, "settings=%d,%d,%d\npalette=", d->settings.music_vol, d->settings.sfx_vol,
                  d->settings.reduce_motion ? 1 : 0))
         return 0;
@@ -277,6 +279,7 @@ bool save_parse(const char* text, size_t len, SaveData* out)
     char* ws_list = NULL;
     char* recipe_list = NULL;
     char* palette_list = NULL;
+    char* aether = NULL;
     *crc_nl = '\0';
     for (char* line = body; line && *line;) {
         char* nl = strchr(line, '\n');
@@ -297,6 +300,8 @@ bool save_parse(const char* text, size_t len, SaveData* out)
                 parse_hints(value, &out->hints);
             else if (strcmp(key, "hint") == 0)
                 parse_hint_target(value, &out->hints);
+            else if (strcmp(key, "aether") == 0)
+                aether = value;
             else if (strcmp(key, "settings") == 0)
                 parse_settings(value, &out->settings);
             else if (strcmp(key, "palette") == 0)
@@ -305,6 +310,10 @@ bool save_parse(const char* text, size_t len, SaveData* out)
         line = nl ? nl + 1 : NULL;
     }
     game_ensure_base(&out->game);
+    if (aether) {
+        long v = strtol(aether, NULL, 10);
+        out->game.aether = v < 0 ? 0 : v > AETHER_MAX ? AETHER_MAX : (int)v;
+    }
     if (recipe_list)
         parse_recipes(recipe_list, &out->game);
     else

@@ -17,6 +17,9 @@ static const HintState* s_hints;
 static TopMode s_mode = TOP_WELCOME;
 static ElementId s_result, s_a, s_b;
 static float s_anim;  // seconds since the panel changed
+static int s_gain;     // Aether just earned, shown beside the counter
+static float s_gain_t;
+#define GAIN_TIME 1.4f
 static char s_toast[96];
 static float s_toast_t;
 
@@ -44,6 +47,8 @@ void ui_top_on_combine(CombineOutcome outcome, ElementId a, ElementId b, Element
         ui_top_toast("%s + %s: nothing happens.", g_elements[a].name, g_elements[b].name);
         return;
     }
+    s_gain = (s_gain_t > 0 ? s_gain : 0) + (outcome == COMBINE_NEW ? AETHER_NEW : AETHER_KNOWN);
+    s_gain_t = GAIN_TIME;
     s_mode = outcome == COMBINE_NEW ? TOP_NEW : TOP_KNOWN;
     s_result = result;
     s_a = a;
@@ -116,6 +121,8 @@ static void draw_hint(void)
 void ui_top_update(float dt)
 {
     s_anim += dt;
+    if (s_gain_t > 0)
+        s_gain_t -= dt;
     if (s_toast_t > 0)
         s_toast_t -= dt;
 }
@@ -191,6 +198,8 @@ void ui_top_draw(void)
     char note[32];
     snprintf(note, sizeof(note), "%d / %d discovered", s_game->count, ELEMENT_COUNT);
     ui_header("AETHERIUM", note, (float)s_game->count / ELEMENT_COUNT);
+    float g = s_gain_t > 0 ? s_gain_t / GAIN_TIME : 0;
+    ui_aether(LAYOUT_AETHER_X, LAYOUT_RIBBON_Y + 2, s_game->aether, g > 0.6f ? (g - 0.6f) / 0.4f : 0, s_gain, g);
 
     ui_card(TOP_CARD_X, TOP_CARD_Y, TOP_CARD_W, TOP_CARD_H, 0);
     if (s_mode == TOP_WELCOME)

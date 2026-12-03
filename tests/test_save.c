@@ -254,6 +254,27 @@ static void test_files(void)
     clean_files();
 }
 
+static void test_aether(void)
+{
+    SaveData a, b;
+    sample(&a);  // three discoveries
+    CHECK(a.game.aether == 3 * AETHER_NEW, "sample earned %d", a.game.aether);
+    a.game.aether = 1234;
+    size_t n = save_serialize(&a, s_buf, sizeof(s_buf));
+    CHECK(n > 0 && strstr(s_buf, "\naether=1234\n") != NULL, "aether line:\n%s", s_buf);
+    CHECK(save_parse(s_buf, n, &b) && b.game.aether == 1234, "round trip %d", b.game.aether);
+
+    char text[1024];
+    n = make_save("discovered=fire,water,earth,air,steam\n", text, sizeof(text));
+    CHECK(save_parse(text, n, &b) && b.game.aether == 0, "old save without aether: %d", b.game.aether);
+    n = make_save("aether=-5\n", text, sizeof(text));
+    CHECK(save_parse(text, n, &b) && b.game.aether == 0, "negative clamps to 0");
+    n = make_save("aether=99999999\n", text, sizeof(text));
+    CHECK(save_parse(text, n, &b) && b.game.aether == AETHER_MAX, "huge clamps to max");
+    n = make_save("aether=12\ndiscovered=fire,water,earth,air,steam,lava\n", text, sizeof(text));
+    CHECK(save_parse(text, n, &b) && b.game.aether == 12, "line order does not matter: %d", b.game.aether);
+}
+
 int main(void)
 {
     test_crc();
@@ -262,6 +283,7 @@ int main(void)
     test_lenient_content();
     test_files();
     test_settings();
+    test_aether();
     printf("%s: %d checks, %d failed (save)\n", s_failures ? "FAILED" : "OK", s_checks, s_failures);
     return s_failures ? 1 : 0;
 }

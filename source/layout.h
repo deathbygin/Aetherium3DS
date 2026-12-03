@@ -33,6 +33,7 @@
 #define LAYOUT_PROGRESS_X  24
 #define LAYOUT_PROGRESS_Y  25
 #define LAYOUT_PROGRESS_W  352
+#define LAYOUT_AETHER_X    200  // the Aether counter: centred on the header ribbon
 #define TOP_CARD_X         14
 #define TOP_CARD_Y         36
 #define TOP_CARD_W         372

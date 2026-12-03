@@ -52,6 +52,27 @@ static void test_combine(void)
     CHECK(game_order_index(&g, EL_LIFE) == -1, "life not in order");
 }
 
+static void test_aether(void)
+{
+    GameState g;
+    game_new(&g);
+    ElementId r;
+    CHECK(g.aether == 0, "new game starts with %d", g.aether);
+    game_combine(&g, EL_FIRE, EL_FIRE, &r);
+    CHECK(g.aether == 0, "nothing for no result: %d", g.aether);
+    game_combine(&g, EL_WATER, EL_FIRE, &r);
+    CHECK(g.aether == AETHER_NEW, "new discovery: %d", g.aether);
+    game_combine(&g, EL_FIRE, EL_WATER, &r);
+    CHECK(g.aether == AETHER_NEW + AETHER_KNOWN, "known result: %d", g.aether);
+    game_add_aether(&g, -AETHER_WEAVE_COST);
+    CHECK(g.aether == 0, "spending stops at 0: %d", g.aether);
+    game_add_aether(&g, AETHER_MAX);
+    game_add_aether(&g, 5);
+    CHECK(g.aether == AETHER_MAX, "capped: %d", g.aether);
+    game_clear(&g);
+    CHECK(g.aether == 0, "cleared");
+}
+
 static void test_complete_by_brute_force(void)
 {
     // Keep combining every known pair until nothing new appears: must reach everything.
@@ -138,6 +159,7 @@ int main(void)
 {
     test_new_game();
     test_combine();
+    test_aether();
     test_complete_by_brute_force();
     test_workspace_add_remove();
     test_workspace_clamp_and_hit();

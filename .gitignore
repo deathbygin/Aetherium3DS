@@ -6,3 +6,4 @@ romfs/gfx/
 *.map
 __pycache__/
 *.cia
+stable-base/

@@ -58,6 +58,13 @@
 #define T_RGB_CHIP_EDGE 0x000000  // category chips: rim darkened towards this
 #define T_RGB_CHIP_FILL 0x281408  // and the fill, slightly
 
+// --- Aether (the weaving currency) ---------------------------------------------------------
+#define T_AETHER        RGB(118, 84, 196)     // the gem
+#define T_AETHER_LIGHT  RGB(196, 176, 255)    // its lit facet
+#define T_AETHER_DARK   RGB(54, 32, 108)      // its outline and shaded facet
+#define T_AETHER_INK    RGB(86, 54, 152)      // the amount, on paper
+#define T_AETHER_GLOW_A(a) RGBA(196, 176, 255, (a))  // the gem's flash when Aether is earned
+
 // --- Shape --------------------------------------------------------------------------------
 #define T_R_CARD        5   // corner radius of paper cards
 #define T_R_SLOT        8   // slots and wells

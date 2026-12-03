@@ -55,6 +55,9 @@ void ui_shelf(void);                        // the toolbar ledge, from TRAY_Y do
 void ui_ribbon(float x, float y, float w, float h, const char* title, const char* note);
 // Top-screen header: the ribbon plus a brass progress tube (0..1).
 void ui_header(const char* title, const char* note, float progress);
+// The Aether counter (gem + amount) centred on x, text top at y. flash 0..1 lights the gem.
+// gain > 0 shows "+gain" beside it, rising and fading as fade goes from 1 to 0.
+void ui_aether(float x, float y, int amount, float flash, int gain, float fade);
 void ui_progress(float x, float y, float w, float t);
 // Parchment card (shadow, ruled frame, brass pins, folded corner).
 void ui_card(float x, float y, float w, float h, int flags);
