@@ -2,7 +2,7 @@
 // Starts on the title screen (title.c), then fades into the game.
 // Top screen: progress, discoveries and hints (ui_top.c).
 // Bottom screen: workspace + tray with drag & drop and a button cursor (play.c).
-// Encyclopedia: both screens (book.c). START menu: menu.c.
+// Palette page: both screens (palpage.c). START menu: menu.c.
 // Progress is saved to the SD card (save.c) on every new discovery or recipe,
 // when a hint is used, WS_SAVE_DELAY seconds after the workspace changes, and
 // when the app is suspended or closed. Settings changes are saved when the menu closes.
@@ -13,7 +13,6 @@
 #include <stdio.h>
 
 #include "audio.h"
-#include "book.h"
 #include "game.h"
 #include "gfx.h"
 #include "hints.h"
@@ -104,7 +103,6 @@ static void init_screens(const Workspace* ws)
     play_init(&s_game, ws, &s_hints, &s_palette);
     palpage_init(&s_game, &s_palette);
     ui_top_init(&s_game, &s_hints);
-    book_init(&s_game, &s_hints);
     s_seen_count = s_game.count;
 }
 
@@ -257,40 +255,48 @@ int main(void)
                         break;
                     default: break;
                     }
-                } else if (book_is_open()) {
-                    ElementId placed;
-                    if (book_input(down, held, up, &placed) == BOOK_PLACE)
-                        play_place_element(placed);
                 } else if (palpage_is_open()) {
                     ElementId added;
                     switch (palpage_input(down, held, up, &added)) {
-                    case PALPAGE_ADD:
-                        if (!play_place_element(added))
+                    case PALPAGE_ADD: {  // A: put it on the workspace, stay on the page
+                        char msg[64];
+                        if (play_place_element(added)) {
+                            snprintf(msg, sizeof(msg), "Added %s to the workspace.", g_elements[added].name);
+                            palpage_message(msg);
+                        } else {
                             palpage_message("The workspace is full.");
+                        }
                         break;
+                    }
+                    case PALPAGE_PICKUP: {  // the page hides; the workspace carries the drag
+                        touchPosition t;
+                        hidTouchRead(&t);
+                        play_begin_drag(added, t.px, t.py);
+                        break;
+                    }
                     case PALPAGE_CHANGED: s_palette_dirty = true; break;
                     default:              break;
                     }
                 } else if (down & KEY_START) {
                     play_cancel();
                     menu_open(&s_settings);
-                } else if (down & KEY_X) {
-                    play_cancel();
-                    book_open();
                 } else if (down & KEY_Y) {
                     use_hint();
                 } else {
                     switch (play_input(down, held, up)) {
-                    case PLAY_OPEN_BOOK: play_cancel(); book_open(); break;
                     case PLAY_USE_HINT:  use_hint(); break;
                     case PLAY_OPEN_PALETTE: play_cancel(); palpage_open(); break;
                     default:             break;
                     }
                 }
 
+                // Released (or cancelled) an element picked up on the Palette page: back to the page
+                if (palpage_wants_resume() && !play_page_drag_active())
+                    palpage_resume();
+                s_palette_dirty |= play_take_palette_dirty();
+
                 play_update(FRAME_DT);
                 ui_top_update(FRAME_DT);
-                book_update(FRAME_DT);
                 palpage_update(FRAME_DT);
                 track_hint_progress(paused ? 0 : FRAME_DT);
 
@@ -323,8 +329,6 @@ int main(void)
             C2D_SceneBegin(top);
             if (s_scene == SCENE_TITLE)
                 title_draw_top();
-            else if (book_is_open())
-                book_draw_top();
             else if (palpage_is_open())
                 palpage_draw_top();
             else
@@ -337,9 +341,7 @@ int main(void)
             if (s_scene == SCENE_TITLE) {
                 title_draw_bottom();
             } else {
-                if (book_is_open())
-                    book_draw_bottom();
-                else if (palpage_is_open())
+                if (palpage_is_open())
                     palpage_draw_bottom();
                 else
                     play_draw();

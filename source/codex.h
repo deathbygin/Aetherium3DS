@@ -1,5 +1,5 @@
 #pragma once
-// Encyclopedia data: element ordering and the recipes the player has found.
+// Element ordering for the Palette page, and the recipes the player has found.
 // Plain C (host-testable).
 #include "game.h"
 

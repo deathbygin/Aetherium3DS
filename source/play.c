@@ -6,6 +6,7 @@
 
 #include "audio.h"
 #include "fx.h"
+#include "palpage.h"
 #include "ui.h"
 #include "ui_top.h"
 #include "workspace.h"
@@ -22,6 +23,7 @@ typedef struct {
     bool active;
     bool by_cursor;    // started with the A button
     bool from_ws;      // picked up from the workspace (else from the tray)
+    bool from_page;    // picked up on the Palette page
     bool moved;
     ElementId el;
     float x, y;        // item top-left
@@ -42,6 +44,7 @@ static float s_time;
 static touchPosition s_last_touch;
 
 static bool s_dirty;
+static bool s_palette_dirty;
 static const HintState* s_hints;
 static PlayAction s_action;
 
@@ -58,6 +61,13 @@ void play_init(GameState* g, const Workspace* ws, const HintState* hints, Palett
     s_flash_t = 0;
     s_dirty = false;
     fx_clear();
+}
+
+bool play_take_palette_dirty(void)
+{
+    bool d = s_palette_dirty;
+    s_palette_dirty = false;
+    return d;
 }
 
 bool play_take_dirty(void)
@@ -103,12 +113,42 @@ static bool in_rect(float px, float py, float x, float y, float w, float h)
     return px >= x && px < x + w && py >= y && py < y + h;
 }
 
+static void drag_cancel(void);
+
 static void drag_begin(ElementId el, float px, float py, float item_x, float item_y, bool from_ws, bool by_cursor)
 {
     s_drag = (Drag){ .active = true, .by_cursor = by_cursor, .from_ws = from_ws, .el = el,
                      .x = item_x, .y = item_y, .off_x = px - item_x, .off_y = py - item_y,
                      .orig_x = item_x, .orig_y = item_y, .start_x = px, .start_y = py };
     audio_play(SFX_PICK);
+}
+
+void play_begin_drag(ElementId e, float px, float py)
+{
+    if (s_drag.active)
+        drag_cancel();
+    s_cursor_on = false;
+    drag_begin(e, px, py, px - ICON_SIZE / 2, py - ICON_SIZE / 2, false, false);
+    s_drag.from_page = true;
+    s_drag.moved = true;
+}
+
+bool play_page_drag_active(void)
+{
+    return s_drag.active && s_drag.from_page;
+}
+
+// The Clear button, a little larger as a drop target.
+static bool over_clear(float px, float py)
+{
+    return in_rect(px, py, CLEAR_X - 4, 0, CLEAR_W + 8, BTN_ROW_Y + BTN_ROW_H + 6);
+}
+
+// Toolbar slot (0..4) a Palette-page element would go to if released at (px, py), or -1.
+static int page_drop_slot(float px, float py)
+{
+    int slot = toolbar_slot_at(px, py);
+    return slot >= 0 && slot < PALETTE_SLOTS ? slot : -1;
 }
 
 static void pointer_down(float px, float py, bool by_cursor)
@@ -122,11 +162,6 @@ static void pointer_down(float px, float py, bool by_cursor)
         ElementId e = bar_element_at(px, py);
         if (e != ELEMENT_NONE)
             drag_begin(e, px, py, px - ICON_SIZE / 2, py - ICON_SIZE / 2, false, by_cursor);
-        return;
-    }
-    if (in_rect(px, py, BOOK_X, BTN_ROW_Y, BOOK_W, BTN_ROW_H)) {
-        ui_press(UI_ID_BOOK);
-        s_action = PLAY_OPEN_BOOK;
         return;
     }
     if (in_rect(px, py, HINT_X, BTN_ROW_Y, HINT_W, BTN_ROW_H)) {
@@ -178,7 +213,8 @@ static bool place_new(ElementId el, float x, float y)
 {
     int i = ws_add(&s_ws, el, x, y);
     if (i < 0) {
-        ui_top_toast("The workspace is full. Drop something on the palette to remove it.");
+        ui_top_toast("The workspace is full. Drag something to Clear to remove it.");
+        palpage_message("The workspace is full.");
         audio_play(SFX_FIZZLE);
         return false;
     }
@@ -204,6 +240,9 @@ static void resolve_drop(void)
     s_drag.active = false;
     s_dirty = true;
     float cx = d.x + ICON_SIZE / 2, cy = d.y + ICON_SIZE / 2;
+    float px = d.x + d.off_x, py = d.y + d.off_y;  // the pointer
+    const char* name = g_elements[d.el].name;
+    char msg[64];
 
     if (!d.moved) {
         if (d.from_ws) {  // a tap on an item: put it back (on top)
@@ -212,6 +251,24 @@ static void resolve_drop(void)
             return;
         }
         play_place_element(d.el);  // a tap on the tray: spawn the element on the workspace
+        return;
+    }
+
+    if (over_clear(px, py)) {  // dropped on Clear: just this element goes
+        if (d.from_ws) {
+            fx_burst(CLEAR_X + CLEAR_W / 2, BTN_ROW_Y + BTN_ROW_H / 2, T_RGB_DUST, 8, 70);
+            audio_play(SFX_REMOVE);
+        }
+        return;
+    }
+
+    int slot = d.from_page ? page_drop_slot(px, py) : -1;
+    if (slot >= 0) {  // from the Palette page onto a toolbar slot: it goes there
+        palette_assign(s_palette, slot, d.el);
+        s_palette_dirty = true;
+        audio_play(SFX_DROP);
+        snprintf(msg, sizeof(msg), "%s is in slot %d.", name, slot + 1);
+        palpage_message(msg);
         return;
     }
 
@@ -225,7 +282,10 @@ static void resolve_drop(void)
 
     int t = ws_item_at(&s_ws, cx, cy);
     if (t < 0) {
-        place_new(d.el, d.x, d.y);
+        if (place_new(d.el, d.x, d.y) && d.from_page) {
+            snprintf(msg, sizeof(msg), "Added %s to the workspace.", name);
+            palpage_message(msg);
+        }
         return;
     }
 
@@ -236,6 +296,10 @@ static void resolve_drop(void)
 
     if (outcome == COMBINE_NOTHING) {
         audio_play(SFX_FIZZLE);
+        if (d.from_page) {
+            snprintf(msg, sizeof(msg), "%s and %s don't combine.", name, g_elements[target.el].name);
+            palpage_message(msg);
+        }
         // Bounce the dropped item off to the side of the target so both stay visible.
         float nx = d.x >= target.x ? target.x + NUDGE : target.x - NUDGE;
         if (nx > WS_MAX_X)
@@ -247,7 +311,7 @@ static void resolve_drop(void)
         if (i >= 0)
             s_ws.items[i].shake = SHAKE_TIME;
         else
-            ui_top_toast("The workspace is full. Drop something on the palette to remove it.");
+            ui_top_toast("The workspace is full. Drag something to Clear to remove it.");
         return;
     }
 
@@ -255,6 +319,10 @@ static void resolve_drop(void)
     int i = ws_add(&s_ws, result, target.x, target.y);
     if (i >= 0)
         s_ws.items[i].pop = 1.0f;
+    if (d.from_page) {
+        snprintf(msg, sizeof(msg), "%s%s!", outcome == COMBINE_NEW ? "New: " : "Made ", g_elements[result].name);
+        palpage_message(msg);
+    }
     u32 color = g_categories[g_elements[result].category].color;
     float bx = target.x + ICON_SIZE / 2, by = target.y + ICON_SIZE / 2;
     if (outcome == COMBINE_NEW) {
@@ -382,21 +450,23 @@ void play_draw(void)
 
     // Buttons along the top. The cursor resting on one focuses it.
     bool cur = s_cursor_on && !s_drag.active;
+    bool dragging = s_drag.active && s_drag.moved;
+    float dpx = s_drag.x + s_drag.off_x, dpy = s_drag.y + s_drag.off_y;  // the dragging pointer
+    bool on_clear = dragging && over_clear(dpx, dpy);
+    int on_slot = dragging && s_drag.from_page ? page_drop_slot(dpx, dpy) : -1;
     int hints = s_hints ? s_hints->banked : 0;
     char hint_label[16];
     snprintf(hint_label, sizeof(hint_label), "Hint: %d", hints);
-    ui_button(UI_ID_BOOK, BOOK_X, BTN_ROW_Y, BOOK_W, BTN_ROW_H, "Encyclopedia", 12,
-              cur && in_rect(s_cx, s_cy, BOOK_X, BTN_ROW_Y, BOOK_W, BTN_ROW_H) ? UI_FOCUS : 0);
     ui_button(UI_ID_HINT, HINT_X, BTN_ROW_Y, HINT_W, BTN_ROW_H, hint_label, 12,
               (hints > 0 ? UI_ACCENT : UI_DISABLED) |
               (cur && in_rect(s_cx, s_cy, HINT_X, BTN_ROW_Y, HINT_W, BTN_ROW_H) ? UI_FOCUS : 0));
     ui_button(UI_ID_CLEAR, CLEAR_X, BTN_ROW_Y, CLEAR_W, BTN_ROW_H, "Clear", 12,
-              (s_ws.count > 0 ? UI_DANGER : UI_DISABLED) |
-              (cur && in_rect(s_cx, s_cy, CLEAR_X, BTN_ROW_Y, CLEAR_W, BTN_ROW_H) ? UI_FOCUS : 0));
+              (s_ws.count > 0 || dragging ? UI_DANGER : UI_DISABLED) |
+              ((cur && in_rect(s_cx, s_cy, CLEAR_X, BTN_ROW_Y, CLEAR_W, BTN_ROW_H)) || on_clear ? UI_FOCUS : 0));
 
     // Drop target highlight
     int target = -1;
-    if (s_drag.active && s_drag.moved)
+    if (dragging && !on_clear && on_slot < 0)
         target = ws_item_at(&s_ws, s_drag.x + ICON_SIZE / 2, s_drag.y + ICON_SIZE / 2);
     else if (cur)
         target = ws_item_at(&s_ws, s_cx, s_cy);
@@ -411,12 +481,19 @@ void play_draw(void)
     int hover = -1;
     if (cur)
         hover = toolbar_slot_at(s_cx, s_cy);
+    else if (on_slot >= 0)
+        hover = on_slot;
     toolbar_draw(s_palette, hover, false);
     fx_draw();
 
     if (s_drag.active) {
         float x = (int)s_drag.x, y = (int)s_drag.y;
-        if (s_drag.moved && y + ICON_SIZE / 2 >= TRAY_Y && s_drag.from_ws)
+        if (on_clear)
+            ui_text_shadow(CLEAR_X + CLEAR_W / 2 - 30, BTN_ROW_Y + BTN_ROW_H + 6, 11, T_GLOW, TEXT_CENTER,
+                           s_drag.from_ws ? "Release to remove" : "Release to discard");
+        else if (on_slot >= 0)
+            ui_text_shadow(160, TRAY_Y - 18, 11, T_GLOW, TEXT_CENTER, "Put it in slot %d", on_slot + 1);
+        else if (dragging && y + ICON_SIZE / 2 >= TRAY_Y && s_drag.from_ws)
             ui_text_shadow(160, TRAY_Y - 18, 11, T_GLOW, TEXT_CENTER, "Release to remove");
         C2D_DrawEllipseSolid(x + 4, y + ICON_SIZE + 1, 0.5f, ICON_SIZE - 8, 6, T_SHADOW);
         gfx_icon(s_drag.el, x, y - 3, 1.0f);

@@ -14,7 +14,7 @@ Start with the 4 classical elements and work outward through the natural world.
 | Base elements | Fire, Water, Earth, Air |
 | Controls | Touch drag-and-drop workspace, with buttons as a backup |
 | Art | 32×32 pixel-art icons in **Style A "Crisp Outline"** (chosen in Phase 0; see `art/STYLE_GUIDE.md`) |
-| Features (v1) | Save/load to SD, Encyclopedia, Hint system, Audio (SFX + music) |
+| Features (v1) | Save/load to SD, Palette page, Hint system, Audio (SFX + music) |
 | Not in v1 | Final goal element / completion ending (the completion % counter stays), real-hardware testing |
 
 The genre (combining elements) is common, so the recipe tree, element list, descriptions and art will all
@@ -56,8 +56,8 @@ Aetherium3DS/
 │   ├── elements.c/.h        # element + recipe tables (generated), lookup
 │   ├── game.c/.h            # discovery state, combine logic, hints
 │   ├── workspace.c/.h       # bottom-screen drag & drop, tray, item placement
-│   ├── ui_top.c/.h          # top screen: discovery panel, counter, encyclopedia view
-│   ├── encyclopedia.c/.h    # browse/sort/filter discovered elements
+│   ├── ui_top.c/.h          # top screen: discovery panel, counter, hints
+│   ├── palpage.c/.h         # Palette page: browse/sort/search, pick up to drag, toolbar slots
 │   ├── save.c/.h            # SD save/load
 │   ├── audio.c/.h           # ndsp: SFX + streamed music
 │   ├── theme.h, ui.c/.h     # design tokens + shared UI components (Workbench theme)
@@ -82,12 +82,13 @@ Aetherium3DS/
 
 ### Screens
 - **Bottom (320×240, touch):** the workspace. A palette toolbar runs along the bottom: 5 element slots and a Palette
-  button that opens the Palette page (every discovered element, with sort and search; tap to add to the workspace,
-  hold and drag onto a toolbar slot to put it there). Drag a slot's element onto the canvas, then drop it on another
-  element to combine. Dropping an item on the toolbar removes it, and there is a "clear workspace" button.
+  button that opens the Palette page (every discovered element, with sort and search; picking an element up hides the
+  page so it can be dropped on the workspace, a toolbar slot or Clear; the page comes back on release). Drag a slot's
+  element onto the canvas, then drop it on another element to combine. Dropping an item on the toolbar or on Clear
+  removes just that item, and tapping Clear empties the workspace.
 - **Top (400×240):** the last discovery shown large (icon, name, description), discovery counter "37 / 500".
-  When the Encyclopedia is open, its detail view appears here.
-- **Buttons:** D-pad/Circle Pad moves a cursor over the toolbar and workspace, A picks up and drops, B cancels, X opens the Encyclopedia,
+  When the Palette page is open, the selected element's details appear here.
+- **Buttons:** D-pad/Circle Pad moves a cursor over the toolbar and workspace, A picks up and drops, B cancels,
   Y uses a hint, R opens the Palette page, START opens the menu or saves and quits.
 
 ### Combine flow
@@ -116,7 +117,10 @@ Aetherium3DS/
 - The hint target is the lowest-id element that can be made right now, so hints follow the content's tier order.
   Once it is discovered the hint clears. A level-2 hint can be viewed again for free.
 
-### Encyclopedia
+### Encyclopedia (removed)
+The Palette page replaced it: it lists the same elements with sort and search, and picking an element up there drags it
+straight onto the workspace.
+As first built, it had:
 - A grid of discovered elements, with undiscovered ones shown as "?" silhouettes so players see how many are left.
 - Sort by discovery order, name, or category.
 - The detail view on the top screen shows the icon, name, description, the recipes that make it, and what it is used in

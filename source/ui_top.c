@@ -184,7 +184,7 @@ void ui_top_draw(void)
         ui_text_shadow(200, TOP_FOOTER_Y, 13, T_GLOW_A(a), TEXT_CENTER, "%s", s_toast);
     } else {
         ui_text_shadow(200, TOP_FOOTER_Y + 1, 11, T_CREAM_DIM, TEXT_CENTER,
-                       "A: grab/drop   X: encyclopedia   Y: hint (%d)   R: palette   START: menu",
+                       "A: grab/drop   Y: hint (%d)   R: palette   START: menu",
                        s_hints ? s_hints->banked : 0);
     }
 }

@@ -42,9 +42,7 @@
 // Button row along the top of the workspace.
 #define BTN_ROW_Y 4
 #define BTN_ROW_H 20
-#define BOOK_X    4
-#define BOOK_W    88
-#define HINT_X    96
+#define HINT_X    4
 #define HINT_W    64
 #define CLEAR_X   264
 #define CLEAR_W   52

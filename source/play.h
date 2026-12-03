@@ -9,7 +9,6 @@
 
 typedef enum {
     PLAY_NONE,
-    PLAY_OPEN_BOOK,  // Encyclopedia button
     PLAY_USE_HINT,   // Hint button
     PLAY_OPEN_PALETTE,  // Palette button (6th toolbar slot)
 } PlayAction;
@@ -19,9 +18,17 @@ typedef enum {
 // slots of `palette`, which is otherwise changed only on the Palette page.
 void play_init(GameState* g, const Workspace* ws, const HintState* hints, Palette* palette);
 
-// Puts an element on the workspace at a free spot (from the Encyclopedia or the
-// Palette page). False if the workspace is full.
+// Puts an element on the workspace at a free spot (from the Palette page).
+// False if the workspace is full.
 bool play_place_element(ElementId e);
+
+// Continues a touch drag of `e` picked up on the Palette page at (px, py). It can be
+// dropped on the workspace, on a toolbar slot (it goes there) or on Clear (discarded).
+void play_begin_drag(ElementId e, float px, float py);
+// True while that drag lasts.
+bool play_page_drag_active(void);
+// True if the toolbar slots changed since the last call (a drop from the Palette page).
+bool play_take_palette_dirty(void);
 
 // Drops any element being dragged (it goes back where it came from).
 void play_cancel(void);

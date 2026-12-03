@@ -15,9 +15,8 @@ enum { UI_ART_WOOD, UI_ART_FELT, UI_ART_SHELF };
 
 typedef enum {
     UI_ID_NONE = -1,
-    UI_ID_BOOK, UI_ID_HINT, UI_ID_CLEAR,
+    UI_ID_HINT, UI_ID_CLEAR,
     UI_ID_PAL_SEARCH, UI_ID_PAL_SORT, UI_ID_PAL_CLOSE,
-    UI_ID_BOOK_SORT, UI_ID_BOOK_PLACE, UI_ID_BOOK_CLOSE,
     UI_ID_TITLE_GO,
     UI_ID_MENU0,                     // menu rows: UI_ID_MENU0 + row
     UI_ID_SLOT0 = UI_ID_MENU0 + 8,   // toolbar: UI_ID_SLOT0 + slot (the Palette button is slot 5)

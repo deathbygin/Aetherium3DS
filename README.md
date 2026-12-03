@@ -101,12 +101,12 @@ versions so that a new CIA installs over the old one.
 | Touch: drag from a toolbar slot | Pull an element onto the workspace |
 | Touch: tap a toolbar slot | Place it on the workspace |
 | Touch: drag onto another element | Combine them |
-| Touch: drag onto the toolbar | Remove it from the workspace |
+| Touch: drag onto the toolbar or Clear | Remove just that element from the workspace |
+| Tap Clear | Remove everything from the workspace |
 | Circle Pad / D-pad | Move the cursor |
 | A | Grab or drop at the cursor (A twice on a toolbar slot places the element) |
 | B | Cancel a cursor grab |
 | R, or tap Palette | Open the Palette page (see below) |
-| X, or tap Encyclopedia | Open the Encyclopedia (D-pad browse, A place, Y sort, B close) |
 | Y, or tap Hint | Use a hint |
 | START | Menu: Resume, Music and Sounds volume (Left/Right or tap either half), Reduce motion (no drifting dust, glints or pulsing; smaller bursts), Start over, Save & quit |
 
@@ -115,8 +115,10 @@ The **Palette page** lists every discovered element:
 
 | Input | Action |
 |---|---|
-| Tap an element, or A | Add it to the workspace (the page stays open) |
-| Hold an element, then drag | Drop it on a toolbar slot to put it there |
+| Tap an element, or D-pad | Select it (its details show on the top screen) |
+| Drag an element | The page hides while you drag (it picks up as soon as you move): drop it on the workspace to place or combine it, on a toolbar slot to put it there, or on Clear to discard it. The page comes back when you let go |
+| A | Put the selected element on the workspace (the page stays open) |
+| Drag the right edge, or the gaps between rows | Scroll the list |
 | X, then Left/Right and A | Put the selected element in a toolbar slot (B cancels) |
 | Tap Sort, or Y | Sort: found order, A–Z, or category |
 | Tap the search box, or SELECT | Search by name (tap × to clear) |
@@ -135,13 +137,12 @@ Progress is saved automatically to `sdmc:/3ds/Aetherium3DS/save.dat`. In Azahar,
 | `elements.c` + generated `elements_*` | Element database and recipe lookup (plain C, tested) |
 | `save.c` | Save file format, CRC, atomic writes, corruption recovery (plain C, tested) |
 | `hints.c` | Hint earning, targets and levels (plain C, tested) |
-| `codex.c` | Encyclopedia ordering and found-recipe queries (plain C, tested) |
+| `codex.c` | Palette page ordering and found-recipe queries (plain C, tested) |
 | `palette.c` | Toolbar slots and name search (plain C, tested) |
 | `wav.c` | WAV parser (plain C, tested) |
 | `audio.c` | Sound effects and music through ndsp |
 | `settings.h` | Volume and Reduce motion settings (saved in the save file as `settings=music,sfx,motion`) |
-| `book.c` | Encyclopedia screen (grid + detail view) |
-| `palpage.c` | Palette page: all discovered elements, sort, search, drag to a toolbar slot |
+| `palpage.c` | Palette page: all discovered elements, sort, search, picking an element up to drag on the workspace |
 | `title.c` | Title screen: the script logo and the orbiting base elements |
 | `menu.c` | START menu with volume and motion settings |
 | `play.c` | Bottom screen: palette toolbar, drag & drop, cursor, drop resolution |

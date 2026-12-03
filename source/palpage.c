@@ -25,8 +25,8 @@
 #define GRID_Y    30
 #define GRID_ROWS 4
 #define GRID_H    (GRID_ROWS * CELL)  // ends at y 190
-#define DRAG_SLOP 6.0f
-#define HOLD_TIME 0.35f               // seconds before a press picks the element up
+#define BAR_ZONE_X (GRID_X + COLS * CELL)  // right of the grid: touch here to scroll
+#define DRAG_SLOP 5.0f
 #define MSG_TIME  2.2f
 
 static const GameState* s_game;
@@ -38,21 +38,17 @@ static ElementId s_list[ELEMENT_COUNT];
 static int s_count;
 static int s_sel;  // index into s_list
 static float s_scroll;
-static ElementId s_added = ELEMENT_NONE;
-static float s_added_t;
 static char s_msg[64];
 static float s_msg_t;
 
 // Touch
-static bool s_touching, s_scrolling;
-static float s_touch_x0, s_touch_y0, s_scroll0, s_hold_t;
+static bool s_touching, s_scrolling, s_bar;
+static float s_touch_x0, s_touch_y0, s_scroll0;
 static int s_touch_cell;
 static touchPosition s_touch;
 
 // Dragging an element towards the toolbar (touch), or choosing a slot (buttons)
-static bool s_dragging;
-static ElementId s_drag_el;
-static float s_drag_x, s_drag_y;
+static bool s_resume;  // hidden while an element picked up here is dragged on the workspace
 static int s_slot_pick = -1;  // >= 0 while choosing a slot with the buttons
 
 void palpage_init(const GameState* g, Palette* p)
@@ -109,7 +105,8 @@ static void rebuild(ElementId keep)
 void palpage_open(void)
 {
     s_open = true;
-    s_touching = s_scrolling = s_dragging = false;
+    s_resume = false;
+    s_touching = s_scrolling = s_bar = false;
     s_slot_pick = -1;
     s_msg_t = 0;
     s_scroll = 0;
@@ -120,6 +117,32 @@ void palpage_open(void)
 bool palpage_is_open(void)
 {
     return s_open;
+}
+
+void palpage_close(void)
+{
+    s_open = false;
+    s_resume = false;
+    s_touching = false;
+    s_slot_pick = -1;
+}
+
+bool palpage_wants_resume(void)
+{
+    return s_resume;
+}
+
+// Back after a pick-up: same sort, search, selection and scroll; new discoveries join the list.
+void palpage_resume(void)
+{
+    s_open = true;
+    s_resume = false;
+    s_touching = s_scrolling = s_bar = false;
+    float scroll = s_scroll;
+    rebuild(selected());
+    s_scroll = scroll;
+    clamp_scroll();
+    scroll_to_selection();
 }
 
 void palpage_message(const char* msg)
@@ -149,16 +172,29 @@ static PalPageAction close_page(void)
     return PALPAGE_CLOSE;
 }
 
-static PalPageAction add(int i, ElementId* added)
+// Picking an element up hides the page; play.c carries the drag on the workspace,
+// and main.c brings the page back when it is released.
+static PalPageAction pick_up(int cell, ElementId* added)
 {
+    *added = s_list[cell];
+    s_touching = false;
+    s_open = false;
+    s_resume = true;
+    return PALPAGE_PICKUP;
+}
+
+static void select_cell(int i)
+{
+    if (i != s_sel)
+        audio_play(SFX_CLICK);
     s_sel = i;
-    *added = s_list[i];
-    s_added = s_list[i];
-    s_added_t = 0.5f;
-    char msg[64];
-    snprintf(msg, sizeof(msg), "Added %s to the workspace.", g_elements[s_list[i]].name);
-    palpage_message(msg);
-    return PALPAGE_ADD;  // play.c makes the drop sound
+}
+
+// Touching the strip right of the grid scrolls straight to that point.
+static void bar_scroll_to(float py)
+{
+    float t = (py - GRID_Y - 10) / (GRID_H - 20);
+    s_scroll = (t < 0 ? 0 : t > 1 ? 1 : t) * max_scroll();
 }
 
 static PalPageAction assign(int slot, ElementId e)
@@ -263,41 +299,35 @@ static PalPageAction touch_input(u32 down, u32 held, u32 up, ElementId* added)
         }
         s_touching = true;
         s_scrolling = false;
-        s_hold_t = 0;
         s_touch_x0 = px;
         s_touch_y0 = py;
         s_scroll0 = s_scroll;
-        s_touch_cell = cell_at(px, py);
+        s_bar = px >= BAR_ZONE_X && max_scroll() > 0;
+        s_touch_cell = s_bar ? -1 : cell_at(px, py);
+        if (s_bar)
+            bar_scroll_to(py);
+        else if (s_touch_cell >= 0)
+            select_cell(s_touch_cell);  // a tap selects; moving it picks it up
         return PALPAGE_NONE;
     }
     if ((held & KEY_TOUCH) && s_touching) {
         hidTouchRead(&s_touch);
         float dx = s_touch.px - s_touch_x0, dy = s_touch.py - s_touch_y0;
-        if (s_dragging) {
-            s_drag_x = s_touch.px;
-            s_drag_y = s_touch.py;
-        } else {
-            if (!s_scrolling && fabsf(dy) + fabsf(dx) > DRAG_SLOP)
+        if (s_bar) {
+            bar_scroll_to(s_touch.py);
+        } else if (fabsf(dy) + fabsf(dx) > DRAG_SLOP || s_scrolling) {
+            if (s_touch_cell >= 0) {  // picked up straight away, no hold
+                return pick_up(s_touch_cell, added);
+            } else {  // the gaps between and beside the cells scroll the list
                 s_scrolling = true;
-            if (s_scrolling) {
                 s_scroll = s_scroll0 - dy;
                 clamp_scroll();
             }
         }
         return PALPAGE_NONE;
     }
-    if ((up & KEY_TOUCH) && s_touching) {
+    if ((up & KEY_TOUCH) && s_touching)
         s_touching = false;
-        if (s_dragging) {  // touch reads 0,0 on release: use the last position
-            s_dragging = false;
-            int slot = toolbar_slot_at(s_drag_x, s_drag_y);
-            if (slot >= 0 && slot < PALETTE_SLOTS)
-                return assign(slot, s_drag_el);
-            return PALPAGE_NONE;
-        }
-        if (!s_scrolling && s_touch_cell >= 0)
-            return add(s_touch_cell, added);
-    }
     return PALPAGE_NONE;
 }
 
@@ -320,8 +350,10 @@ PalPageAction palpage_input(u32 down, u32 held, u32 up, ElementId* added)
             ui_press(UI_ID_PAL_SEARCH);
             open_search();
         }
-        if ((down & KEY_A) && s_count > 0)
-            return add(s_sel, added);
+        if ((down & KEY_A) && s_count > 0) {
+            *added = selected();
+            return PALPAGE_ADD;  // main.c puts it on the workspace; the page stays open
+        }
         if ((down & KEY_X) && s_count > 0) {
             int cur = palette_slot_of(s_pal, selected());
             s_slot_pick = cur >= 0 ? cur : 0;
@@ -334,22 +366,8 @@ PalPageAction palpage_input(u32 down, u32 held, u32 up, ElementId* added)
 
 void palpage_update(float dt)
 {
-    if (s_added_t > 0)
-        s_added_t -= dt;
     if (s_msg_t > 0)
         s_msg_t -= dt;
-    // A press that stays still long enough picks the element up.
-    if (s_touching && !s_scrolling && !s_dragging && s_touch_cell >= 0) {
-        s_hold_t += dt;
-        if (s_hold_t >= HOLD_TIME) {
-            s_dragging = true;
-            s_drag_el = s_list[s_touch_cell];
-            s_sel = s_touch_cell;
-            s_drag_x = s_touch.px;
-            s_drag_y = s_touch.py;
-            audio_play(SFX_PICK);
-        }
-    }
 }
 
 // --- Top screen --------------------------------------------------------------------
@@ -363,7 +381,7 @@ void palpage_draw_top(void)
     ui_header("PALETTE", note, (float)s_game->count / ELEMENT_COUNT);
 
     ui_card(TOP_CARD_X, TOP_CARD_Y, TOP_CARD_W, PAL_CARD_H, 0);
-    ElementId e = s_dragging ? s_drag_el : selected();
+    ElementId e = selected();
     if (e != ELEMENT_NONE) {
         const ElementInfo* info = &g_elements[e];
         ui_icon_disc(72, 98);
@@ -381,16 +399,14 @@ void palpage_draw_top(void)
     float my = TOP_CARD_Y + PAL_CARD_H + 10;
     if (s_slot_pick >= 0)
         ui_text_shadow(200, my, 14, T_GLOW, TEXT_CENTER, "Choose a toolbar slot: Left / Right, then A");
-    else if (s_dragging)
-        ui_text_shadow(200, my, 14, T_GLOW, TEXT_CENTER, "Drop it on a toolbar slot");
     else if (s_msg_t > 0)
         ui_text_shadow(200, my, 14, T_GLOW_A((u8)(s_msg_t < 0.4f ? 255 * s_msg_t / 0.4f : 255)), TEXT_CENTER,
                        "%s", s_msg);
     else
-        ui_text_shadow(200, my, 13, T_CREAM, TEXT_CENTER, "Tap to add to the workspace. Hold and drag to the toolbar.");
+        ui_text_shadow(200, my, 13, T_CREAM, TEXT_CENTER, "Drag an element onto the workspace, toolbar or Clear.");
 
     ui_text_shadow(200, TOP_FOOTER_Y - 14, 11, T_CREAM_DIM, TEXT_CENTER,
-                   "D-pad: browse   A: add   X: put in toolbar   Y: sort");
+                   "D-pad: browse   A: add to workspace   X: put in toolbar   Y: sort");
     ui_text_shadow(200, TOP_FOOTER_Y + 1, 11, T_CREAM_DIM, TEXT_CENTER, "SELECT: search   B: close");
 }
 
@@ -405,17 +421,13 @@ void palpage_draw_bottom(void)
         if (y + CELL <= GRID_Y || y >= GRID_Y + GRID_H)
             continue;
         ElementId e = s_list[i];
-        bool held = s_dragging && e == s_drag_el;
         int flags = 0;
         if (i == s_sel)
             flags |= UI_FOCUS;
-        if (e == s_added && s_added_t > 0)
-            flags |= UI_TARGET;
         if (palette_slot_of(s_pal, e) >= 0)
             flags |= UI_MARKER;  // the element is on the toolbar
         ui_well(UI_ID_NONE, x + 2, y + 2, CELL - 4, CELL - 4, flags);
-        if (!held)
-            gfx_icon(e, x + 4, y + 4, 1.0f);
+        gfx_icon(e, x + 4, y + 4, 1.0f);
     }
     if (s_count == 0)
         ui_text_shadow(160, 100, 13, T_CREAM_DIM, TEXT_CENTER, "No elements match \"%s\".", s_query);
@@ -435,16 +447,5 @@ void palpage_draw_bottom(void)
     if (max_scroll() > 0)
         ui_scrollbar(BOTTOM_W - 15, GRID_Y, GRID_H, s_scroll / max_scroll(), GRID_ROWS / (float)total_rows());
 
-    int hover = s_slot_pick;
-    if (s_dragging)
-        hover = toolbar_slot_at(s_drag_x, s_drag_y);
-    if (hover >= PALETTE_SLOTS)
-        hover = -1;
-    toolbar_draw(s_pal, hover, true);
-
-    if (s_dragging) {
-        float x = (int)s_drag_x - ICON_SIZE / 2, y = (int)s_drag_y - ICON_SIZE / 2 - 6;
-        C2D_DrawEllipseSolid(x + 4, y + ICON_SIZE + 4, 0.5f, ICON_SIZE - 8, 6, T_SHADOW);
-        gfx_icon(s_drag_el, x, y, 1.0f);
-    }
+    toolbar_draw(s_pal, s_slot_pick, true);
 }
