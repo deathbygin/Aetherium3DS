@@ -5,3 +5,4 @@ romfs/gfx/
 *.smdh
 *.map
 __pycache__/
+*.cia

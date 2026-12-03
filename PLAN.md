@@ -8,7 +8,7 @@ Start with the 4 classical elements and work outward through the natural world.
 | Area | Decision |
 |---|---|
 | Language / toolchain | C, devkitARM + libctru + citro2d/citro3d (already installed at `C:\msys64\opt\devkitpro`) |
-| Output | `.3dsx` (Homebrew Launcher); `.cia` optional later |
+| Output | `.3dsx` (Homebrew Launcher) and `.cia` (HOME menu; `make cia`) |
 | Testing | Azahar / Citra emulator on PC |
 | Content | About 100 elements, all hand-made, in a classic natural-world theme |
 | Base elements | Fire, Water, Earth, Air |
@@ -145,7 +145,7 @@ Aetherium3DS/
 | 5 | **Encyclopedia + hints** ✅ | Grid, sort, detail view, hint earning and display |
 | 6 | **Audio** ✅ | SFX for every interaction, music loop, volume settings |
 | 7 | **Content complete** ✅ | All ~100 elements, recipes, descriptions and icons; tree validated and play-tested for pacing |
-| 8 | **Polish & release** | Title screen, particles and animations, SMDH icon/banner, README, optional `.cia` build |
+| 8 | **Polish & release** ✅ | Title screen, particles and animations, SMDH icon/banner, README, optional `.cia` build |
 
 ## Content (100 elements, 130 recipes, natural world)
 

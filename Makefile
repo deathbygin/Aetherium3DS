@@ -40,6 +40,11 @@ GRAPHICS	:=	gfx
 APP_TITLE	:=	Aetherium
 APP_DESCRIPTION	:=	Combine elements, discover the world
 APP_AUTHOR	:=	Aetherium3DS
+APP_VERSION	:=	1.0.0
+# CIA only: homebrew product code and a unique id in the homebrew range (0xF8000-0xFFFFF
+# is common; this one is fixed so updates install over the old version)
+APP_PRODUCT_CODE :=	CTR-H-ATHR
+APP_UNIQUE_ID	:=	0xFA3E7
 #GFXBUILD	:=	$(BUILD)
 ROMFS		:=	romfs
 GFXBUILD	:=	$(ROMFS)/gfx
@@ -53,7 +58,7 @@ CFLAGS	:=	-g -Wall -Wextra -std=gnu11 -O2 -mword-relocations \
 			-ffunction-sections \
 			$(ARCH)
 
-CFLAGS	+=	$(INCLUDE) -D__3DS__
+CFLAGS	+=	$(INCLUDE) -D__3DS__ -DAPP_VERSION=\"$(APP_VERSION)\"
 
 CXXFLAGS	:= $(CFLAGS) -fno-rtti -fno-exceptions -std=gnu++11
 
@@ -161,7 +166,7 @@ ifneq ($(ROMFS),)
 	export _3DSXFLAGS += --romfs=$(CURDIR)/$(ROMFS)
 endif
 
-.PHONY: all clean test check-data
+.PHONY: all clean test check-data cia
 .DEFAULT_GOAL := all
 
 #---------------------------------------------------------------------------------
@@ -191,6 +196,18 @@ test: $(GENERATED) | $(BUILD)
 	done
 
 #---------------------------------------------------------------------------------
+# CIA (installable with FBI and similar; shows on the HOME menu with a banner).
+# Uses makerom + bannertool from devkitPro's tools; art comes from tools/make_app_art.py.
+#---------------------------------------------------------------------------------
+VERSION_PARTS	:=	$(subst ., ,$(APP_VERSION))
+
+cia: all
+	@bannertool makebanner -i cia/banner.png -a cia/banner.wav -o $(BUILD)/banner.bnr > /dev/null
+	@bannertool makesmdh -s "$(APP_TITLE)" -l "$(APP_DESCRIPTION)" -p "$(APP_AUTHOR)" -i icon.png 		-o $(BUILD)/icon.icn > /dev/null
+	@makerom -f cia -o $(TARGET).cia -elf $(TARGET).elf -rsf cia/app.rsf -target t -exefslogo 		-icon $(BUILD)/icon.icn -banner $(BUILD)/banner.bnr 		-major $(word 1,$(VERSION_PARTS)) -minor $(word 2,$(VERSION_PARTS)) -micro $(word 3,$(VERSION_PARTS)) 		-DAPP_TITLE="$(APP_TITLE)" -DAPP_PRODUCT_CODE="$(APP_PRODUCT_CODE)" 		-DAPP_UNIQUE_ID="$(APP_UNIQUE_ID)" -DAPP_ROMFS="$(ROMFS)"
+	@echo built ... $(TARGET).cia
+
+#---------------------------------------------------------------------------------
 all: $(GENERATED) $(BUILD) $(GFXBUILD) $(DEPSDIR) $(ROMFS_T3XFILES) $(T3XHFILES)
 	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
 
@@ -210,7 +227,7 @@ endif
 #---------------------------------------------------------------------------------
 clean:
 	@echo clean ...
-	@rm -fr $(BUILD) $(TARGET).3dsx $(OUTPUT).smdh $(TARGET).elf $(GFXBUILD)
+	@rm -fr $(BUILD) $(TARGET).3dsx $(TARGET).cia $(OUTPUT).smdh $(TARGET).elf $(GFXBUILD)
 
 #---------------------------------------------------------------------------------
 $(GFXBUILD)/%.t3x	$(BUILD)/%.h	:	%.t3s

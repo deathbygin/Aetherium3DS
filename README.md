@@ -11,6 +11,7 @@ From an MSYS2 shell in the project folder:
 
 ```sh
 make          # builds Aetherium3DS.3dsx
+make cia      # also builds Aetherium3DS.cia (installable, with HOME menu icon and banner)
 make clean
 ```
 
@@ -55,7 +56,21 @@ There are no letter placeholders: an element without a design or a final icon fa
 
 ## Run
 
-Open `Aetherium3DS.3dsx` in Azahar (File → Load File), or copy it to `sdmc:/3ds/` and start it from the Homebrew Launcher.
+- **.3dsx:** open it in Azahar (File → Load File), or copy it to `sdmc:/3ds/` and start it from the Homebrew Launcher.
+- **.cia:** install it with FBI (or Azahar: File → Install CIA). It then appears on the HOME menu with its own icon
+  and banner. Both versions share the same save file.
+
+The game opens on a title screen; tap or press A to continue, START to quit.
+
+## Release
+
+1. Bump `APP_VERSION` in the `Makefile` (it is shown on the title screen and stored in the CIA).
+2. If the base element icons changed, run `python tools/make_app_art.py` (icon.png, CIA banner and jingle).
+3. `make test`, then `make cia`, and ship `Aetherium3DS.3dsx` and `Aetherium3DS.cia`.
+
+The CIA is built by `makerom` and `bannertool` (both in devkitPro's tools) from `cia/app.rsf`, `cia/banner.png`,
+`cia/banner.wav` and `icon.png`. Its unique id (`APP_UNIQUE_ID` in the `Makefile`) must stay the same between
+versions so that a new CIA installs over the old one.
 
 ## Controls
 
@@ -91,6 +106,7 @@ Progress is saved automatically to `sdmc:/3ds/Aetherium3DS/save.dat`. In Azahar,
 | `audio.c` | Sound effects and music through ndsp |
 | `settings.h` | Volume settings (saved in the save file) |
 | `book.c` | Encyclopedia screen (grid + detail view) |
+| `title.c` | Title screen and the star field |
 | `menu.c` | START menu with volume settings |
 | `play.c` | Bottom screen: tray, drag & drop, cursor, drop resolution |
 | `ui_top.c` | Top screen: progress, discovery panel, messages |
@@ -105,6 +121,7 @@ Progress is saved automatically to `sdmc:/3ds/Aetherium3DS/save.dat`. In Azahar,
 | `data/` | Element, category and recipe CSVs |
 | `romfs/audio/` | Sound effects and music (generated WAVs) |
 | `gfx/` | Icons (`icons/` final, `icons_gen/` placeholders) and the generated `element_icons.t3s` |
+| `cia/` | CIA spec (`app.rsf`), HOME menu banner and jingle |
 | `tests/` | Host unit tests (`make test`) |
 | `art/` | Style guide and Phase 0 style samples |
-| `tools/` | Python helpers: `gen_elements.py` (data pipeline), `gen_icons.py` + `icon_lib.py` + `icon_art.py` (icons), `art_explore.py` (style samples), `make_app_icon.py` (48×48 `icon.png`), `gen_audio.py` (sounds and music) |
+| `tools/` | Python helpers: `gen_elements.py` (data pipeline), `gen_icons.py` + `icon_lib.py` + `icon_art.py` (icons), `art_explore.py` (style samples), `make_app_art.py` (48×48 `icon.png`, CIA banner), `gen_audio.py` (sounds and music) |

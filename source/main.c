@@ -1,4 +1,5 @@
 // Aetherium3DS - main loop.
+// Starts on the title screen (title.c), then fades into the game.
 // Top screen: progress, discoveries and hints (ui_top.c).
 // Bottom screen: workspace + tray with drag & drop and a button cursor (play.c).
 // Encyclopedia: both screens (book.c). START menu: menu.c.
@@ -19,11 +20,15 @@
 #include "menu.h"
 #include "play.h"
 #include "save.h"
+#include "title.h"
 #include "ui_top.h"
 
 #define FRAME_DT      (1.0f / 60.0f)
 #define WS_SAVE_DELAY 20.0f
 #define SAVE_PATH     "sdmc:/3ds/Aetherium3DS/save.dat"
+#define FADE_TIME     0.35f
+
+typedef enum { SCENE_TITLE, SCENE_GAME } Scene;
 
 static GameState s_game;
 static HintState s_hints;
@@ -38,6 +43,10 @@ static bool s_settings_dirty;
 static float s_since_save;
 static bool s_save_warned;
 static aptHookCookie s_apt_hook;
+static bool s_had_save;
+static Scene s_scene = SCENE_TITLE;
+static float s_fade;        // 0 = clear .. 1 = black
+static int s_fade_dir;      // +1 fading out to the game, -1 fading in, 0 idle
 
 // --- Saving --------------------------------------------------------------------------
 static void save_now(void)
@@ -92,6 +101,7 @@ static void init_screens(const Workspace* ws)
 static void start_game(void)
 {
     SaveStatus status = save_read_file(SAVE_PATH, &s_save);
+    s_had_save = status == SAVE_OK;
     s_settings = s_save.settings;  // defaults unless loaded
     audio_set_volumes(s_settings.music_vol, s_settings.sfx_vol);
     if (status == SAVE_OK) {
@@ -196,6 +206,7 @@ int main(void)
     } else {
         audio_init();
         start_game();
+        title_init(&s_game, s_had_save);
         audio_music_start();
         aptHook(&s_apt_hook, on_apt_event, NULL);
 
@@ -204,67 +215,104 @@ int main(void)
             hidScanInput();
             u32 down = hidKeysDown(), held = hidKeysHeld(), up = hidKeysUp();
             bool paused = false;
+            bool in_game = s_scene == SCENE_GAME;
 
-            if (menu_is_open()) {
-                paused = true;
-                switch (menu_input(down)) {
-                case MENU_NEW_GAME: new_game(); break;
-                case MENU_QUIT:     quit = true; break;
-                case MENU_SETTINGS:
-                    audio_set_volumes(s_settings.music_vol, s_settings.sfx_vol);
-                    audio_play(SFX_CLICK);  // a sample of the new sound volume
-                    s_settings_dirty = true;
-                    break;
-                default:            break;
+            if (s_fade_dir > 0) {
+                down = held = up = 0;  // no input while fading out
+            }
+            if (!in_game) {
+                switch (title_input(down)) {
+                case TITLE_START: s_fade_dir = +1; break;
+                case TITLE_QUIT:  quit = true; break;
+                default:          break;
                 }
-            } else if (book_is_open()) {
-                ElementId placed;
-                if (book_input(down, held, up, &placed) == BOOK_PLACE)
-                    play_place_element(placed);
-            } else if (down & KEY_START) {
-                play_cancel();
-                menu_open(&s_settings);
-            } else if (down & KEY_X) {
-                play_cancel();
-                book_open();
-            } else if (down & KEY_Y) {
-                use_hint();
+                title_update(FRAME_DT);
             } else {
-                switch (play_input(down, held, up)) {
-                case PLAY_OPEN_BOOK: play_cancel(); book_open(); break;
-                case PLAY_USE_HINT:  use_hint(); break;
-                default:             break;
+                if (menu_is_open()) {
+                    paused = true;
+                    switch (menu_input(down)) {
+                    case MENU_NEW_GAME: new_game(); break;
+                    case MENU_QUIT:     quit = true; break;
+                    case MENU_SETTINGS:
+                        audio_set_volumes(s_settings.music_vol, s_settings.sfx_vol);
+                        audio_play(SFX_CLICK);  // a sample of the new sound volume
+                        s_settings_dirty = true;
+                        break;
+                    default: break;
+                    }
+                } else if (book_is_open()) {
+                    ElementId placed;
+                    if (book_input(down, held, up, &placed) == BOOK_PLACE)
+                        play_place_element(placed);
+                } else if (down & KEY_START) {
+                    play_cancel();
+                    menu_open(&s_settings);
+                } else if (down & KEY_X) {
+                    play_cancel();
+                    book_open();
+                } else if (down & KEY_Y) {
+                    use_hint();
+                } else {
+                    switch (play_input(down, held, up)) {
+                    case PLAY_OPEN_BOOK: play_cancel(); book_open(); break;
+                    case PLAY_USE_HINT:  use_hint(); break;
+                    default:             break;
+                    }
                 }
+
+                play_update(FRAME_DT);
+                ui_top_update(FRAME_DT);
+                book_update(FRAME_DT);
+                track_hint_progress(paused ? 0 : FRAME_DT);
+
+                // Autosave
+                s_since_save += FRAME_DT;
+                s_ws_dirty |= play_take_dirty();
+                if (progress_unsaved() || (s_ws_dirty && s_since_save >= WS_SAVE_DELAY))
+                    save_now();
             }
 
-            play_update(FRAME_DT);
-            ui_top_update(FRAME_DT);
-            book_update(FRAME_DT);
-            track_hint_progress(paused ? 0 : FRAME_DT);
-
-            // Autosave
-            s_since_save += FRAME_DT;
-            s_ws_dirty |= play_take_dirty();
-            if (progress_unsaved() || (s_ws_dirty && s_since_save >= WS_SAVE_DELAY))
-                save_now();
+            // Fade between the title and the game
+            if (s_fade_dir != 0) {
+                s_fade += s_fade_dir * FRAME_DT / FADE_TIME;
+                if (s_fade >= 1) {
+                    s_fade = 1;
+                    s_fade_dir = -1;
+                    s_scene = SCENE_GAME;
+                } else if (s_fade <= 0) {
+                    s_fade = 0;
+                    s_fade_dir = 0;
+                }
+            }
+            u32 veil = RGBA(8, 6, 16, (u8)(255 * s_fade));
 
             C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
             gfx_begin_frame();
 
             C2D_TargetClear(top, C_TOP_B);
             C2D_SceneBegin(top);
-            if (book_is_open())
+            if (s_scene == SCENE_TITLE)
+                title_draw_top();
+            else if (book_is_open())
                 book_draw_top();
             else
                 ui_top_draw();
+            if (s_fade > 0)
+                gfx_rect(0, 0, TOP_W, SCREEN_H, veil);
 
             C2D_TargetClear(bottom, C_WORK);
             C2D_SceneBegin(bottom);
-            if (book_is_open())
-                book_draw_bottom();
-            else
-                play_draw();
-            menu_draw();
+            if (s_scene == SCENE_TITLE) {
+                title_draw_bottom();
+            } else {
+                if (book_is_open())
+                    book_draw_bottom();
+                else
+                    play_draw();
+                menu_draw();
+            }
+            if (s_fade > 0)
+                gfx_rect(0, 0, BOTTOM_W, SCREEN_H, veil);
 
             C3D_FrameEnd(0);
         }

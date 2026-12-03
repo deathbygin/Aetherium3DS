@@ -5,6 +5,7 @@
 #include <stdio.h>
 
 #include "colors.h"
+#include "title.h"
 
 #define TOAST_TIME 2.8f
 #define POP_TIME   0.4f
@@ -18,6 +19,7 @@ static ElementId s_result, s_a, s_b;
 static float s_anim;  // seconds since the panel changed
 static char s_toast[96];
 static float s_toast_t;
+static float s_time;  // for the background stars
 
 void ui_top_init(const GameState* g, const HintState* h)
 {
@@ -99,6 +101,7 @@ static void draw_hint(void)
 void ui_top_update(float dt)
 {
     s_anim += dt;
+    s_time += dt;
     if (s_toast_t > 0)
         s_toast_t -= dt;
 }
@@ -168,6 +171,7 @@ static void draw_result(void)
 void ui_top_draw(void)
 {
     gfx_vgradient(0, 0, TOP_W, SCREEN_H, C_TOP_A, C_TOP_B);
+    title_draw_stars(TOP_W, SCREEN_H, s_time, 0.45f);
     gfx_text(10, 5, 16, C_GOLD, TEXT_LEFT, "AETHERIUM");
     gfx_text(390, 6, 13, C_TEXT_DIM, TEXT_RIGHT, "%d / %d discovered", s_game->count, ELEMENT_COUNT);
 
