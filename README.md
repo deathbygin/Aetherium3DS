@@ -1,0 +1,89 @@
+# Aetherium3DS
+
+A 3DS homebrew game about combining elements to discover new ones. See [PLAN.md](PLAN.md) for the roadmap
+and [art/STYLE_GUIDE.md](art/STYLE_GUIDE.md) for the icon style.
+
+## Build
+
+Requires devkitPro with devkitARM, libctru, citro2d/citro3d and tex3ds (`3ds-dev` group).
+
+From an MSYS2 shell in the project folder:
+
+```sh
+make          # builds Aetherium3DS.3dsx
+make clean
+```
+
+Or from PowerShell:
+
+```powershell
+C:\msys64\usr\bin\bash.exe -lc "cd /c/Projects/Aetherium3DS && make"
+```
+
+Other targets:
+
+```sh
+make test         # host unit tests for the element database (MinGW gcc)
+make check-data   # validate data/*.csv without generating anything
+```
+
+## Element data
+
+Game content lives in `data/`:
+
+| File | Columns |
+|---|---|
+| `categories.csv` | `id,name,color` (`#RRGGBB`, also used for placeholder icons) |
+| `elements.csv` | `id,name,category,base,description` (row order = element id = icon index) |
+| `recipes.csv` | `a,b,result` (unordered pair; `a` may equal `b`) |
+
+`make` runs `tools/gen_elements.py`, which validates the data and generates `source/elements_ids.h`,
+`source/elements_data.c` and `gfx/element_icons.t3s`. The build fails on errors such as unknown ids, a pair defined twice,
+a recipe that yields one of its own ingredients, an element with no recipe or one that can't be reached from the base
+elements, a name over 14 characters, a description over 64 characters, or a missing icon. Dead-end elements produce a warning.
+
+**Icons:** `gfx/icons/<id>.png` holds final icons. Elements without one use a generated placeholder in `gfx/icons_gen/`.
+After adding elements, run `python tools/gen_icons.py` with Windows Python (needs Pillow), then `make`.
+Adding a final icon removes its placeholder the next time `gen_icons.py` runs.
+
+## Run
+
+Open `Aetherium3DS.3dsx` in Azahar (File → Load File), or copy it to `sdmc:/3ds/` and start it from the Homebrew Launcher.
+
+## Controls
+
+| Input | Action |
+|---|---|
+| Touch: drag from the tray | Pull an element onto the workspace |
+| Touch: tap a tray element | Place it on the workspace |
+| Touch: drag onto another element | Combine them |
+| Touch: drag onto the tray | Remove it from the workspace |
+| Circle Pad / D-pad | Move the cursor |
+| A | Grab or drop at the cursor (A twice on the tray places the element) |
+| B | Cancel a cursor grab |
+| L / R, or tap ‹ › | Change tray page |
+| START | Quit |
+
+## Source modules
+
+| File | Role |
+|---|---|
+| `main.c` | Init and main loop |
+| `game.c` | Discovery state and combine outcomes (plain C, tested) |
+| `workspace.c` | Items on the workspace: add, remove, hit-test, spawn spots (plain C, tested) |
+| `elements.c` + generated `elements_*` | Element database and recipe lookup (plain C, tested) |
+| `play.c` | Bottom screen: tray, drag & drop, cursor, drop resolution |
+| `ui_top.c` | Top screen: progress, discovery panel, messages |
+| `fx.c` | Particle bursts |
+| `gfx.c`, `colors.h`, `layout.h` | Drawing helpers, palette, layout constants |
+
+## Layout
+
+| Path | Contents |
+|---|---|
+| `source/` | C source, listed below |
+| `data/` | Element, category and recipe CSVs |
+| `gfx/` | Icons (`icons/` final, `icons_gen/` placeholders) and the generated `element_icons.t3s` |
+| `tests/` | Host unit tests (`make test`) |
+| `art/` | Style guide and Phase 0 style samples |
+| `tools/` | Python helpers: `gen_elements.py` (data pipeline), `gen_icons.py` (placeholders), `art_explore.py` (style samples), `make_app_icon.py` (48×48 `icon.png`) |

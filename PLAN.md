@@ -1,0 +1,152 @@
+# Aetherium3DS: Project Plan
+
+A 3DS homebrew game where the player combines elements to discover new ones.
+Start with the 4 classical elements and work outward through the natural world.
+
+## Decisions so far
+
+| Area | Decision |
+|---|---|
+| Language / toolchain | C, devkitARM + libctru + citro2d/citro3d (already installed at `C:\msys64\opt\devkitpro`) |
+| Output | `.3dsx` (Homebrew Launcher); `.cia` optional later |
+| Testing | Azahar / Citra emulator on PC |
+| Content | About 100 elements, all hand-made, in a classic natural-world theme |
+| Base elements | Fire, Water, Earth, Air |
+| Controls | Touch drag-and-drop workspace, with buttons as a backup |
+| Art | 32×32 pixel-art icons in **Style A "Crisp Outline"** (chosen in Phase 0; see `art/STYLE_GUIDE.md`) |
+| Features (v1) | Save/load to SD, Encyclopedia, Hint system, Audio (SFX + music) |
+| Not in v1 | Final goal element / completion ending (the completion % counter stays), real-hardware testing |
+
+The genre (combining elements) is common, so the recipe tree, element list, descriptions and art will all
+be written from scratch for Aetherium. Nothing will be copied from existing games of this kind.
+
+---
+
+## Phase 0: Art direction (before any app code)
+
+**Status:** style chosen. **Style A "Crisp Outline"**: flat colour with one shadow tone and one light tone, a 1 px outline in `#181222`,
+and light from the top-left. The rules are in `art/STYLE_GUIDE.md`, the samples in `art/phase0/`, and `tools/art_explore.py` generates them.
+**Icon production:** a generator script (grown from `tools/art_explore.py`) makes a draft Style A icon for every element,
+so the game always has complete art. Key icons (the base elements, and any that don't read well at 1×) are then
+touched up by hand, and a hand-edited PNG always replaces the generated one.
+
+1. Choose 3–4 candidate styles, for example:
+   - Clean outlined pixel art with a limited shared palette (e.g. 16–24 colors)
+   - Soft shaded pixel art with gradients and highlights
+   - Rune/glyph style: an emblem on a colored badge, with a consistent frame
+   - Chunky low-color (8-color) retro style
+2. Make 5 sample icons in each style (for example Fire, Water, Steam, Mud, Life) at 32×32 and at 2× preview.
+3. Show the samples side by side on mock top and bottom screens (400×240 / 320×240) to judge readability at real size.
+4. Pick a style, write a short style guide (palette, outline rules, lighting direction, frame), and decide who makes the
+   icons: a script, you, or a mix.
+
+**Gate:** building starts only after this is agreed.
+
+---
+
+## Architecture
+
+```
+Aetherium3DS/
+├── Makefile                 # devkitPro 3DS template (citro2d, romfs, tex3ds)
+├── icon.png                 # 48×48 SMDH icon
+├── source/
+│   ├── main.c               # init/shutdown, main loop, scene switching
+│   ├── elements.c/.h        # element + recipe tables (generated), lookup
+│   ├── game.c/.h            # discovery state, combine logic, hints
+│   ├── workspace.c/.h       # bottom-screen drag & drop, tray, item placement
+│   ├── ui_top.c/.h          # top screen: discovery panel, counter, encyclopedia view
+│   ├── encyclopedia.c/.h    # browse/sort/filter discovered elements
+│   ├── save.c/.h            # SD save/load
+│   ├── audio.c/.h           # ndsp: SFX + streamed music
+│   └── gfx.c/.h             # sprite sheet loading, text, common draw helpers
+├── gfx/                     # PNG sources → tex3ds sprite sheets (t3s)
+├── romfs/                   # compiled sprite sheets, audio, fonts
+├── data/
+│   ├── elements.csv         # id, name, category, description, icon
+│   └── recipes.csv          # a, b, result
+└── tools/
+    ├── gen_elements.py      # CSV → C tables + icon sheet list; validates the tree (reachability, duplicates, orphans)
+    └── gen_icons.py         # Style A placeholder icons for elements without final art
+```
+
+### Element data
+- Content is written in CSV files that are easy to edit. At build time a Python script turns them into constant C tables, so the game does no parsing at runtime.
+- Recipes are **unordered pairs** (A+B = B+A); self-combinations (Water+Water) are allowed.
+- Lookup: a sorted array of packed `(min(a,b) << 8 | max(a,b))` keys with binary search. That is fast and small for about 100 elements.
+- The validator fails the build if any element can't be reached from the 4 base elements, if a pair maps to two results,
+  if a recipe has no result, or if any ID or icon is missing.
+- Optional: "terminal" elements, which can't be combined further, are marked so the UI can grey them out.
+
+### Screens
+- **Bottom (320×240, touch):** the workspace. A scrolling tray of discovered elements runs along the bottom; drag one onto
+  the canvas, then drop it on another element to combine. There is a trash zone, and a "clear workspace" button.
+- **Top (400×240):** the last discovery shown large (icon, name, description), discovery counter "37 / 100".
+  When the Encyclopedia is open, its detail view appears here.
+- **Buttons:** D-pad/Circle Pad moves a cursor over the tray and workspace, A picks up and drops, B cancels, X opens the Encyclopedia,
+  Y uses a hint, L/R scroll the tray pages, START opens the menu or saves and quits.
+
+### Combine flow
+1. Drop A onto B, then look up the pair.
+2. **New result:** both items merge into the result with a burst effect and a sound, the top screen celebrates it, the element is
+   added to the tray, and the game autosaves.
+3. **Known result:** the items merge without the celebration.
+4. **No recipe:** a short shake and a "fizzle" sound, and the items stay where they are.
+
+### Save system
+- File: `sdmc:/3ds/Aetherium3DS/save.dat`
+- Format: magic + version + discovery bitset + hint state + settings (volume) + CRC32.
+- Writes go to a temp file that is then renamed, so a crash can't corrupt the save. The game autosaves on every new discovery and on exit.
+- A missing or corrupt file starts a new game, with the bad file kept as `save.bak`.
+
+### Hint system
+- Each hint shows one element you can make right now (both ingredients already discovered).
+  The first use shows the result's name and one ingredient; a second use on the same hint shows the full recipe.
+- Hints are earned: 1 per 5 new discoveries, plus 1 per 5 minutes of play time (capped at 3 banked).
+  The numbers can be tuned.
+
+### Encyclopedia
+- A grid of discovered elements, with undiscovered ones shown as "?" silhouettes so players see how many are left.
+- Sort by discovery order, name, or category.
+- The detail view on the top screen shows the icon, name, description, the recipes that make it, and what it is used in
+  (only combinations the player has already found).
+
+### Audio
+- `ndsp` with SFX as raw PCM/WAV in romfs (pick up, drop, combine, discovery, fizzle, UI click).
+- Music: one or two looping ambient tracks streamed from romfs (OGG via tremor/libvorbisidec, if it is in the toolchain).
+  Otherwise uncompressed PCM.
+- Separate volume settings for music and SFX, stored in the save.
+- Azahar emulates the DSP, so audio can be tested there without anything extra. (On real hardware, `ndsp` needs a dumped `dspfirm.cdc`; this matters only if we test on a 3DS later.)
+
+---
+
+## Milestones
+
+| # | Milestone | Done when |
+|---|---|---|
+| 0 | **Art direction** ✅ | Style chosen, style guide written, sample icons approved |
+| 1 | **Skeleton** ✅ | Makefile, citro2d init, both screens render, `.3dsx` boots in Azahar, sprite sheet + text drawing work |
+| 2 | **Data pipeline** ✅ | CSV → C generator + validator; first ~30 elements and recipes; recipe lookup has unit checks |
+| 3 | **Core loop** ✅ | Tray, drag & drop, combining, discovery feedback on the top screen, button controls |
+| 4 | **Persistence** | SD save/load, autosave, corruption handling, new game / reset in the menu |
+| 5 | **Encyclopedia + hints** | Grid, sort, detail view, hint earning and display |
+| 6 | **Audio** | SFX for every interaction, music loop, volume settings |
+| 7 | **Content complete** | All ~100 elements, recipes, descriptions and icons; tree validated and play-tested for pacing |
+| 8 | **Polish & release** | Title screen, particles and animations, SMDH icon/banner, README, optional `.cia` build |
+
+## Content plan (about 100 elements, natural world)
+
+The tree is built in tiers so discoveries keep coming at a steady pace:
+- **Tier 0 (4):** Fire, Water, Earth, Air
+- **Tier 1 (~12):** first reactions: steam, mud, lava, dust, energy, rain, pressure…
+- **Tier 2 (~25):** landscape and weather: stone, sand, sea, cloud, storm, volcano, swamp…
+- **Tier 3 (~30):** life and the seasons: plant, seed, tree, algae, ice, snow, insect, fish, bird…
+- **Tier 4 (~30):** the living world and early people: forest, animal, human, tools, farming, village…
+
+Pacing aims: each tier unlocks the next before the player runs out of combinations to try; every element has at least one
+recipe; most elements are used in at least one later recipe; and about 2–3 elements are newly reachable at any time.
+
+## Still to decide
+- Music: compose, license (e.g. CC0), or generate simple chiptune loops
+- Whether to add a final goal or ending element after v1
+- Language support (English only for v1?)

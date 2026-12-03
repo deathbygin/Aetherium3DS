@@ -1,0 +1,148 @@
+// Host-side unit tests for discovery state (game.c) and the workspace (workspace.c).
+#include <stdio.h>
+
+#include "game.h"
+#include "workspace.h"
+
+static int s_failures = 0;
+static int s_checks = 0;
+
+#define CHECK(cond, ...)                                              \
+    do {                                                              \
+        s_checks++;                                                   \
+        if (!(cond)) {                                                \
+            s_failures++;                                             \
+            printf("FAIL %s:%d: %s -- ", __FILE__, __LINE__, #cond);  \
+            printf(__VA_ARGS__);                                      \
+            printf("\n");                                             \
+        }                                                             \
+    } while (0)
+
+static void test_new_game(void)
+{
+    GameState g;
+    game_new(&g);
+    CHECK(g.count == BASE_ELEMENT_COUNT, "count %d", g.count);
+    for (int i = 0; i < g.count; i++)
+        CHECK(g_elements[g.order[i]].flags & ELEMENT_BASE, "order[%d] not base", i);
+    CHECK(game_has(&g, EL_FIRE) && game_has(&g, EL_WATER) && game_has(&g, EL_EARTH) && game_has(&g, EL_AIR), "bases");
+    CHECK(!game_has(&g, EL_STEAM), "steam not yet");
+    CHECK(!game_has(&g, ELEMENT_NONE), "NONE never discovered");
+    CHECK(!game_complete(&g), "not complete");
+}
+
+static void test_combine(void)
+{
+    GameState g;
+    game_new(&g);
+    ElementId r;
+
+    CHECK(game_combine(&g, EL_FIRE, EL_FIRE, &r) == COMBINE_NOTHING && r == ELEMENT_NONE, "fire+fire");
+    CHECK(g.count == BASE_ELEMENT_COUNT, "nothing added");
+
+    CHECK(game_combine(&g, EL_WATER, EL_FIRE, &r) == COMBINE_NEW && r == EL_STEAM, "water+fire new");
+    CHECK(game_has(&g, EL_STEAM), "steam discovered");
+    CHECK(g.order[g.count - 1] == EL_STEAM, "steam appended");
+    CHECK(game_order_index(&g, EL_STEAM) == BASE_ELEMENT_COUNT, "steam index");
+
+    int before = g.count;
+    CHECK(game_combine(&g, EL_FIRE, EL_WATER, &r) == COMBINE_KNOWN && r == EL_STEAM, "fire+water known");
+    CHECK(g.count == before, "no duplicate in order");
+    CHECK(game_combine(&g, EL_FIRE, EL_WATER, NULL) == COMBINE_KNOWN, "NULL result ok");
+    CHECK(game_order_index(&g, EL_LIFE) == -1, "life not in order");
+}
+
+static void test_complete_by_brute_force(void)
+{
+    // Keep combining every known pair until nothing new appears: must reach everything.
+    GameState g;
+    game_new(&g);
+    bool grew = true;
+    while (grew) {
+        grew = false;
+        for (int i = 0; i < g.count; i++)
+            for (int j = i; j < g.count; j++)
+                if (game_combine(&g, g.order[i], g.order[j], NULL) == COMBINE_NEW)
+                    grew = true;
+    }
+    CHECK(game_complete(&g), "reached %d of %d", g.count, ELEMENT_COUNT);
+    for (ElementId e = 0; e < ELEMENT_COUNT; e++)
+        CHECK(game_order_index(&g, e) >= 0, "%s missing from order", g_elements[e].id);
+}
+
+static void test_workspace_add_remove(void)
+{
+    Workspace ws;
+    ws_clear(&ws);
+    CHECK(ws_add(&ws, EL_FIRE, 10, 10) == 0, "first index");
+    CHECK(ws_add(&ws, EL_WATER, 50, 10) == 1, "second index");
+    CHECK(ws_add(&ws, EL_EARTH, 90, 10) == 2, "third index");
+    ws_remove(&ws, 1);
+    CHECK(ws.count == 2 && ws.items[0].el == EL_FIRE && ws.items[1].el == EL_EARTH, "order kept");
+    ws_remove(&ws, 5);
+    ws_remove(&ws, -1);
+    CHECK(ws.count == 2, "bad index ignored");
+    CHECK(ws_add(&ws, ELEMENT_NONE, 0, 0) == -1, "invalid element rejected");
+
+    ws_clear(&ws);
+    for (int i = 0; i < WS_MAX_ITEMS; i++)
+        CHECK(ws_add(&ws, EL_FIRE, 0, 0) == i, "fill %d", i);
+    CHECK(ws_add(&ws, EL_FIRE, 0, 0) == -1, "full");
+}
+
+static void test_workspace_clamp_and_hit(void)
+{
+    Workspace ws;
+    ws_clear(&ws);
+    int i = ws_add(&ws, EL_FIRE, -50, 999);
+    CHECK(ws.items[i].x == WS_MIN_X && ws.items[i].y == WS_MAX_Y, "clamped to %.0f,%.0f", ws.items[i].x, ws.items[i].y);
+
+    ws_clear(&ws);
+    ws_add(&ws, EL_FIRE, 100, 100);
+    ws_add(&ws, EL_WATER, 110, 100);  // overlaps, on top
+    CHECK(ws_item_at(&ws, 115, 110) == 1, "topmost wins");
+    CHECK(ws_item_at(&ws, 101, 110) == 0, "only bottom item here");
+    CHECK(ws_item_at(&ws, 160, 110) == -1, "miss to the right");
+    CHECK(ws_item_at(&ws, 99, 99) == 0, "hit margin");
+}
+
+static void test_workspace_spawn(void)
+{
+    Workspace ws;
+    ws_clear(&ws);
+    float x, y;
+    int placed = 0;
+    while (ws_find_free_spot(&ws, &x, &y)) {
+        CHECK(x >= WS_MIN_X && x <= WS_MAX_X && y >= WS_MIN_Y && y <= WS_MAX_Y, "spot in bounds");
+        CHECK(ws_item_at(&ws, x + 16, y + 16) == -1, "spot is free");
+        if (ws_add(&ws, EL_FIRE, x, y) < 0)
+            break;
+        placed++;
+    }
+    CHECK(placed >= 12, "only %d spawn spots", placed);
+}
+
+static void test_workspace_anim(void)
+{
+    Workspace ws;
+    ws_clear(&ws);
+    int i = ws_add(&ws, EL_FIRE, 0, 0);
+    ws.items[i].shake = 0.3f;
+    ws.items[i].pop = 1.0f;
+    for (int f = 0; f < 60; f++)
+        ws_update(&ws, 1.0f / 60);
+    CHECK(ws.items[i].shake == 0 && ws.items[i].pop == 0, "animations finish");
+}
+
+int main(void)
+{
+    test_new_game();
+    test_combine();
+    test_complete_by_brute_force();
+    test_workspace_add_remove();
+    test_workspace_clamp_and_hit();
+    test_workspace_spawn();
+    test_workspace_anim();
+    printf("%s: %d checks, %d failed (game + workspace)\n", s_failures ? "FAILED" : "OK", s_checks, s_failures);
+    return s_failures ? 1 : 0;
+}

@@ -1,0 +1,31 @@
+id,name,category,base,description
+fire,Fire,fire,1,"Hot, bright and always hungry."
+water,Water,water,1,"Wet, and proud of it."
+earth,Earth,earth,1,"Solid ground. Mostly."
+air,Air,air,1,"Everywhere, yet hard to see."
+steam,Steam,air,0,Water that got too hot and floated away.
+mud,Mud,earth,0,Earth that gave up on staying dry.
+lava,Lava,fire,0,Rock with a terrible temper.
+dust,Dust,earth,0,"Earth, carried off by the wind."
+energy,Energy,fire,0,"Restless power, looking for somewhere to go."
+mist,Mist,water,0,A cloud that lost its way and settled low.
+stone,Stone,material,0,Lava that finally cooled down.
+sand,Sand,earth,0,"Stone, worn down one grain at a time."
+cloud,Cloud,weather,0,Steam that made it all the way up.
+rain,Rain,weather,0,Clouds giving back what they borrowed.
+sea,Sea,water,0,So much water it needed a new name.
+pressure,Pressure,air,0,"Air, squeezed until it pushes back."
+volcano,Volcano,fire,0,A mountain with lava for a heart.
+glass,Glass,material,0,Sand that went through fire and came out clear.
+lightning,Lightning,weather,0,"A cloud's sudden, bright idea."
+storm,Storm,weather,0,"Clouds under pressure, ready to burst."
+swamp,Swamp,water,0,"Mud and mist, warm and teeming."
+clay,Clay,earth,0,"Mud and sand, ready to be shaped."
+brick,Brick,material,0,Clay that stood in the fire and held.
+life,Life,life,0,"In the swamp, a spark becomes a heartbeat."
+plant,Plant,life,0,Life that put down roots.
+seed,Seed,life,0,"A whole plant, folded very small."
+wave,Wave,water,0,"The sea, pushed along by the wind."
+metal,Metal,material,0,Bright stuff that was hiding inside stone.
+ash,Ash,fire,0,What a plant leaves behind after the fire.
+geyser,Geyser,water,0,Steam bursting up out of the ground.
