@@ -46,9 +46,12 @@ Game content lives in `data/`:
 a recipe that yields one of its own ingredients, an element with no recipe or one that can't be reached from the base
 elements, a name over 14 characters, a description over 64 characters, or a missing icon. Dead-end elements produce a warning.
 
-**Icons:** `gfx/icons/<id>.png` holds final icons. Elements without one use a generated placeholder in `gfx/icons_gen/`.
-After adding elements, run `python tools/gen_icons.py` with Windows Python (needs Pillow), then `make`.
-Adding a final icon removes its placeholder the next time `gen_icons.py` runs.
+**Icons:** every element has a drawn Style A icon. Most are designed in code in `tools/icon_art.py` (shapes and
+colours, rendered by `tools/icon_lib.py`) and written to `gfx/icons_gen/`. A hand-made `gfx/icons/<id>.png` always
+wins (Fire, Water, Steam and Life are hand-finished). After adding or changing an element, add its design to
+`icon_art.py`, run `python tools/gen_icons.py` with Windows Python (needs Pillow + numpy), then `make`.
+`gen_icons.py` also writes `art/icons_preview.png`, a sheet of every icon at 3× and 1× for review.
+There are no letter placeholders: an element without a design or a final icon fails the build.
 
 ## Run
 
@@ -104,4 +107,4 @@ Progress is saved automatically to `sdmc:/3ds/Aetherium3DS/save.dat`. In Azahar,
 | `gfx/` | Icons (`icons/` final, `icons_gen/` placeholders) and the generated `element_icons.t3s` |
 | `tests/` | Host unit tests (`make test`) |
 | `art/` | Style guide and Phase 0 style samples |
-| `tools/` | Python helpers: `gen_elements.py` (data pipeline), `gen_icons.py` (placeholders), `art_explore.py` (style samples), `make_app_icon.py` (48×48 `icon.png`), `gen_audio.py` (sounds and music) |
+| `tools/` | Python helpers: `gen_elements.py` (data pipeline), `gen_icons.py` + `icon_lib.py` + `icon_art.py` (icons), `art_explore.py` (style samples), `make_app_icon.py` (48×48 `icon.png`), `gen_audio.py` (sounds and music) |

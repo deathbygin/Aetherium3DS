@@ -9,6 +9,9 @@ const CategoryInfo g_categories[CATEGORY_COUNT] = {
     { "weather", "Weather", 0x6F7FB8 },
     { "material", "Material", 0x8C8C9C },
     { "life", "Life", 0x3F9A3A },
+    { "sky", "Sky", 0xE8B830 },
+    { "animal", "Animal", 0xD9863A },
+    { "people", "People", 0xB07ACF },
 };
 
 const ElementInfo g_elements[ELEMENT_COUNT] = {
@@ -19,29 +22,99 @@ const ElementInfo g_elements[ELEMENT_COUNT] = {
     { "steam", "Steam", "Water that got too hot and floated away.", CAT_AIR, 0 },
     { "mud", "Mud", "Earth that gave up on staying dry.", CAT_EARTH, 0 },
     { "lava", "Lava", "Rock with a terrible temper.", CAT_FIRE, 0 },
-    { "dust", "Dust", "Earth, carried off by the wind.", CAT_EARTH, ELEMENT_TERMINAL },
+    { "dust", "Dust", "Earth, carried off by the wind.", CAT_EARTH, 0 },
     { "energy", "Energy", "Restless power, looking for somewhere to go.", CAT_FIRE, 0 },
     { "mist", "Mist", "A cloud that lost its way and settled low.", CAT_WATER, 0 },
     { "stone", "Stone", "Lava that finally cooled down.", CAT_MATERIAL, 0 },
     { "sand", "Sand", "Stone, worn down one grain at a time.", CAT_EARTH, 0 },
     { "cloud", "Cloud", "Steam that made it all the way up.", CAT_WEATHER, 0 },
-    { "rain", "Rain", "Clouds giving back what they borrowed.", CAT_WEATHER, ELEMENT_TERMINAL },
+    { "rain", "Rain", "Clouds giving back what they borrowed.", CAT_WEATHER, 0 },
     { "sea", "Sea", "So much water it needed a new name.", CAT_WATER, 0 },
     { "pressure", "Pressure", "Air, squeezed until it pushes back.", CAT_AIR, 0 },
-    { "volcano", "Volcano", "A mountain with lava for a heart.", CAT_FIRE, ELEMENT_TERMINAL },
-    { "glass", "Glass", "Sand that went through fire and came out clear.", CAT_MATERIAL, ELEMENT_TERMINAL },
+    { "volcano", "Volcano", "A mountain with lava for a heart.", CAT_FIRE, 0 },
+    { "glass", "Glass", "Sand that went through fire and came out clear.", CAT_MATERIAL, 0 },
     { "lightning", "Lightning", "A cloud's sudden, bright idea.", CAT_WEATHER, 0 },
-    { "storm", "Storm", "Clouds under pressure, ready to burst.", CAT_WEATHER, ELEMENT_TERMINAL },
+    { "storm", "Storm", "Clouds under pressure, ready to burst.", CAT_WEATHER, 0 },
     { "swamp", "Swamp", "Mud and mist, warm and teeming.", CAT_WATER, 0 },
     { "clay", "Clay", "Mud and sand, ready to be shaped.", CAT_EARTH, 0 },
-    { "brick", "Brick", "Clay that stood in the fire and held.", CAT_MATERIAL, ELEMENT_TERMINAL },
+    { "brick", "Brick", "Clay that stood in the fire and held.", CAT_MATERIAL, 0 },
     { "life", "Life", "In the swamp, a spark becomes a heartbeat.", CAT_LIFE, 0 },
     { "plant", "Plant", "Life that put down roots.", CAT_LIFE, 0 },
-    { "seed", "Seed", "A whole plant, folded very small.", CAT_LIFE, ELEMENT_TERMINAL },
+    { "seed", "Seed", "A whole plant, folded very small.", CAT_LIFE, 0 },
     { "wave", "Wave", "The sea, pushed along by the wind.", CAT_WATER, 0 },
-    { "metal", "Metal", "Bright stuff that was hiding inside stone.", CAT_MATERIAL, ELEMENT_TERMINAL },
-    { "ash", "Ash", "What a plant leaves behind after the fire.", CAT_FIRE, ELEMENT_TERMINAL },
+    { "metal", "Metal", "Bright stuff that was hiding inside stone.", CAT_MATERIAL, 0 },
+    { "ash", "Ash", "What a plant leaves behind after the fire.", CAT_FIRE, 0 },
     { "geyser", "Geyser", "Steam bursting up out of the ground.", CAT_WATER, ELEMENT_TERMINAL },
+    { "wind", "Wind", "Air in a hurry to be somewhere else.", CAT_AIR, 0 },
+    { "puddle", "Puddle", "A very small sea with very big dreams.", CAT_WATER, 0 },
+    { "mountain", "Mountain", "Stone stacked on stone, reaching for the sky.", CAT_EARTH, 0 },
+    { "sky", "Sky", "The roof over everything, painted blue.", CAT_AIR, 0 },
+    { "sun", "Sun", "A fire so big it lights the whole sky.", CAT_SKY, 0 },
+    { "moon", "Moon", "A pale stone that rides the night sky.", CAT_SKY, 0 },
+    { "star", "Star", "Grains of light scattered across the dark.", CAT_SKY, 0 },
+    { "rainbow", "Rainbow", "Sunlight caught in the rain, split into colours.", CAT_WEATHER, 0 },
+    { "cold", "Cold", "The thin, sharp air of high places.", CAT_AIR, 0 },
+    { "snow", "Snow", "Rain that slowed down to enjoy the view.", CAT_WEATHER, 0 },
+    { "ice", "Ice", "Water holding perfectly still.", CAT_WATER, 0 },
+    { "tornado", "Tornado", "A storm that learned to spin.", CAT_WEATHER, ELEMENT_TERMINAL },
+    { "river", "River", "Water finding its way down the mountain.", CAT_WATER, 0 },
+    { "lake", "Lake", "A river that decided to stay.", CAT_WATER, 0 },
+    { "waterfall", "Waterfall", "A river that ran out of ground.", CAT_WATER, ELEMENT_TERMINAL },
+    { "beach", "Beach", "Where the sand meets the sea and they argue.", CAT_EARTH, 0 },
+    { "desert", "Desert", "Sand as far as the eye can see.", CAT_EARTH, 0 },
+    { "oasis", "Oasis", "Water in the desert. Everyone stops here.", CAT_LIFE, ELEMENT_TERMINAL },
+    { "earthquake", "Earthquake", "The ground, shrugging.", CAT_EARTH, 0 },
+    { "cave", "Cave", "A hollow in the mountain, cool and dark.", CAT_EARTH, 0 },
+    { "island", "Island", "A volcano's peak, poking out of the sea.", CAT_EARTH, ELEMENT_TERMINAL },
+    { "hot_spring", "Hot Spring", "Water warmed from below by the earth's fire.", CAT_WATER, ELEMENT_TERMINAL },
+    { "tide", "Tide", "The sea, gently tugged by the moon.", CAT_WATER, ELEMENT_TERMINAL },
+    { "salt", "Salt", "What the sea leaves behind in the sun.", CAT_MATERIAL, ELEMENT_TERMINAL },
+    { "smoke", "Smoke", "Ash on the wind, drifting up.", CAT_AIR, 0 },
+    { "obsidian", "Obsidian", "Lava that cooled too fast to turn to stone.", CAT_MATERIAL, ELEMENT_TERMINAL },
+    { "crystal", "Crystal", "Glass grown slowly in the dark earth.", CAT_MATERIAL, 0 },
+    { "glacier", "Glacier", "A river of ice, in no rush at all.", CAT_WATER, 0 },
+    { "iceberg", "Iceberg", "Ice that went out to sea. Mostly hidden.", CAT_WATER, ELEMENT_TERMINAL },
+    { "blizzard", "Blizzard", "Snow with a terrible temper.", CAT_WEATHER, ELEMENT_TERMINAL },
+    { "eclipse", "Eclipse", "The moon, standing in the sun's way.", CAT_SKY, ELEMENT_TERMINAL },
+    { "meteor", "Meteor", "A star that fell, burning all the way.", CAT_SKY, ELEMENT_TERMINAL },
+    { "tree", "Tree", "A seed with a great deal of patience.", CAT_LIFE, 0 },
+    { "grass", "Grass", "Small plants, side by side, everywhere.", CAT_LIFE, 0 },
+    { "flower", "Flower", "A plant dressed up for the sun.", CAT_LIFE, 0 },
+    { "moss", "Moss", "A soft green coat for cold stones.", CAT_LIFE, 0 },
+    { "algae", "Algae", "Tiny plants that drift in the sea.", CAT_LIFE, 0 },
+    { "cactus", "Cactus", "A plant that learned to live without rain.", CAT_LIFE, ELEMENT_TERMINAL },
+    { "mushroom", "Mushroom", "It grows in the damp and dark, and likes it.", CAT_LIFE, ELEMENT_TERMINAL },
+    { "forest", "Forest", "Trees, as far as you can wander.", CAT_LIFE, 0 },
+    { "fruit", "Fruit", "A tree's sweet way of sharing its seeds.", CAT_LIFE, 0 },
+    { "coral", "Coral", "Stone gardens built by the sea.", CAT_LIFE, ELEMENT_TERMINAL },
+    { "insect", "Insect", "Small life, many legs, many more of them.", CAT_ANIMAL, 0 },
+    { "worm", "Worm", "Life that tunnels through the mud.", CAT_ANIMAL, ELEMENT_TERMINAL },
+    { "fish", "Fish", "Life that never left the water.", CAT_ANIMAL, 0 },
+    { "egg", "Egg", "Life, wrapped up safe in a shell.", CAT_ANIMAL, 0 },
+    { "bird", "Bird", "Life that hatched and took to the air.", CAT_ANIMAL, 0 },
+    { "lizard", "Lizard", "Basks on warm sand, scaly and still.", CAT_ANIMAL, ELEMENT_TERMINAL },
+    { "turtle", "Turtle", "Carries its home on its back to the beach.", CAT_ANIMAL, ELEMENT_TERMINAL },
+    { "frog", "Frog", "Half fish, half hop.", CAT_ANIMAL, ELEMENT_TERMINAL },
+    { "bee", "Bee", "A busy insect that visits every flower.", CAT_ANIMAL, ELEMENT_TERMINAL },
+    { "butterfly", "Butterfly", "An insect wearing a rainbow.", CAT_ANIMAL, ELEMENT_TERMINAL },
+    { "animal", "Animal", "Life that wanders the forest on four legs.", CAT_ANIMAL, 0 },
+    { "whale", "Whale", "The largest animal, singing in the sea.", CAT_ANIMAL, ELEMENT_TERMINAL },
+    { "human", "Human", "Shaped from clay, given life. Very curious.", CAT_PEOPLE, 0 },
+    { "coal", "Coal", "Old ash, pressed dark and hard.", CAT_MATERIAL, 0 },
+    { "diamond", "Diamond", "Coal under so much pressure it shines.", CAT_MATERIAL, ELEMENT_TERMINAL },
+    { "tool", "Tool", "Metal in clever hands.", CAT_PEOPLE, 0 },
+    { "wood", "Wood", "A tree, cut down to a useful size.", CAT_MATERIAL, 0 },
+    { "campfire", "Campfire", "Fire that sits still and keeps you warm.", CAT_FIRE, 0 },
+    { "pottery", "Pottery", "Clay shaped into something useful.", CAT_PEOPLE, ELEMENT_TERMINAL },
+    { "wheel", "Wheel", "A stone that learned to roll.", CAT_PEOPLE, ELEMENT_TERMINAL },
+    { "house", "House", "Brick walls and a wooden roof. Home.", CAT_PEOPLE, 0 },
+    { "boat", "Boat", "Wood that floats, going somewhere.", CAT_PEOPLE, ELEMENT_TERMINAL },
+    { "farm", "Farm", "Seeds planted in rows, on purpose.", CAT_PEOPLE, 0 },
+    { "wheat", "Wheat", "Grass that the farm made golden.", CAT_LIFE, 0 },
+    { "bread", "Bread", "Wheat that met the fire and became dinner.", CAT_PEOPLE, ELEMENT_TERMINAL },
+    { "window", "Window", "Glass in a house, to let the sun in.", CAT_PEOPLE, ELEMENT_TERMINAL },
+    { "village", "Village", "Houses that decided to be neighbours.", CAT_PEOPLE, 0 },
+    { "city", "City", "A village that never stopped growing.", CAT_PEOPLE, ELEMENT_TERMINAL },
 };
 
 // Sorted by key = (min(a,b) << 16) | max(a,b) for binary search.
@@ -53,25 +126,127 @@ const RecipeEntry g_recipes[RECIPE_COUNT] = {
     { 0x0000000Bu, EL_GLASS }, // fire + sand
     { 0x00000015u, EL_BRICK }, // fire + clay
     { 0x00000018u, EL_ASH }, // fire + plant
+    { 0x00000021u, EL_SUN }, // fire + sky
+    { 0x00000024u, EL_METEOR }, // fire + star
+    { 0x00000058u, EL_CAMPFIRE }, // fire + wood
+    { 0x0000005Fu, EL_BREAD }, // fire + wheat
     { 0x00010001u, EL_SEA }, // water + water
     { 0x00010002u, EL_MUD }, // water + earth
     { 0x00010003u, EL_MIST }, // water + air
     { 0x00010006u, EL_STONE }, // water + lava
     { 0x0001000Cu, EL_RAIN }, // water + cloud
+    { 0x00010010u, EL_HOT_SPRING }, // water + volcano
+    { 0x00010017u, EL_FISH }, // water + life
+    { 0x00010020u, EL_RIVER }, // water + mountain
+    { 0x00010026u, EL_ICE }, // water + cold
+    { 0x0001002Eu, EL_OASIS }, // water + desert
     { 0x00020003u, EL_DUST }, // earth + air
     { 0x00020004u, EL_GEYSER }, // earth + steam
     { 0x00020006u, EL_VOLCANO }, // earth + lava
+    { 0x00020008u, EL_EARTHQUAKE }, // earth + energy
+    { 0x0002000Du, EL_PUDDLE }, // earth + rain
     { 0x0002000Fu, EL_STONE }, // earth + pressure
+    { 0x00020011u, EL_CRYSTAL }, // earth + glass
     { 0x00020017u, EL_PLANT }, // earth + life
+    { 0x00020019u, EL_TREE }, // earth + seed
+    { 0x0002002Au, EL_LAKE }, // earth + river
+    { 0x00020030u, EL_MOUNTAIN }, // earth + earthquake
+    { 0x00020046u, EL_SEED }, // earth + fruit
     { 0x00030003u, EL_PRESSURE }, // air + air
     { 0x00030004u, EL_CLOUD }, // air + steam
+    { 0x00030009u, EL_CLOUD }, // air + mist
     { 0x0003000Au, EL_SAND }, // air + stone
+    { 0x0003000Bu, EL_DUST }, // air + sand
+    { 0x0003000Cu, EL_SKY }, // air + cloud
     { 0x0003000Eu, EL_WAVE }, // air + sea
+    { 0x0003000Fu, EL_WIND }, // air + pressure
+    { 0x0003001Cu, EL_SMOKE }, // air + ash
+    { 0x00030020u, EL_COLD }, // air + mountain
+    { 0x0003004Bu, EL_BIRD }, // air + egg
+    { 0x00030059u, EL_SMOKE }, // air + campfire
     { 0x00050009u, EL_SWAMP }, // mud + mist
     { 0x0005000Bu, EL_CLAY }, // mud + sand
+    { 0x00050017u, EL_WORM }, // mud + life
+    { 0x00060020u, EL_VOLCANO }, // lava + mountain
+    { 0x00060026u, EL_OBSIDIAN }, // lava + cold
+    { 0x00070017u, EL_INSECT }, // dust + life
     { 0x0008000Cu, EL_LIGHTNING }, // energy + cloud
+    { 0x0008000Eu, EL_LIFE }, // energy + sea
+    { 0x000A000Au, EL_MOUNTAIN }, // stone + stone
+    { 0x000A0017u, EL_EGG }, // stone + life
+    { 0x000A0018u, EL_MOSS }, // stone + plant
     { 0x000A001Au, EL_SAND }, // stone + wave
+    { 0x000A0021u, EL_MOON }, // stone + sky
+    { 0x000A0024u, EL_METEOR }, // stone + star
+    { 0x000A0042u, EL_CORAL }, // stone + algae
+    { 0x000A0054u, EL_TOOL }, // stone + human
+    { 0x000A0057u, EL_WHEEL }, // stone + tool
+    { 0x000B000Bu, EL_DESERT }, // sand + sand
+    { 0x000B000Eu, EL_BEACH }, // sand + sea
+    { 0x000B0021u, EL_STAR }, // sand + sky
+    { 0x000B0022u, EL_DESERT }, // sand + sun
+    { 0x000B004Bu, EL_LIZARD }, // sand + egg
     { 0x000C000Fu, EL_STORM }, // cloud + pressure
+    { 0x000C0026u, EL_SNOW }, // cloud + cold
+    { 0x000D0018u, EL_GRASS }, // rain + plant
+    { 0x000D0022u, EL_RAINBOW }, // rain + sun
+    { 0x000D0026u, EL_SNOW }, // rain + cold
+    { 0x000E0010u, EL_ISLAND }, // sea + volcano
+    { 0x000E0017u, EL_FISH }, // sea + life
+    { 0x000E0018u, EL_ALGAE }, // sea + plant
+    { 0x000E001Eu, EL_WAVE }, // sea + wind
+    { 0x000E0022u, EL_SALT }, // sea + sun
+    { 0x000E0023u, EL_TIDE }, // sea + moon
+    { 0x000E0028u, EL_ICEBERG }, // sea + ice
+    { 0x000E0052u, EL_WHALE }, // sea + animal
+    { 0x000E0058u, EL_BOAT }, // sea + wood
+    { 0x000F001Cu, EL_COAL }, // pressure + ash
+    { 0x000F0055u, EL_DIAMOND }, // pressure + coal
+    { 0x000F0058u, EL_COAL }, // pressure + wood
+    { 0x0011005Cu, EL_WINDOW }, // glass + house
     { 0x00120014u, EL_LIFE }, // lightning + swamp
+    { 0x0013001Eu, EL_TORNADO }, // storm + wind
+    { 0x00130027u, EL_BLIZZARD }, // storm + snow
+    { 0x00140018u, EL_MUSHROOM }, // swamp + plant
+    { 0x0014004Au, EL_FROG }, // swamp + fish
+    { 0x00150017u, EL_HUMAN }, // clay + life
+    { 0x00150057u, EL_POTTERY }, // clay + tool
+    { 0x00160058u, EL_HOUSE }, // brick + wood
+    { 0x00170021u, EL_BIRD }, // life + sky
+    { 0x0017003Fu, EL_ANIMAL }, // life + grass
+    { 0x00170045u, EL_ANIMAL }, // life + forest
     { 0x00180018u, EL_SEED }, // plant + plant
+    { 0x00180022u, EL_FLOWER }, // plant + sun
+    { 0x0018002Bu, EL_ALGAE }, // plant + lake
+    { 0x0018002Eu, EL_CACTUS }, // plant + desert
+    { 0x00180031u, EL_MUSHROOM }, // plant + cave
+    { 0x00190054u, EL_FARM }, // seed + human
+    { 0x001B0054u, EL_TOOL }, // metal + human
+    { 0x001B0062u, EL_CITY }, // metal + village
+    { 0x001E001Eu, EL_TORNADO }, // wind + wind
+    { 0x001E0027u, EL_BLIZZARD }, // wind + snow
+    { 0x001F001Fu, EL_LAKE }, // puddle + puddle
+    { 0x001F0026u, EL_ICE }, // puddle + cold
+    { 0x00200028u, EL_GLACIER }, // mountain + ice
+    { 0x0020002Au, EL_WATERFALL }, // mountain + river
+    { 0x00200030u, EL_CAVE }, // mountain + earthquake
+    { 0x00200036u, EL_VOLCANO }, // mountain + smoke
+    { 0x00220023u, EL_ECLIPSE }, // sun + moon
+    { 0x00220038u, EL_RAINBOW }, // sun + crystal
+    { 0x00220039u, EL_RIVER }, // sun + glacier
+    { 0x0022003Eu, EL_FRUIT }, // sun + tree
+    { 0x00250048u, EL_BUTTERFLY }, // rainbow + insect
+    { 0x0026002Bu, EL_ICE }, // cold + lake
+    { 0x002A0058u, EL_BOAT }, // river + wood
+    { 0x002D004Bu, EL_TURTLE }, // beach + egg
+    { 0x00310054u, EL_HOUSE }, // cave + human
+    { 0x003E003Eu, EL_FOREST }, // tree + tree
+    { 0x003E0040u, EL_FRUIT }, // tree + flower
+    { 0x003E0041u, EL_FOREST }, // tree + moss
+    { 0x003E0057u, EL_WOOD }, // tree + tool
+    { 0x003F005Eu, EL_WHEAT }, // grass + farm
+    { 0x00400048u, EL_BEE }, // flower + insect
+    { 0x004C004Cu, EL_EGG }, // bird + bird
+    { 0x005C005Cu, EL_VILLAGE }, // house + house
+    { 0x00620062u, EL_CITY }, // village + village
 };

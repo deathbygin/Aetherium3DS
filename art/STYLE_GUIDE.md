@@ -12,7 +12,10 @@ Chosen in Phase 0. The reference icons are in `art/phase0/style_A_crisp_outline/
 
 ## Shapes
 - Use simple, bold silhouettes that can be recognised from their outline alone.
-- Make each icon from 1–3 parts at most, for example a flame with an inner flame and a core, or a sprout with soil.
+- Make each icon from as few parts as it needs (usually 1–3, at most about 5 for scenes like Village), for example
+  a flame with an inner flame and a core, or a sprout with soil.
+- **Show the thing itself.** No letters, numbers or abstract badges: Earth is a chunk of dirt, Cold is a
+  thermometer, Pressure is a gauge. If the thing is abstract, pick an object that everyone links to it.
 - Lines are at least 2 px thick. A 1 px detail is allowed only inside a shape, never as a separate line.
 - There are no outlines between internal parts: colour and value separate them.
 
@@ -50,6 +53,8 @@ Chosen in Phase 0. The reference icons are in `art/phase0/style_A_crisp_outline/
 Add a category's colours here before using them in an icon.
 
 ## Files
+- Icons are designed in code in `tools/icon_art.py` and rendered by `tools/icon_lib.py` (`python tools/gen_icons.py`);
+  `art/icons_preview.png` shows the whole set.
 - Name each icon after its element ID, in lowercase snake_case: `gfx/icons/<element_id>.png`, for example `hot_spring.png`.
 - At build time, tex3ds packs the icons into sprite sheets.
 

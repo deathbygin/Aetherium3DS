@@ -26,9 +26,10 @@ be written from scratch for Aetherium. Nothing will be copied from existing game
 
 **Status:** style chosen. **Style A "Crisp Outline"**: flat colour with one shadow tone and one light tone, a 1 px outline in `#181222`,
 and light from the top-left. The rules are in `art/STYLE_GUIDE.md`, the samples in `art/phase0/`, and `tools/art_explore.py` generates them.
-**Icon production:** a generator script (grown from `tools/art_explore.py`) makes a draft Style A icon for every element,
-so the game always has complete art. Key icons (the base elements, and any that don't read well at 1×) are then
-touched up by hand, and a hand-edited PNG always replaces the generated one.
+**Icon production:** every element's icon is designed in code (`tools/icon_art.py`: shapes and colours per element)
+and rendered to the Style A rules by `tools/icon_lib.py`. Each icon must show the thing itself: no letters or
+abstract badges. A hand-edited PNG in `gfx/icons/` always replaces the drawn one (Fire, Water, Steam, Life).
+`art/icons_preview.png` shows the whole set for review.
 
 1. Choose 3–4 candidate styles, for example:
    - Clean outlined pixel art with a limited shared palette (e.g. 16–24 colors)
@@ -143,10 +144,18 @@ Aetherium3DS/
 | 4 | **Persistence** ✅ | SD save/load, autosave, corruption handling, new game / reset in the menu |
 | 5 | **Encyclopedia + hints** ✅ | Grid, sort, detail view, hint earning and display |
 | 6 | **Audio** ✅ | SFX for every interaction, music loop, volume settings |
-| 7 | **Content complete** | All ~100 elements, recipes, descriptions and icons; tree validated and play-tested for pacing |
+| 7 | **Content complete** ✅ | All ~100 elements, recipes, descriptions and icons; tree validated and play-tested for pacing |
 | 8 | **Polish & release** | Title screen, particles and animations, SMDH icon/banner, README, optional `.cia` build |
 
-## Content plan (about 100 elements, natural world)
+## Content (100 elements, 130 recipes, natural world)
+
+Built in Milestone 7. Categories: Fire, Water, Earth, Air, Weather, Material, Life, Sky, Animal, People.
+Tier sizes (shortest recipe depth from the base elements): 4, 8, 9, 15, 20, 22, 12, 6, 4.
+A simulated player who always makes the lowest-id new element has at least one new combination available at
+every step (about 15 on average), so nobody gets stuck. 30 elements are dead ends (finished things like City,
+Bread or Diamond). Hints follow element id order, so new elements are listed roughly by tier.
+
+### Original plan
 
 The tree is built in tiers so discoveries keep coming at a steady pace:
 - **Tier 0 (4):** Fire, Water, Earth, Air

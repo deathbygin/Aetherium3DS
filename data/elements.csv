@@ -1,7 +1,7 @@
 id,name,category,base,description
 fire,Fire,fire,1,"Hot, bright and always hungry."
 water,Water,water,1,"Wet, and proud of it."
-earth,Earth,earth,1,"Solid ground. Mostly."
+earth,Earth,earth,1,Solid ground. Mostly.
 air,Air,air,1,"Everywhere, yet hard to see."
 steam,Steam,air,0,Water that got too hot and floated away.
 mud,Mud,earth,0,Earth that gave up on staying dry.
@@ -29,3 +29,73 @@ wave,Wave,water,0,"The sea, pushed along by the wind."
 metal,Metal,material,0,Bright stuff that was hiding inside stone.
 ash,Ash,fire,0,What a plant leaves behind after the fire.
 geyser,Geyser,water,0,Steam bursting up out of the ground.
+wind,Wind,air,0,Air in a hurry to be somewhere else.
+puddle,Puddle,water,0,A very small sea with very big dreams.
+mountain,Mountain,earth,0,"Stone stacked on stone, reaching for the sky."
+sky,Sky,air,0,"The roof over everything, painted blue."
+sun,Sun,sky,0,A fire so big it lights the whole sky.
+moon,Moon,sky,0,A pale stone that rides the night sky.
+star,Star,sky,0,Grains of light scattered across the dark.
+rainbow,Rainbow,weather,0,"Sunlight caught in the rain, split into colours."
+cold,Cold,air,0,"The thin, sharp air of high places."
+snow,Snow,weather,0,Rain that slowed down to enjoy the view.
+ice,Ice,water,0,Water holding perfectly still.
+tornado,Tornado,weather,0,A storm that learned to spin.
+river,River,water,0,Water finding its way down the mountain.
+lake,Lake,water,0,A river that decided to stay.
+waterfall,Waterfall,water,0,A river that ran out of ground.
+beach,Beach,earth,0,Where the sand meets the sea and they argue.
+desert,Desert,earth,0,Sand as far as the eye can see.
+oasis,Oasis,life,0,Water in the desert. Everyone stops here.
+earthquake,Earthquake,earth,0,"The ground, shrugging."
+cave,Cave,earth,0,"A hollow in the mountain, cool and dark."
+island,Island,earth,0,"A volcano's peak, poking out of the sea."
+hot_spring,Hot Spring,water,0,Water warmed from below by the earth's fire.
+tide,Tide,water,0,"The sea, gently tugged by the moon."
+salt,Salt,material,0,What the sea leaves behind in the sun.
+smoke,Smoke,air,0,"Ash on the wind, drifting up."
+obsidian,Obsidian,material,0,Lava that cooled too fast to turn to stone.
+crystal,Crystal,material,0,Glass grown slowly in the dark earth.
+glacier,Glacier,water,0,"A river of ice, in no rush at all."
+iceberg,Iceberg,water,0,Ice that went out to sea. Mostly hidden.
+blizzard,Blizzard,weather,0,Snow with a terrible temper.
+eclipse,Eclipse,sky,0,"The moon, standing in the sun's way."
+meteor,Meteor,sky,0,"A star that fell, burning all the way."
+tree,Tree,life,0,A seed with a great deal of patience.
+grass,Grass,life,0,"Small plants, side by side, everywhere."
+flower,Flower,life,0,A plant dressed up for the sun.
+moss,Moss,life,0,A soft green coat for cold stones.
+algae,Algae,life,0,Tiny plants that drift in the sea.
+cactus,Cactus,life,0,A plant that learned to live without rain.
+mushroom,Mushroom,life,0,"It grows in the damp and dark, and likes it."
+forest,Forest,life,0,"Trees, as far as you can wander."
+fruit,Fruit,life,0,A tree's sweet way of sharing its seeds.
+coral,Coral,life,0,Stone gardens built by the sea.
+insect,Insect,animal,0,"Small life, many legs, many more of them."
+worm,Worm,animal,0,Life that tunnels through the mud.
+fish,Fish,animal,0,Life that never left the water.
+egg,Egg,animal,0,"Life, wrapped up safe in a shell."
+bird,Bird,animal,0,Life that hatched and took to the air.
+lizard,Lizard,animal,0,"Basks on warm sand, scaly and still."
+turtle,Turtle,animal,0,Carries its home on its back to the beach.
+frog,Frog,animal,0,"Half fish, half hop."
+bee,Bee,animal,0,A busy insect that visits every flower.
+butterfly,Butterfly,animal,0,An insect wearing a rainbow.
+animal,Animal,animal,0,Life that wanders the forest on four legs.
+whale,Whale,animal,0,"The largest animal, singing in the sea."
+human,Human,people,0,"Shaped from clay, given life. Very curious."
+coal,Coal,material,0,"Old ash, pressed dark and hard."
+diamond,Diamond,material,0,Coal under so much pressure it shines.
+tool,Tool,people,0,Metal in clever hands.
+wood,Wood,material,0,"A tree, cut down to a useful size."
+campfire,Campfire,fire,0,Fire that sits still and keeps you warm.
+pottery,Pottery,people,0,Clay shaped into something useful.
+wheel,Wheel,people,0,A stone that learned to roll.
+house,House,people,0,Brick walls and a wooden roof. Home.
+boat,Boat,people,0,"Wood that floats, going somewhere."
+farm,Farm,people,0,"Seeds planted in rows, on purpose."
+wheat,Wheat,life,0,Grass that the farm made golden.
+bread,Bread,people,0,Wheat that met the fire and became dinner.
+window,Window,people,0,"Glass in a house, to let the sun in."
+village,Village,people,0,Houses that decided to be neighbours.
+city,City,people,0,A village that never stopped growing.
