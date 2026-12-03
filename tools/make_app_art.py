@@ -9,7 +9,7 @@ Usage: python tools/make_app_art.py     (Windows python: needs Pillow)
 import os
 import wave
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUTLINE = (24, 18, 34, 255)
@@ -59,17 +59,17 @@ def make_banner():
     # dark outline to stay readable on light and dark themes. (The banner texture keeps 16
     # levels of alpha.)
     img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    d.ellipse([119, 75, 137, 93], fill=(255, 244, 214, 255), outline=(8, 6, 16, 255), width=2)
-    for eid, x in (("fire", 26), ("water", 66), ("earth", 158), ("air", 198)):
-        big = icon_img(eid).resize((32, 32))
-        img.alpha_composite(big, (x, 68))
-    font = ImageFont.truetype(r"C:\Windows\Fonts\segoeuib.ttf", 34)
-    d = ImageDraw.Draw(img)
-    d.text((130, 36), "AETHERIUM", font=font, fill=(8, 6, 16, 255), anchor="mm",
-           stroke_width=2, stroke_fill=(8, 6, 16, 255))
-    d.text((128, 34), "AETHERIUM", font=font, fill=(238, 214, 150, 255), anchor="mm",
-           stroke_width=2, stroke_fill=(8, 6, 16, 255))
+    # The title screen's logo (gfx/logo/logo.png, made by gen_logo.py), scaled to fit
+    logo = Image.open(os.path.join(ROOT, "gfx", "logo", "logo.png")).convert("RGBA")
+    logo = logo.crop(logo.getbbox())
+    lw = 236
+    logo = logo.resize((lw, round(logo.height * lw / logo.width)), Image.LANCZOS)
+    img.alpha_composite(logo, ((w - logo.width) // 2, 40 - logo.height // 2))
+    # The four base elements, evenly spaced: equal gaps between them and at both edges
+    size = 32
+    gap = (w - 4 * size) / 5
+    for k, eid in enumerate(("fire", "water", "earth", "air")):
+        img.alpha_composite(icon_img(eid).resize((size, size)), (round(gap + k * (size + gap)), 84))
     img.save(os.path.join(ROOT, "cia", "banner.png"))
 
 
