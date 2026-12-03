@@ -197,16 +197,24 @@ test: $(GENERATED) | $(BUILD)
 
 #---------------------------------------------------------------------------------
 # CIA (installable with FBI and similar; shows on the HOME menu with a banner).
-# Uses makerom + bannertool from devkitPro's tools. The banner is static: bannertool's flat
-# picture (cia/banner.png) and jingle (cia/banner.wav), both made by tools/make_app_art.py.
-# The animated 3D banner (tools/gen_banner.py, cia/banner_3d.bnr) is not used: it froze the
-# HOME Menu on a real 3DS.
+# Uses makerom + bannertool from devkitPro's tools. The banner is the animated 3D model
+# cia/banner.cgfx (made by tools/gen_banner.py with pycgfx) with the jingle cia/banner.wav
+# (tools/make_app_art.py); the extendedbanner flag tells the HOME Menu to expect it.
+# `make cia BANNER=static` uses bannertool's flat picture cia/banner.png instead.
 #---------------------------------------------------------------------------------
 VERSION_PARTS	:=	$(subst ., ,$(APP_VERSION))
+BANNER		?=	3d
+ifeq ($(BANNER),static)
+BANNER_ART	:=	-i cia/banner.png
+SMDH_FLAGS	:=	visible,allow3d,recordusage
+else
+BANNER_ART	:=	-ci cia/banner.cgfx
+SMDH_FLAGS	:=	visible,allow3d,recordusage,extendedbanner
+endif
 
 cia: all
-	@bannertool makebanner -i cia/banner.png -a cia/banner.wav -o $(BUILD)/banner.bnr > /dev/null
-	@bannertool makesmdh -s "$(APP_TITLE)" -l "$(APP_DESCRIPTION)" -p "$(APP_AUTHOR)" -i icon.png 		-o $(BUILD)/icon.icn > /dev/null
+	@bannertool makebanner $(BANNER_ART) -a cia/banner.wav -o $(BUILD)/banner.bnr > /dev/null
+	@bannertool makesmdh -s "$(APP_TITLE)" -l "$(APP_DESCRIPTION)" -p "$(APP_AUTHOR)" -i icon.png -f "$(SMDH_FLAGS)" 		-o $(BUILD)/icon.icn > /dev/null
 	@makerom -f cia -o $(TARGET).cia -elf $(TARGET).elf -rsf cia/app.rsf -target t -exefslogo 		-icon $(BUILD)/icon.icn -banner $(BUILD)/banner.bnr 		-major $(word 1,$(VERSION_PARTS)) -minor $(word 2,$(VERSION_PARTS)) -micro $(word 3,$(VERSION_PARTS)) 		-DAPP_TITLE="$(APP_TITLE)" -DAPP_PRODUCT_CODE="$(APP_PRODUCT_CODE)" 		-DAPP_UNIQUE_ID="$(APP_UNIQUE_ID)" -DAPP_ROMFS="$(ROMFS)"
 	@echo built ... $(TARGET).cia
 

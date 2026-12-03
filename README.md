@@ -87,11 +87,19 @@ The game opens on a title screen; tap or press A to continue, START to quit.
 
 1. Bump `APP_VERSION` in the `Makefile` (it is shown on the title screen and stored in the CIA).
 2. If the base element icons changed, run `python tools/make_app_art.py` (icon.png, CIA banner and jingle).
-   The CIA's HOME Menu banner is static: `make cia` builds it with bannertool from `cia/banner.png` and `cia/banner.wav`. (`tools/gen_banner.py` makes an animated 3D banner, `cia/banner_3d.bnr`, but it froze the HOME Menu on a real 3DS, so it is not used.)
+   Then rebuild the animated 3D HOME Menu banner, `cia/banner.cgfx` (the four base elements orbiting the sun
+   under the logo), with `.tools/pycgfx/.venv/Scripts/python tools/gen_banner.py`; it also writes a rough
+   preview, `art/banner_preview.gif` (emulators don't show banners). It needs
+   [pycgfx](https://github.com/skyfloogle/pycgfx) (commit `1f78850`) cloned into `.tools/pycgfx`, with a
+   `.venv` holding `gltflib` and `Pillow`. The script refuses to write a banner that breaks the rules a real
+   HOME Menu needs (no skinning, plain Transform animation, model and animation named `COMMON`, under
+   512 KiB). An earlier, hand-patched banner froze the HOME Menu. `make cia BANNER=static` uses the flat
+   picture `cia/banner.png` instead. The HOME Menu caches banners: to see a new one on a 3DS, uninstall
+   the old CIA (or restart) before installing.
 3. `make test`, then `make cia`, and ship `Aetherium3DS.3dsx` and `Aetherium3DS.cia`.
 
-The CIA is built by `makerom` and `bannertool` (both in devkitPro's tools) from `cia/app.rsf`, `cia/banner.png`,
-`cia/banner.wav` and `icon.png`. Its unique id (`APP_UNIQUE_ID` in the `Makefile`) must stay the same between
+The CIA is built by `makerom` and `bannertool` (both in devkitPro's tools) from `cia/app.rsf`, `cia/banner.cgfx`
+(or `cia/banner.png`), `cia/banner.wav` and `icon.png`. Its unique id (`APP_UNIQUE_ID` in the `Makefile`) must stay the same between
 versions so that a new CIA installs over the old one.
 
 ## Controls
@@ -181,7 +189,7 @@ Progress is saved automatically to `sdmc:/3ds/Aetherium3DS/save.dat` (woven elem
 | `data/` | Element, category and recipe CSVs |
 | `romfs/audio/` | Sound effects and music (generated WAVs) |
 | `gfx/` | Icons (`icons/` final, `icons_gen/` placeholders) and the generated `element_icons.t3s` |
-| `cia/` | CIA spec (`app.rsf`), HOME menu banner and jingle |
+| `cia/` | CIA spec (`app.rsf`), HOME menu banner (3D model and flat picture) and jingle |
 | `tests/` | Host unit tests (`make test`) |
 | `art/` | Style guide and Phase 0 style samples |
-| `tools/` | Python helpers: `gen_elements.py` (data pipeline), `gen_icons.py` + `icon_lib.py` + `icon_art*.py` (icons), `art_explore.py` (style samples), `gen_pixel_font.py` (small-text font), `make_app_art.py` (48×48 `icon.png`, CIA banner), `gen_audio.py` (sounds and music), `gen_ui_art.py` (wood, felt and shelf textures), `gen_logo.py` (title logo), `ui_mockups.py` (the UI direction previews), `make_recipe_sheet.py` (`art/element_recipes.png`) |
+| `tools/` | Python helpers: `gen_elements.py` (data pipeline), `gen_icons.py` + `icon_lib.py` + `icon_art*.py` (icons), `art_explore.py` (style samples), `gen_pixel_font.py` (small-text font), `make_app_art.py` (48×48 `icon.png`, flat CIA banner and jingle), `gen_banner.py` (animated 3D CIA banner), `gen_audio.py` (sounds and music), `gen_ui_art.py` (wood, felt and shelf textures), `gen_logo.py` (title logo), `ui_mockups.py` (the UI direction previews), `make_recipe_sheet.py` (`art/element_recipes.png`) |
