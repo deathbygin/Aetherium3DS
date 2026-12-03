@@ -9,7 +9,7 @@
 #define TOAST_TIME 2.8f
 #define POP_TIME   0.4f
 
-typedef enum { TOP_WELCOME, TOP_NEW, TOP_KNOWN } TopMode;
+typedef enum { TOP_WELCOME, TOP_NEW, TOP_KNOWN, TOP_LATEST } TopMode;
 
 static const GameState* s_game;
 static TopMode s_mode = TOP_WELCOME;
@@ -48,6 +48,19 @@ void ui_top_on_combine(CombineOutcome outcome, ElementId a, ElementId b, Element
     s_anim = 0;
     if (outcome == COMBINE_NEW && game_complete(s_game))
         ui_top_toast("Every element discovered - for now!");
+}
+
+void ui_top_show_latest(ElementId e)
+{
+    int cursor = 0;
+    ElementId a, b;
+    if (!element_valid(e) || !element_next_recipe_for(e, &cursor, &a, &b))
+        return;  // base elements have no recipe: keep the welcome panel
+    s_mode = TOP_LATEST;
+    s_result = e;
+    s_a = a;
+    s_b = b;
+    s_anim = 0;
 }
 
 void ui_top_update(float dt)
@@ -101,7 +114,8 @@ static void draw_result(void)
         float glow = s_anim < 1.0f ? 1.0f : 0.6f;
         draw_rays(icx, icy, 50, s_anim * 0.6f, RGBA(238, 214, 150, (u8)(150 * glow)), RGBA(238, 214, 150, 0));
     } else {
-        gfx_text(200, 46, 12, C_TEXT_DIM, TEXT_CENTER, "ALREADY DISCOVERED");
+        gfx_text(200, 46, 12, C_TEXT_DIM, TEXT_CENTER,
+                 s_mode == TOP_LATEST ? "LATEST DISCOVERY" : "ALREADY DISCOVERED");
     }
 
     float scale = 2.0f;
@@ -139,6 +153,6 @@ void ui_top_draw(void)
         gfx_text(200, 218, 13, RGBA(238, 214, 150, a), TEXT_CENTER, "%s", s_toast);
     } else {
         gfx_text(200, 220, 11, C_TEXT_HINT, TEXT_CENTER,
-                 "Touch: drag to combine    A: grab/drop   B: cancel   L/R: tray   START: quit");
+                 "Touch: drag to combine    A: grab/drop   B: cancel   L/R: tray   START: menu");
     }
 }

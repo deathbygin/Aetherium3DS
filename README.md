@@ -62,7 +62,10 @@ Open `Aetherium3DS.3dsx` in Azahar (File → Load File), or copy it to `sdmc:/3d
 | A | Grab or drop at the cursor (A twice on the tray places the element) |
 | B | Cancel a cursor grab |
 | L / R, or tap ‹ › | Change tray page |
-| START | Quit |
+| START | Menu: Resume, Start over, Save & quit |
+
+Progress is saved automatically to `sdmc:/3ds/Aetherium3DS/save.dat`. In Azahar, that is
+`%APPDATA%\Azahar\sdmc\3ds\Aetherium3DS\save.dat`.
 
 ## Source modules
 
@@ -72,6 +75,8 @@ Open `Aetherium3DS.3dsx` in Azahar (File → Load File), or copy it to `sdmc:/3d
 | `game.c` | Discovery state and combine outcomes (plain C, tested) |
 | `workspace.c` | Items on the workspace: add, remove, hit-test, spawn spots (plain C, tested) |
 | `elements.c` + generated `elements_*` | Element database and recipe lookup (plain C, tested) |
+| `save.c` | Save file format, CRC, atomic writes, corruption recovery (plain C, tested) |
+| `menu.c` | START menu |
 | `play.c` | Bottom screen: tray, drag & drop, cursor, drop resolution |
 | `ui_top.c` | Top screen: progress, discovery panel, messages |
 | `fx.c` | Particle bursts |

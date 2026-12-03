@@ -1,0 +1,43 @@
+#pragma once
+// Save files. Plain C + stdio, so it works on the 3DS (sdmc:/) and in host tests.
+//
+// Format: UTF-8 text, so it stays valid when elements are added or reordered:
+//   AETHERIUM 1
+//   discovered=fire,water,earth,air,steam
+//   workspace=steam@12,28;fire@60,28
+//   crc=1a2b3c4d
+// Elements are stored by string id. The CRC32 covers every byte before the crc line.
+// Unknown keys and unknown element ids are ignored; missing base elements are re-added.
+#include <stddef.h>
+#include <stdint.h>
+
+#include "game.h"
+#include "workspace.h"
+
+#define SAVE_VERSION  1
+#define SAVE_MAX_FILE (64 * 1024)
+
+typedef struct {
+    GameState game;
+    Workspace ws;
+} SaveData;
+
+typedef enum {
+    SAVE_OK,       // loaded
+    SAVE_NONE,     // no save file yet
+    SAVE_CORRUPT,  // unreadable; the file was moved to <path>.bak
+} SaveStatus;
+
+uint32_t save_crc32(const void* data, size_t len);
+
+// Writes the save text into buf. Returns its length, or 0 if cap is too small.
+size_t save_serialize(const SaveData* d, char* buf, size_t cap);
+
+// Parses save text. False if the header, version or CRC is wrong.
+bool save_parse(const char* text, size_t len, SaveData* out);
+
+// Writes atomically: <path>.tmp first, then renamed over <path>. Creates folders.
+bool save_write_file(const char* path, const SaveData* d);
+
+// Reads <path> (or <path>.tmp if an earlier write was interrupted).
+SaveStatus save_read_file(const char* path, SaveData* out);

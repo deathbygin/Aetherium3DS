@@ -39,13 +39,34 @@ static bool s_cursor_on;
 static float s_time;
 static touchPosition s_last_touch;
 
-void play_init(GameState* g)
+static bool s_dirty;
+
+void play_init(GameState* g, const Workspace* ws)
 {
     s_game = g;
-    ws_clear(&s_ws);
+    if (ws)
+        s_ws = *ws;
+    else
+        ws_clear(&s_ws);
     s_drag.active = false;
     s_page = 0;
+    s_flash_t = 0;
+    s_dirty = false;
     fx_clear();
+}
+
+bool play_take_dirty(void)
+{
+    bool d = s_dirty;
+    s_dirty = false;
+    return d;
+}
+
+void play_snapshot_workspace(Workspace* out)
+{
+    *out = s_ws;
+    if (s_drag.active && s_drag.from_ws)
+        ws_add(out, s_drag.el, s_drag.orig_x, s_drag.orig_y);
 }
 
 // --- Tray ----------------------------------------------------------------------
@@ -118,6 +139,7 @@ static void pointer_down(float px, float py, bool by_cursor)
         for (int i = 0; i < s_ws.count; i++)
             fx_burst(s_ws.items[i].x + 16, s_ws.items[i].y + 16, 0x8C8CA0, 4, 60);
         ws_clear(&s_ws);
+        s_dirty = true;
         return;
     }
     int i = ws_item_at(&s_ws, px, py);
@@ -146,6 +168,11 @@ static void drag_cancel(void)
     s_drag.active = false;
 }
 
+void play_cancel(void)
+{
+    drag_cancel();
+}
+
 static void place_new(ElementId el, float x, float y)
 {
     int i = ws_add(&s_ws, el, x, y);
@@ -160,6 +187,7 @@ static void resolve_drop(void)
 {
     Drag d = s_drag;
     s_drag.active = false;
+    s_dirty = true;
     float cx = d.x + ICON_SIZE / 2, cy = d.y + ICON_SIZE / 2;
 
     if (!d.moved) {

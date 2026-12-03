@@ -95,9 +95,13 @@ Aetherium3DS/
 
 ### Save system
 - File: `sdmc:/3ds/Aetherium3DS/save.dat`
-- Format: magic + version + discovery bitset + hint state + settings (volume) + CRC32.
-- Writes go to a temp file that is then renamed, so a crash can't corrupt the save. The game autosaves on every new discovery and on exit.
-- A missing or corrupt file starts a new game, with the bad file kept as `save.bak`.
+- Format: a short text file (header + version, `key=value` lines, CRC32 line). Elements are stored by **string id**,
+  so adding or reordering elements never breaks a save. Unknown keys are ignored, so later versions can add
+  hint state and volume settings without a format change.
+- Writes go to `save.dat.tmp`, which is then renamed. If a write is interrupted, the `.tmp` file is picked up on the next start.
+- When it saves: on every new discovery, 20 s after a workspace change, from START → Save & quit, and when the app
+  is suspended (HOME), put to sleep or closed.
+- A corrupt file starts a new game, and the bad file is kept as `save.dat.bak`. START → Start over (with a confirmation) resets the game.
 
 ### Hint system
 - Each hint shows one element you can make right now (both ingredients already discovered).
@@ -128,7 +132,7 @@ Aetherium3DS/
 | 1 | **Skeleton** ✅ | Makefile, citro2d init, both screens render, `.3dsx` boots in Azahar, sprite sheet + text drawing work |
 | 2 | **Data pipeline** ✅ | CSV → C generator + validator; first ~30 elements and recipes; recipe lookup has unit checks |
 | 3 | **Core loop** ✅ | Tray, drag & drop, combining, discovery feedback on the top screen, button controls |
-| 4 | **Persistence** | SD save/load, autosave, corruption handling, new game / reset in the menu |
+| 4 | **Persistence** ✅ | SD save/load, autosave, corruption handling, new game / reset in the menu |
 | 5 | **Encyclopedia + hints** | Grid, sort, detail view, hint earning and display |
 | 6 | **Audio** | SFX for every interaction, music loop, volume settings |
 | 7 | **Content complete** | All ~100 elements, recipes, descriptions and icons; tree validated and play-tested for pacing |

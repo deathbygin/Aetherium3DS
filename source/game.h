@@ -19,6 +19,15 @@ typedef enum {
 // Fresh game: only the base elements are discovered.
 void game_new(GameState* g);
 
+// Empty state with nothing discovered (used when rebuilding from a save).
+void game_clear(GameState* g);
+
+// Marks `e` discovered and appends it to the order. False if invalid or already known.
+bool game_discover(GameState* g, ElementId e);
+
+// Adds any base elements that are missing (e.g. from an old or edited save).
+void game_ensure_base(GameState* g);
+
 bool game_has(const GameState* g, ElementId e);
 bool game_complete(const GameState* g);
 

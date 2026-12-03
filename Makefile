@@ -179,8 +179,8 @@ check-data:
 	@$(PYTHON) tools/gen_elements.py --check
 
 # Host-side unit tests for the plain-C logic modules (no 3DS hardware needed).
-TESTS		:=	elements game
-TEST_SRCS	:=	source/elements.c source/elements_data.c source/game.c source/workspace.c
+TESTS		:=	elements game save
+TEST_SRCS	:=	source/elements.c source/elements_data.c source/game.c source/workspace.c source/save.c
 
 test: $(GENERATED) | $(BUILD)
 	@for t in $(TESTS); do \
