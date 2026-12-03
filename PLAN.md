@@ -183,16 +183,21 @@ The main hook: when two elements make nothing, the player can weave a new elemen
 | 7 | **Content complete** ✅ | All ~100 elements, recipes, descriptions and icons; tree validated and play-tested for pacing |
 | 8 | **Polish & release** ✅ | Title screen, particles and animations, SMDH icon/banner, README, optional `.cia` build |
 
-## Content (500 elements, 607 recipes)
+## Content (500 elements, 837 recipes)
 
 The first 100 elements and 130 recipes were built in Milestone 7 (the natural world, up to villages and cities).
 The expansion to 500 adds 400 elements built on them, kept to things people would agree are "made of" their
 ingredients: landforms, rocks, metals and gems; water, weather and space; plants, crops and fruit; about 75 animals
 and what they give us (milk, wool, honey…); food and drink; crafts and materials; tools and everyday objects;
 buildings and places; transport; electricity and machines; and the people who do the work (farmer, miner, pilot…).
-Tier sizes for all 500 (shortest recipe depth): 4, 9, 12, 19, 39, 74, 91, 73, 83, 63, 30, 2, 1.
-The always-make-the-lowest-id player is never stuck (at least one new combination at every step, about 90 on
-average). 233 elements are dead ends, mostly finished things (Pizza, Robot, Palace). Elements 100-499 are listed
+A later pass added 137 common-sense recipes for pairs a player would expect to work but that made nothing
+(Dough + Fire = Bread, Sheep + Scissors = Wool, Wheat + Windmill = Flour, Human + Pickaxe = Miner…). They only
+use existing elements, so they are extra routes, not new content. A second pass gave 93 elements a second
+sensible recipe (Mud + Water = Swamp, River + Cliff = Waterfall, Shell + Pressure = Limestone…); elements with
+no second recipe that would make sense (most crafted objects, gems, many animals) keep one.
+Tier sizes for all 500 (shortest recipe depth): 4, 9, 17, 26, 56, 74, 79, 77, 79, 57, 22.
+The always-make-the-lowest-id player is never stuck (at least one new combination at every step, about 130 on
+average). 212 elements are dead ends, mostly finished things (Pizza, Robot, Palace). Elements 100-499 are listed
 by theme rather than tier, so hints there follow theme order.
 
 The first 100, as built in Milestone 7: Categories: Fire, Water, Earth, Air, Weather, Material, Life, Sky, Animal, People.

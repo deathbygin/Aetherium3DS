@@ -519,5 +519,5 @@ enum {
     CATEGORY_COUNT = 10
 };
 
-#define RECIPE_COUNT 607
+#define RECIPE_COUNT 837
 #define BASE_ELEMENT_COUNT 4

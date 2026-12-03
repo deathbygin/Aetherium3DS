@@ -66,7 +66,7 @@ const ElementInfo g_elements[ELEMENT_COUNT] = {
     { "earthquake", "Earthquake", "The ground, shrugging.", CAT_EARTH, 0 },
     { "cave", "Cave", "A hollow in the mountain, cool and dark.", CAT_EARTH, 0 },
     { "island", "Island", "A volcano's peak, poking out of the sea.", CAT_EARTH, 0 },
-    { "hot_spring", "Hot Spring", "Water warmed from below by the earth's fire.", CAT_WATER, ELEMENT_TERMINAL },
+    { "hot_spring", "Hot Spring", "Water warmed from below by the earth's fire.", CAT_WATER, 0 },
     { "tide", "Tide", "The sea, gently tugged by the moon.", CAT_WATER, ELEMENT_TERMINAL },
     { "salt", "Salt", "What the sea leaves behind in the sun.", CAT_MATERIAL, 0 },
     { "smoke", "Smoke", "Ash on the wind, drifting up.", CAT_AIR, 0 },
@@ -118,9 +118,9 @@ const ElementInfo g_elements[ELEMENT_COUNT] = {
     { "hill", "Hill", "A mountain that never quite committed.", CAT_EARTH, 0 },
     { "valley", "Valley", "The low ground a river carved between mountains.", CAT_EARTH, ELEMENT_TERMINAL },
     { "canyon", "Canyon", "A river's patient work, a thousand years deep.", CAT_EARTH, ELEMENT_TERMINAL },
-    { "cliff", "Cliff", "Where the land stops abruptly at the sea.", CAT_EARTH, ELEMENT_TERMINAL },
+    { "cliff", "Cliff", "Where the land stops abruptly at the sea.", CAT_EARTH, 0 },
     { "dune", "Dune", "A hill of sand that wanders with the wind.", CAT_EARTH, ELEMENT_TERMINAL },
-    { "boulder", "Boulder", "A stone too big to skip.", CAT_EARTH, ELEMENT_TERMINAL },
+    { "boulder", "Boulder", "A stone too big to skip.", CAT_EARTH, 0 },
     { "pebble", "Pebble", "A stone the river has rounded smooth.", CAT_EARTH, 0 },
     { "gravel", "Gravel", "Lots of pebbles keeping each other company.", CAT_EARTH, 0 },
     { "soil", "Soil", "Earth that worms have made rich and dark.", CAT_EARTH, 0 },
@@ -161,7 +161,7 @@ const ElementInfo g_elements[ELEMENT_COUNT] = {
     { "pumice", "Pumice", "Lava so full of air it floats.", CAT_MATERIAL, ELEMENT_TERMINAL },
     { "magnet", "Magnet", "Iron that pulls other iron close.", CAT_MATERIAL, 0 },
     { "ocean", "Ocean", "More sea than anyone could cross by swimming.", CAT_WATER, 0 },
-    { "reef", "Reef", "A bustling city of coral.", CAT_WATER, ELEMENT_TERMINAL },
+    { "reef", "Reef", "A bustling city of coral.", CAT_WATER, 0 },
     { "lagoon", "Lagoon", "Calm sea water fenced in by sand.", CAT_WATER, 0 },
     { "delta", "Delta", "Where a river fans out to meet the sea.", CAT_WATER, ELEMENT_TERMINAL },
     { "spring", "Spring", "Water bubbling up from underground.", CAT_WATER, 0 },
@@ -214,7 +214,7 @@ const ElementInfo g_elements[ELEMENT_COUNT] = {
     { "jungle", "Jungle", "A forest that never dries out.", CAT_LIFE, 0 },
     { "meadow", "Meadow", "Grass sprinkled with wildflowers.", CAT_LIFE, 0 },
     { "garden", "Garden", "Flowers that someone looks after.", CAT_LIFE, 0 },
-    { "orchard", "Orchard", "Rows of trees heavy with fruit.", CAT_LIFE, ELEMENT_TERMINAL },
+    { "orchard", "Orchard", "Rows of trees heavy with fruit.", CAT_LIFE, 0 },
     { "savanna", "Savanna", "Golden grassland with lonely trees.", CAT_EARTH, 0 },
     { "tundra", "Tundra", "Frozen plain where only moss gets by.", CAT_EARTH, ELEMENT_TERMINAL },
     { "hay", "Hay", "Grass dried in the sun for winter.", CAT_LIFE, 0 },
@@ -255,7 +255,7 @@ const ElementInfo g_elements[ELEMENT_COUNT] = {
     { "crocodile", "Crocodile", "A lizard that lurks in rivers.", CAT_ANIMAL, ELEMENT_TERMINAL },
     { "dinosaur", "Dinosaur", "A fossil brought back to life.", CAT_ANIMAL, ELEMENT_TERMINAL },
     { "spider", "Spider", "Eight legs and a lot of patience.", CAT_ANIMAL, 0 },
-    { "web", "Web", "A spider's silky trap.", CAT_ANIMAL, ELEMENT_TERMINAL },
+    { "web", "Web", "A spider's silky trap.", CAT_ANIMAL, 0 },
     { "ant", "Ant", "Tiny, tireless and very organised.", CAT_ANIMAL, 0 },
     { "anthill", "Anthill", "An ant city with many tunnels.", CAT_ANIMAL, ELEMENT_TERMINAL },
     { "beetle", "Beetle", "An insect in shiny armour.", CAT_ANIMAL, 0 },
@@ -354,7 +354,7 @@ const ElementInfo g_elements[ELEMENT_COUNT] = {
     { "syrup", "Syrup", "Sugar dissolved into sticky gold.", CAT_PEOPLE, ELEMENT_TERMINAL },
     { "tea", "Tea", "Herbs steeped in hot water.", CAT_PEOPLE, ELEMENT_TERMINAL },
     { "coffee", "Coffee", "Roasted beans, brewed for the morning.", CAT_PEOPLE, ELEMENT_TERMINAL },
-    { "chocolate", "Chocolate", "Roasted beans and sugar.", CAT_PEOPLE, ELEMENT_TERMINAL },
+    { "chocolate", "Chocolate", "Roasted beans and sugar.", CAT_PEOPLE, 0 },
     { "fries", "Fries", "Potato sticks, fried golden.", CAT_PEOPLE, ELEMENT_TERMINAL },
     { "roast", "Roast", "Meat cooked slowly over the fire.", CAT_PEOPLE, ELEMENT_TERMINAL },
     { "stew", "Stew", "Meat and vegetables simmered together.", CAT_PEOPLE, ELEMENT_TERMINAL },
@@ -368,12 +368,12 @@ const ElementInfo g_elements[ELEMENT_COUNT] = {
     { "ink", "Ink", "Soot and water for writing.", CAT_MATERIAL, 0 },
     { "pen", "Pen", "A feather dipped in ink.", CAT_PEOPLE, 0 },
     { "paint", "Paint", "Colour you can brush on.", CAT_MATERIAL, 0 },
-    { "brush", "Brush", "Wool bound to a stick.", CAT_PEOPLE, ELEMENT_TERMINAL },
+    { "brush", "Brush", "Wool bound to a stick.", CAT_PEOPLE, 0 },
     { "painting", "Painting", "Paint on fabric, a picture to keep.", CAT_PEOPLE, ELEMENT_TERMINAL },
     { "candle", "Candle", "Wax wrapped round a thread.", CAT_PEOPLE, 0 },
     { "soap", "Soap", "Ash and oil that make things clean.", CAT_MATERIAL, ELEMENT_TERMINAL },
     { "basket", "Basket", "Reeds woven into a carrier.", CAT_PEOPLE, ELEMENT_TERMINAL },
-    { "barrel", "Barrel", "Wooden staves held by metal hoops.", CAT_PEOPLE, ELEMENT_TERMINAL },
+    { "barrel", "Barrel", "Wooden staves held by metal hoops.", CAT_PEOPLE, 0 },
     { "nail", "Nail", "A small spike that holds things together.", CAT_MATERIAL, ELEMENT_TERMINAL },
     { "chain", "Chain", "Iron rings linked in a line.", CAT_MATERIAL, 0 },
     { "wire", "Wire", "Copper pulled into a long thin line.", CAT_MATERIAL, 0 },
@@ -398,18 +398,18 @@ const ElementInfo g_elements[ELEMENT_COUNT] = {
     { "fishing_rod", "Fishing Rod", "A line, a hook and a lot of patience.", CAT_PEOPLE, 0 },
     { "net", "Net", "Rope knotted into a catching web.", CAT_PEOPLE, 0 },
     { "bow", "Bow", "Bent wood and a taut string.", CAT_PEOPLE, 0 },
-    { "arrow", "Arrow", "A feathered shaft that flies straight.", CAT_PEOPLE, ELEMENT_TERMINAL },
+    { "arrow", "Arrow", "A feathered shaft that flies straight.", CAT_PEOPLE, 0 },
     { "knife", "Knife", "A sharp steel blade.", CAT_PEOPLE, 0 },
     { "needle", "Needle", "A tiny spike with an eye for thread.", CAT_PEOPLE, 0 },
-    { "scissors", "Scissors", "Two knives working together.", CAT_PEOPLE, ELEMENT_TERMINAL },
+    { "scissors", "Scissors", "Two knives working together.", CAT_PEOPLE, 0 },
     { "bucket", "Bucket", "A metal pail for carrying water.", CAT_PEOPLE, 0 },
     { "well", "Well", "A brick-lined hole down to water.", CAT_PEOPLE, ELEMENT_TERMINAL },
     { "ladder", "Ladder", "Wooden steps that lean on things.", CAT_PEOPLE, ELEMENT_TERMINAL },
-    { "lantern", "Lantern", "A candle in a glass house.", CAT_PEOPLE, ELEMENT_TERMINAL },
+    { "lantern", "Lantern", "A candle in a glass house.", CAT_PEOPLE, 0 },
     { "sundial", "Sundial", "Tells the time with a shadow.", CAT_PEOPLE, 0 },
     { "gear", "Gear", "A toothed wheel that turns others.", CAT_MATERIAL, 0 },
     { "clock", "Clock", "Gears counting the hours.", CAT_PEOPLE, ELEMENT_TERMINAL },
-    { "compass", "Compass", "A magnet needle that points north.", CAT_PEOPLE, ELEMENT_TERMINAL },
+    { "compass", "Compass", "A magnet needle that points north.", CAT_PEOPLE, 0 },
     { "map", "Map", "The world, folded onto paper.", CAT_PEOPLE, 0 },
     { "chair", "Chair", "Wood shaped for sitting.", CAT_PEOPLE, ELEMENT_TERMINAL },
     { "bed", "Bed", "A soft place to sleep.", CAT_PEOPLE, ELEMENT_TERMINAL },
@@ -419,7 +419,7 @@ const ElementInfo g_elements[ELEMENT_COUNT] = {
     { "umbrella", "Umbrella", "A fabric roof you carry.", CAT_PEOPLE, ELEMENT_TERMINAL },
     { "kite", "Kite", "Paper that dances on the wind.", CAT_PEOPLE, ELEMENT_TERMINAL },
     { "balloon", "Balloon", "Rubber full of air and joy.", CAT_PEOPLE, 0 },
-    { "ball", "Ball", "Leather stuffed round and bouncy.", CAT_PEOPLE, ELEMENT_TERMINAL },
+    { "ball", "Ball", "Leather stuffed round and bouncy.", CAT_PEOPLE, 0 },
     { "drum", "Drum", "Leather stretched over wood: boom!", CAT_PEOPLE, ELEMENT_TERMINAL },
     { "flute", "Flute", "Bamboo that sings when you blow.", CAT_PEOPLE, ELEMENT_TERMINAL },
     { "bell", "Bell", "Bronze that rings when struck.", CAT_PEOPLE, ELEMENT_TERMINAL },
@@ -436,7 +436,7 @@ const ElementInfo g_elements[ELEMENT_COUNT] = {
     { "oar", "Oar", "A wooden paddle for rowing.", CAT_PEOPLE, 0 },
     { "abacus", "Abacus", "Pebbles on rods for counting.", CAT_PEOPLE, 0 },
     { "armor", "Armor", "Steel plates for brave people.", CAT_PEOPLE, 0 },
-    { "sword", "Sword", "A long blade of steel.", CAT_PEOPLE, ELEMENT_TERMINAL },
+    { "sword", "Sword", "A long blade of steel.", CAT_PEOPLE, 0 },
     { "shield", "Shield", "A wooden guard with an iron rim.", CAT_PEOPLE, ELEMENT_TERMINAL },
     { "medicine", "Medicine", "Herbs that help you heal.", CAT_PEOPLE, 0 },
     { "bandage", "Bandage", "A strip of cloth for a scrape.", CAT_PEOPLE, ELEMENT_TERMINAL },
@@ -449,20 +449,20 @@ const ElementInfo g_elements[ELEMENT_COUNT] = {
     { "castle", "Castle", "Walls and towers, fit for a king.", CAT_PEOPLE, 0 },
     { "road", "Road", "Gravel and tar laid for travel.", CAT_PEOPLE, 0 },
     { "bridge", "Bridge", "A way across the river.", CAT_PEOPLE, ELEMENT_TERMINAL },
-    { "tunnel", "Tunnel", "A road straight through a mountain.", CAT_PEOPLE, ELEMENT_TERMINAL },
+    { "tunnel", "Tunnel", "A road straight through a mountain.", CAT_PEOPLE, 0 },
     { "mine", "Mine", "A cave dug for treasure.", CAT_PEOPLE, 0 },
     { "lighthouse", "Lighthouse", "A tower that guides ships home.", CAT_PEOPLE, ELEMENT_TERMINAL },
     { "windmill", "Windmill", "Wind turning a wheel to grind grain.", CAT_PEOPLE, 0 },
-    { "watermill", "Watermill", "A river turning a wheel.", CAT_PEOPLE, ELEMENT_TERMINAL },
+    { "watermill", "Watermill", "A river turning a wheel.", CAT_PEOPLE, 0 },
     { "barn", "Barn", "A big wooden house for the farm.", CAT_PEOPLE, ELEMENT_TERMINAL },
     { "greenhouse", "Greenhouse", "A glass house for plants.", CAT_PEOPLE, ELEMENT_TERMINAL },
     { "igloo", "Igloo", "A snug house made of snow.", CAT_PEOPLE, ELEMENT_TERMINAL },
-    { "hut", "Hut", "A small house with a straw roof.", CAT_PEOPLE, ELEMENT_TERMINAL },
+    { "hut", "Hut", "A small house with a straw roof.", CAT_PEOPLE, 0 },
     { "pyramid", "Pyramid", "A giant stone tomb in the desert.", CAT_PEOPLE, ELEMENT_TERMINAL },
     { "market", "Market", "Where coins become food and goods.", CAT_PEOPLE, ELEMENT_TERMINAL },
     { "library", "Library", "A house full of books.", CAT_PEOPLE, ELEMENT_TERMINAL },
     { "museum", "Museum", "A house for old and amazing things.", CAT_PEOPLE, ELEMENT_TERMINAL },
-    { "hospital", "Hospital", "A house where doctors work.", CAT_PEOPLE, ELEMENT_TERMINAL },
+    { "hospital", "Hospital", "A house where doctors work.", CAT_PEOPLE, 0 },
     { "factory", "Factory", "A house full of machines.", CAT_PEOPLE, 0 },
     { "harbor", "Harbor", "A safe place for boats to rest.", CAT_PEOPLE, ELEMENT_TERMINAL },
     { "park", "Park", "Trees and grass in the middle of a city.", CAT_PEOPLE, 0 },
@@ -472,7 +472,7 @@ const ElementInfo g_elements[ELEMENT_COUNT] = {
     { "ruins", "Ruins", "What is left of a castle.", CAT_PEOPLE, ELEMENT_TERMINAL },
     { "oven", "Oven", "A brick box that bakes.", CAT_PEOPLE, 0 },
     { "forge", "Forge", "A roaring fire for working metal.", CAT_FIRE, 0 },
-    { "dam", "Dam", "A wall that holds back a river.", CAT_PEOPLE, ELEMENT_TERMINAL },
+    { "dam", "Dam", "A wall that holds back a river.", CAT_PEOPLE, 0 },
     { "bakery", "Bakery", "A shop that smells of fresh bread.", CAT_PEOPLE, ELEMENT_TERMINAL },
     { "school", "School", "A house for learning.", CAT_PEOPLE, ELEMENT_TERMINAL },
     { "aquarium", "Aquarium", "A glass box full of fish.", CAT_PEOPLE, ELEMENT_TERMINAL },
@@ -491,7 +491,7 @@ const ElementInfo g_elements[ELEMENT_COUNT] = {
     { "ship", "Ship", "A boat with an engine inside.", CAT_PEOPLE, 0 },
     { "submarine", "Submarine", "A ship that likes to go under.", CAT_PEOPLE, ELEMENT_TERMINAL },
     { "plane", "Plane", "An engine with wings.", CAT_PEOPLE, 0 },
-    { "helicopter", "Helicopter", "A plane with a windmill on top.", CAT_PEOPLE, ELEMENT_TERMINAL },
+    { "helicopter", "Helicopter", "A plane with a windmill on top.", CAT_PEOPLE, 0 },
     { "rocket", "Rocket", "An engine pointed at space.", CAT_PEOPLE, 0 },
     { "satellite", "Satellite", "A machine circling the planet.", CAT_SKY, ELEMENT_TERMINAL },
     { "blimp", "Blimp", "A balloon with an engine.", CAT_PEOPLE, ELEMENT_TERMINAL },
@@ -522,56 +522,95 @@ const RecipeEntry g_recipes[RECIPE_COUNT] = {
     { 0x00000001u, EL_STEAM }, // fire + water
     { 0x00000002u, EL_LAVA }, // fire + earth
     { 0x00000003u, EL_ENERGY }, // fire + air
+    { 0x00000005u, EL_BRICK }, // fire + mud
     { 0x0000000Au, EL_METAL }, // fire + stone
     { 0x0000000Bu, EL_GLASS }, // fire + sand
+    { 0x0000000Du, EL_STEAM }, // fire + rain
+    { 0x0000000Eu, EL_SALT }, // fire + sea
     { 0x00000015u, EL_BRICK }, // fire + clay
     { 0x00000016u, EL_OVEN }, // fire + brick
     { 0x00000018u, EL_ASH }, // fire + plant
+    { 0x0000001Eu, EL_WILDFIRE }, // fire + wind
     { 0x00000021u, EL_SUN }, // fire + sky
     { 0x00000024u, EL_METEOR }, // fire + star
+    { 0x00000027u, EL_PUDDLE }, // fire + snow
+    { 0x00000028u, EL_PUDDLE }, // fire + ice
     { 0x00000038u, EL_RUBY }, // fire + crystal
+    { 0x0000003Eu, EL_ASH }, // fire + tree
+    { 0x0000003Fu, EL_WILDFIRE }, // fire + grass
     { 0x00000045u, EL_WILDFIRE }, // fire + forest
     { 0x00000048u, EL_FIREFLY }, // fire + insect
     { 0x0000004Bu, EL_OMELETTE }, // fire + egg
+    { 0x00000055u, EL_ENERGY }, // fire + coal
     { 0x00000058u, EL_CAMPFIRE }, // fire + wood
     { 0x0000005Au, EL_PORCELAIN }, // fire + pottery
     { 0x0000005Fu, EL_BREAD }, // fire + wheat
     { 0x00000060u, EL_TOAST }, // fire + bread
     { 0x00000073u, EL_COPPER }, // fire + ore
+    { 0x00000074u, EL_STEEL }, // fire + iron
     { 0x0000007Cu, EL_CEMENT }, // fire + limestone
+    { 0x0000008Cu, EL_SMOKE }, // fire + oil
+    { 0x000000C4u, EL_WILDFIRE }, // fire + jungle
+    { 0x000000C8u, EL_WILDFIRE }, // fire + savanna
+    { 0x000000CAu, EL_ASH }, // fire + hay
     { 0x000000CDu, EL_SUGAR }, // fire + sugarcane
     { 0x000000D8u, EL_POPCORN }, // fire + corn
     { 0x000000DAu, EL_COFFEE }, // fire + bean
     { 0x000000E3u, EL_BACON }, // fire + pig
     { 0x000000E4u, EL_ROAST }, // fire + chicken
     { 0x00000117u, EL_WAX }, // fire + beehive
+    { 0x00000118u, EL_CANDLE }, // fire + wax
+    { 0x00000138u, EL_BREAD }, // fire + dough
     { 0x0000013Fu, EL_CANDY }, // fire + sugar
     { 0x00000144u, EL_ROAST }, // fire + meat
+    { 0x0000015Cu, EL_ASH }, // fire + paper
+    { 0x00000171u, EL_FIREWORKS }, // fire + gunpowder
     { 0x00010001u, EL_SEA }, // water + water
     { 0x00010002u, EL_MUD }, // water + earth
     { 0x00010003u, EL_MIST }, // water + air
+    { 0x00010005u, EL_SWAMP }, // water + mud
     { 0x00010006u, EL_STONE }, // water + lava
+    { 0x00010007u, EL_MUD }, // water + dust
+    { 0x0001000Au, EL_PEBBLE }, // water + stone
+    { 0x0001000Bu, EL_BEACH }, // water + sand
     { 0x0001000Cu, EL_RAIN }, // water + cloud
+    { 0x0001000Eu, EL_OCEAN }, // water + sea
     { 0x0001000Fu, EL_SPRING }, // water + pressure
     { 0x00010010u, EL_HOT_SPRING }, // water + volcano
     { 0x00010011u, EL_BOTTLE }, // water + glass
     { 0x00010016u, EL_WELL }, // water + brick
     { 0x00010017u, EL_FISH }, // water + life
+    { 0x00010018u, EL_ALGAE }, // water + plant
     { 0x00010019u, EL_SPROUT }, // water + seed
     { 0x0001001Bu, EL_BUCKET }, // water + metal
     { 0x0001001Cu, EL_INK }, // water + ash
+    { 0x0001001Eu, EL_WAVE }, // water + wind
+    { 0x0001001Fu, EL_POND }, // water + puddle
     { 0x00010020u, EL_RIVER }, // water + mountain
+    { 0x00010021u, EL_RAIN }, // water + sky
+    { 0x00010022u, EL_CLOUD }, // water + sun
     { 0x00010025u, EL_PAINT }, // water + rainbow
     { 0x00010026u, EL_ICE }, // water + cold
+    { 0x00010029u, EL_WHIRLPOOL }, // water + tornado
     { 0x0001002Eu, EL_OASIS }, // water + desert
     { 0x00010031u, EL_STALACTITE }, // water + cave
+    { 0x00010035u, EL_SEA }, // water + salt
+    { 0x00010046u, EL_JUICE }, // water + fruit
+    { 0x0001004Cu, EL_DUCK }, // water + bird
+    { 0x00010052u, EL_FISH }, // water + animal
     { 0x00010058u, EL_PAPER }, // water + wood
+    { 0x0001005Bu, EL_WATERMILL }, // water + wheel
     { 0x0001005Eu, EL_RICE }, // water + farm
+    { 0x0001006Cu, EL_MUD }, // water + soil
     { 0x00010074u, EL_RUST }, // water + iron
     { 0x0001007Fu, EL_CONCRETE }, // water + cement
+    { 0x000100BFu, EL_TEA }, // water + leaf
     { 0x000100CBu, EL_TEA }, // water + herb
+    { 0x000100DAu, EL_COFFEE }, // water + bean
     { 0x00010137u, EL_DOUGH }, // water + flour
     { 0x0001013Fu, EL_SYRUP }, // water + sugar
+    { 0x00010174u, EL_INK }, // water + charcoal
+    { 0x00010175u, EL_RAFT }, // water + plank
     { 0x00010198u, EL_FOUNTAIN }, // water + statue
     { 0x00020002u, EL_HILL }, // earth + earth
     { 0x00020003u, EL_DUST }, // earth + air
@@ -583,9 +622,11 @@ const RecipeEntry g_recipes[RECIPE_COUNT] = {
     { 0x0002000Fu, EL_STONE }, // earth + pressure
     { 0x00020011u, EL_CRYSTAL }, // earth + glass
     { 0x00020017u, EL_PLANT }, // earth + life
+    { 0x00020018u, EL_GRASS }, // earth + plant
     { 0x00020019u, EL_TREE }, // earth + seed
     { 0x0002001Bu, EL_ORE }, // earth + metal
     { 0x00020024u, EL_PLANET }, // earth + star
+    { 0x00020026u, EL_TUNDRA }, // earth + cold
     { 0x00020027u, EL_TUNDRA }, // earth + snow
     { 0x0002002Au, EL_LAKE }, // earth + river
     { 0x00020030u, EL_MOUNTAIN }, // earth + earthquake
@@ -597,13 +638,16 @@ const RecipeEntry g_recipes[RECIPE_COUNT] = {
     { 0x00020057u, EL_SHOVEL }, // earth + tool
     { 0x0002005Eu, EL_POTATO }, // earth + farm
     { 0x0002008Au, EL_AMBER }, // earth + resin
+    { 0x000200ABu, EL_PLANET }, // earth + space
     { 0x000200B3u, EL_PUMPKIN }, // earth + vine
     { 0x000200C0u, EL_PINE }, // earth + pinecone
+    { 0x000200F1u, EL_ANTHILL }, // earth + ant
     { 0x0002015Cu, EL_MAP }, // earth + paper
     { 0x0002017Bu, EL_FARM }, // earth + plow
     { 0x00030003u, EL_PRESSURE }, // air + air
     { 0x00030004u, EL_CLOUD }, // air + steam
     { 0x00030006u, EL_PUMICE }, // air + lava
+    { 0x00030008u, EL_WIND }, // air + energy
     { 0x00030009u, EL_CLOUD }, // air + mist
     { 0x0003000Au, EL_SAND }, // air + stone
     { 0x0003000Bu, EL_DUST }, // air + sand
@@ -613,28 +657,42 @@ const RecipeEntry g_recipes[RECIPE_COUNT] = {
     { 0x00030012u, EL_THUNDER }, // air + lightning
     { 0x0003001Cu, EL_SMOKE }, // air + ash
     { 0x00030020u, EL_COLD }, // air + mountain
+    { 0x00030028u, EL_COLD }, // air + ice
     { 0x0003004Bu, EL_BIRD }, // air + egg
     { 0x00030059u, EL_SMOKE }, // air + campfire
+    { 0x000300B6u, EL_FLUTE }, // air + reed
     { 0x000300B7u, EL_FLUTE }, // air + bamboo
     { 0x00030114u, EL_BALL }, // air + leather
     { 0x00030170u, EL_BALLOON }, // air + rubber
     { 0x0004001Bu, EL_ENGINE }, // steam + metal
+    { 0x00040026u, EL_MIST }, // steam + cold
+    { 0x000401D7u, EL_TRAIN }, // steam + railway
     { 0x00050009u, EL_SWAMP }, // mud + mist
     { 0x0005000Bu, EL_CLAY }, // mud + sand
     { 0x00050017u, EL_WORM }, // mud + life
     { 0x00050052u, EL_PIG }, // mud + animal
     { 0x00050071u, EL_FOSSIL }, // mud + bone
+    { 0x0006000Eu, EL_ISLAND }, // lava + sea
     { 0x00060020u, EL_VOLCANO }, // lava + mountain
     { 0x00060026u, EL_OBSIDIAN }, // lava + cold
+    { 0x00060028u, EL_OBSIDIAN }, // lava + ice
     { 0x00070017u, EL_INSECT }, // dust + life
+    { 0x0007001Eu, EL_SANDSTORM }, // dust + wind
+    { 0x00070040u, EL_POLLEN }, // dust + flower
     { 0x0007007Cu, EL_CHALK }, // dust + limestone
+    { 0x000700ABu, EL_NEBULA }, // dust + space
     { 0x0008000Cu, EL_LIGHTNING }, // energy + cloud
     { 0x0008000Eu, EL_LIFE }, // energy + sea
+    { 0x00080013u, EL_LIGHTNING }, // energy + storm
     { 0x00080021u, EL_AURORA }, // energy + sky
     { 0x00080169u, EL_ELECTRICITY }, // energy + wire
+    { 0x00090009u, EL_FOG }, // mist + mist
     { 0x00090018u, EL_FERN }, // mist + plant
+    { 0x00090026u, EL_FROST }, // mist + cold
     { 0x0009003Fu, EL_DEW }, // mist + grass
+    { 0x000900BFu, EL_DEW }, // mist + leaf
     { 0x000A000Au, EL_MOUNTAIN }, // stone + stone
+    { 0x000A000Bu, EL_SANDSTONE }, // stone + sand
     { 0x000A000Fu, EL_GRANITE }, // stone + pressure
     { 0x000A0017u, EL_EGG }, // stone + life
     { 0x000A0018u, EL_MOSS }, // stone + plant
@@ -649,6 +707,7 @@ const RecipeEntry g_recipes[RECIPE_COUNT] = {
     { 0x000A0042u, EL_CORAL }, // stone + algae
     { 0x000A0054u, EL_TOOL }, // stone + human
     { 0x000A0057u, EL_WHEEL }, // stone + tool
+    { 0x000A0058u, EL_AXE }, // stone + wood
     { 0x000A005Bu, EL_ROAD }, // stone + wheel
     { 0x000A005Fu, EL_FLOUR }, // stone + wheat
     { 0x000A0064u, EL_BOULDER }, // stone + hill
@@ -656,11 +715,15 @@ const RecipeEntry g_recipes[RECIPE_COUNT] = {
     { 0x000A007Au, EL_KNIFE }, // stone + steel
     { 0x000A007Eu, EL_FLINT }, // stone + chalk
     { 0x000A00ABu, EL_ASTEROID }, // stone + space
+    { 0x000A0179u, EL_GRAVEL }, // stone + pickaxe
     { 0x000B000Bu, EL_DESERT }, // sand + sand
     { 0x000B000Eu, EL_BEACH }, // sand + sea
     { 0x000B000Fu, EL_SANDSTONE }, // sand + pressure
     { 0x000B0011u, EL_HOURGLASS }, // sand + glass
+    { 0x000B0012u, EL_GLASS }, // sand + lightning
     { 0x000B0013u, EL_SANDSTORM }, // sand + storm
+    { 0x000B0018u, EL_CACTUS }, // sand + plant
+    { 0x000B001Eu, EL_DUNE }, // sand + wind
     { 0x000B0021u, EL_STAR }, // sand + sky
     { 0x000B0022u, EL_DESERT }, // sand + sun
     { 0x000B0038u, EL_QUARTZ }, // sand + crystal
@@ -670,19 +733,26 @@ const RecipeEntry g_recipes[RECIPE_COUNT] = {
     { 0x000B00F8u, EL_PEARL }, // sand + shell
     { 0x000C000Fu, EL_STORM }, // cloud + pressure
     { 0x000C0018u, EL_COTTON }, // cloud + plant
+    { 0x000C001Eu, EL_STORM }, // cloud + wind
     { 0x000C0022u, EL_SUNSET }, // cloud + sun
     { 0x000C0026u, EL_SNOW }, // cloud + cold
     { 0x000C009Du, EL_STORM }, // cloud + thunder
     { 0x000C00ABu, EL_NEBULA }, // cloud + space
     { 0x000D0018u, EL_GRASS }, // rain + plant
+    { 0x000D0019u, EL_SPROUT }, // rain + seed
+    { 0x000D001Eu, EL_STORM }, // rain + wind
     { 0x000D001Fu, EL_POND }, // rain + puddle
+    { 0x000D0020u, EL_RIVER }, // rain + mountain
     { 0x000D0022u, EL_RAINBOW }, // rain + sun
     { 0x000D0026u, EL_SNOW }, // rain + cold
     { 0x000D0028u, EL_HAIL }, // rain + ice
     { 0x000D002Au, EL_FLOOD }, // rain + river
+    { 0x000D002Bu, EL_FLOOD }, // rain + lake
     { 0x000D0031u, EL_SINKHOLE }, // rain + cave
     { 0x000D0045u, EL_JUNGLE }, // rain + forest
+    { 0x000D006Cu, EL_MUD }, // rain + soil
     { 0x000D0074u, EL_RUST }, // rain + iron
+    { 0x000D00C6u, EL_FLOWER }, // rain + garden
     { 0x000D015Au, EL_UMBRELLA }, // rain + fabric
     { 0x000E000Eu, EL_OCEAN }, // sea + sea
     { 0x000E0010u, EL_ISLAND }, // sea + volcano
@@ -690,23 +760,31 @@ const RecipeEntry g_recipes[RECIPE_COUNT] = {
     { 0x000E0017u, EL_FISH }, // sea + life
     { 0x000E0018u, EL_ALGAE }, // sea + plant
     { 0x000E001Eu, EL_WAVE }, // sea + wind
+    { 0x000E0020u, EL_CLIFF }, // sea + mountain
     { 0x000E0022u, EL_SALT }, // sea + sun
     { 0x000E0023u, EL_TIDE }, // sea + moon
+    { 0x000E0024u, EL_STARFISH }, // sea + star
+    { 0x000E0026u, EL_ICEBERG }, // sea + cold
     { 0x000E0028u, EL_ICEBERG }, // sea + ice
     { 0x000E0029u, EL_WHIRLPOOL }, // sea + tornado
     { 0x000E002Au, EL_DELTA }, // sea + river
     { 0x000E002Du, EL_LAGOON }, // sea + beach
     { 0x000E0030u, EL_TSUNAMI }, // sea + earthquake
+    { 0x000E003Du, EL_TSUNAMI }, // sea + meteor
     { 0x000E0042u, EL_SEAWEED }, // sea + algae
+    { 0x000E0047u, EL_REEF }, // sea + coral
     { 0x000E004Cu, EL_SEAGULL }, // sea + bird
     { 0x000E0052u, EL_WHALE }, // sea + animal
     { 0x000E0058u, EL_BOAT }, // sea + wood
+    { 0x000E0092u, EL_LAGOON }, // sea + reef
     { 0x000E00E0u, EL_SEAHORSE }, // sea + horse
+    { 0x000E017Cu, EL_FISH }, // sea + fishing_rod
     { 0x000E017Du, EL_FISH }, // sea + net
     { 0x000E01AEu, EL_LIGHTHOUSE }, // sea + tower
     { 0x000F0015u, EL_SLATE }, // pressure + clay
     { 0x000F001Cu, EL_COAL }, // pressure + ash
     { 0x000F0024u, EL_BLACK_HOLE }, // pressure + star
+    { 0x000F0033u, EL_GEYSER }, // pressure + hot_spring
     { 0x000F0042u, EL_OIL }, // pressure + algae
     { 0x000F0046u, EL_JUICE }, // pressure + fruit
     { 0x000F0047u, EL_LIMESTONE }, // pressure + coral
@@ -716,40 +794,54 @@ const RecipeEntry g_recipes[RECIPE_COUNT] = {
     { 0x000F007Cu, EL_MARBLE }, // pressure + limestone
     { 0x000F00B5u, EL_COAL }, // pressure + fern
     { 0x000F00CFu, EL_JUICE }, // pressure + apple
+    { 0x000F00D1u, EL_JUICE }, // pressure + berry
     { 0x000F00D2u, EL_JUICE }, // pressure + grape
     { 0x000F00D3u, EL_JUICE }, // pressure + orange
+    { 0x000F00F8u, EL_LIMESTONE }, // pressure + shell
     { 0x000F0113u, EL_BUTTER }, // pressure + milk
     { 0x00100036u, EL_SULFUR }, // volcano + smoke
+    { 0x00100095u, EL_HOT_SPRING }, // volcano + spring
     { 0x00110018u, EL_GREENHOUSE }, // glass + plant
+    { 0x0011001Bu, EL_MIRROR }, // glass + metal
     { 0x0011004Au, EL_JELLYFISH }, // glass + fish
     { 0x00110057u, EL_LENS }, // glass + tool
     { 0x0011005Cu, EL_WINDOW }, // glass + house
     { 0x00110078u, EL_MIRROR }, // glass + silver
+    { 0x001100C6u, EL_GREENHOUSE }, // glass + garden
     { 0x00110163u, EL_LANTERN }, // glass + candle
+    { 0x001101ADu, EL_WINDOW }, // glass + wall
     { 0x001101E4u, EL_LIGHT_BULB }, // glass + electricity
     { 0x001101E9u, EL_TELEVISION }, // glass + radio
+    { 0x00120013u, EL_THUNDER }, // lightning + storm
     { 0x00120014u, EL_LIFE }, // lightning + swamp
     { 0x0012001Bu, EL_ELECTRICITY }, // lightning + metal
+    { 0x00120045u, EL_WILDFIRE }, // lightning + forest
     { 0x00120074u, EL_MAGNET }, // lightning + iron
     { 0x0013001Eu, EL_TORNADO }, // storm + wind
     { 0x00130027u, EL_BLIZZARD }, // storm + snow
     { 0x00130028u, EL_HAIL }, // storm + ice
     { 0x0013002Au, EL_FLOOD }, // storm + river
     { 0x0013002Eu, EL_SANDSTORM }, // storm + desert
+    { 0x00130091u, EL_HURRICANE }, // storm + ocean
     { 0x00140018u, EL_MUSHROOM }, // swamp + plant
+    { 0x0014003Fu, EL_REED }, // swamp + grass
     { 0x00140041u, EL_PEAT }, // swamp + moss
     { 0x0014004Au, EL_FROG }, // swamp + fish
     { 0x0014004Du, EL_CROCODILE }, // swamp + lizard
+    { 0x0014005Eu, EL_RICE }, // swamp + farm
     { 0x00150017u, EL_HUMAN }, // clay + life
     { 0x00150057u, EL_POTTERY }, // clay + tool
+    { 0x0015005Bu, EL_POTTERY }, // clay + wheel
     { 0x00160016u, EL_WALL }, // brick + brick
     { 0x0016002Au, EL_BRIDGE }, // brick + river
     { 0x00160036u, EL_CHIMNEY }, // brick + smoke
     { 0x00160054u, EL_BUILDER }, // brick + human
     { 0x00160058u, EL_HOUSE }, // brick + wood
+    { 0x0016007Fu, EL_WALL }, // brick + cement
     { 0x00170021u, EL_BIRD }, // life + sky
     { 0x0017003Fu, EL_ANIMAL }, // life + grass
     { 0x00170045u, EL_ANIMAL }, // life + forest
+    { 0x0017006Cu, EL_WORM }, // life + soil
     { 0x00170072u, EL_DINOSAUR }, // life + fossil
     { 0x00180018u, EL_SEED }, // plant + plant
     { 0x00180022u, EL_FLOWER }, // plant + sun
@@ -759,20 +851,28 @@ const RecipeEntry g_recipes[RECIPE_COUNT] = {
     { 0x0018003Eu, EL_VINE }, // plant + tree
     { 0x00180048u, EL_FLYTRAP }, // plant + insect
     { 0x0018005Eu, EL_CARROT }, // plant + farm
+    { 0x00180069u, EL_MOSS }, // plant + boulder
+    { 0x001800C4u, EL_VINE }, // plant + jungle
     { 0x001800C6u, EL_HERB }, // plant + garden
     { 0x00190054u, EL_FARM }, // seed + human
+    { 0x0019005Eu, EL_WHEAT }, // seed + farm
+    { 0x0019006Cu, EL_TREE }, // seed + soil
     { 0x001900B3u, EL_BEAN }, // seed + vine
     { 0x001900BBu, EL_PINECONE }, // seed + pine
+    { 0x001900C6u, EL_FLOWER }, // seed + garden
     { 0x001A0020u, EL_CLIFF }, // wave + mountain
     { 0x001A0030u, EL_TSUNAMI }, // wave + earthquake
     { 0x001A0053u, EL_DOLPHIN }, // wave + whale
     { 0x001A01E4u, EL_RADIO }, // wave + electricity
     { 0x001B0020u, EL_ORE }, // metal + mountain
+    { 0x001B004Cu, EL_PLANE }, // metal + bird
     { 0x001B0054u, EL_TOOL }, // metal + human
     { 0x001B0057u, EL_SAW }, // metal + tool
     { 0x001B0058u, EL_BARREL }, // metal + wood
     { 0x001B005Bu, EL_GEAR }, // metal + wheel
     { 0x001B0062u, EL_CITY }, // metal + village
+    { 0x001B0158u, EL_CHAIN }, // metal + rope
+    { 0x001B0159u, EL_WIRE }, // metal + thread
     { 0x001B01C7u, EL_FORGE }, // metal + oven
     { 0x001B01ECu, EL_ROBOT }, // metal + computer
     { 0x001C008Cu, EL_SOAP }, // ash + oil
@@ -796,14 +896,18 @@ const RecipeEntry g_recipes[RECIPE_COUNT] = {
     { 0x0020004Cu, EL_EAGLE }, // mountain + bird
     { 0x00200052u, EL_GOAT }, // mountain + animal
     { 0x00200057u, EL_PICKAXE }, // mountain + tool
+    { 0x00200179u, EL_MINE }, // mountain + pickaxe
     { 0x002001B0u, EL_TUNNEL }, // mountain + road
     { 0x00210023u, EL_NIGHT }, // sky + moon
     { 0x00210024u, EL_CONSTELLATION }, // sky + star
     { 0x00210038u, EL_SAPPHIRE }, // sky + crystal
+    { 0x002100B1u, EL_STAR }, // sky + night
     { 0x00210171u, EL_FIREWORKS }, // sky + gunpowder
     { 0x002101ADu, EL_TOWER }, // sky + wall
     { 0x00220022u, EL_DROUGHT }, // sun + sun
     { 0x00220023u, EL_ECLIPSE }, // sun + moon
+    { 0x00220027u, EL_PUDDLE }, // sun + snow
+    { 0x00220028u, EL_PUDDLE }, // sun + ice
     { 0x00220038u, EL_RAINBOW }, // sun + crystal
     { 0x00220039u, EL_RIVER }, // sun + glacier
     { 0x0022003Eu, EL_FRUIT }, // sun + tree
@@ -812,28 +916,42 @@ const RecipeEntry g_recipes[RECIPE_COUNT] = {
     { 0x00220046u, EL_ORANGE }, // sun + fruit
     { 0x0022005Eu, EL_CORN }, // sun + farm
     { 0x00220073u, EL_GOLD }, // sun + ore
+    { 0x002200B1u, EL_SUNSET }, // sun + night
+    { 0x002200B3u, EL_GRAPE }, // sun + vine
     { 0x002201E4u, EL_SOLAR_PANEL }, // sun + electricity
+    { 0x00230024u, EL_NIGHT }, // moon + star
     { 0x0023003Du, EL_CRATER }, // moon + meteor
     { 0x0023004Cu, EL_OWL }, // moon + bird
     { 0x00230052u, EL_WOLF }, // moon + animal
     { 0x00230073u, EL_SILVER }, // moon + ore
+    { 0x00230091u, EL_TIDE }, // moon + ocean
     { 0x00240024u, EL_SPACE }, // star + star
     { 0x00240028u, EL_COMET }, // star + ice
     { 0x0024004Au, EL_STARFISH }, // star + fish
     { 0x002400ABu, EL_GALAXY }, // star + space
+    { 0x002400B1u, EL_CONSTELLATION }, // star + night
     { 0x0024019Bu, EL_TELESCOPE }, // star + lens
     { 0x00250048u, EL_BUTTERFLY }, // rainbow + insect
     { 0x0025004Cu, EL_PEACOCK }, // rainbow + bird
+    { 0x0026002Au, EL_ICE }, // cold + river
     { 0x0026002Bu, EL_ICE }, // cold + lake
+    { 0x0026003Eu, EL_PINE }, // cold + tree
+    { 0x0026004Cu, EL_PENGUIN }, // cold + bird
     { 0x0026009Au, EL_FROST }, // cold + dew
+    { 0x00260102u, EL_POLAR_BEAR }, // cold + bear
+    { 0x00260113u, EL_ICE_CREAM }, // cold + milk
+    { 0x002601E4u, EL_FRIDGE }, // cold + electricity
     { 0x00270027u, EL_SNOWBALL }, // snow + snow
     { 0x00270030u, EL_AVALANCHE }, // snow + earthquake
     { 0x0027003Eu, EL_PINE }, // snow + tree
+    { 0x0027004Cu, EL_PENGUIN }, // snow + bird
     { 0x00270054u, EL_SNOWMAN }, // snow + human
     { 0x00270058u, EL_SLED }, // snow + wood
     { 0x0027005Cu, EL_IGLOO }, // snow + house
     { 0x00270102u, EL_POLAR_BEAR }, // snow + bear
     { 0x00270113u, EL_ICE_CREAM }, // snow + milk
+    { 0x00270194u, EL_SNOWBALL }, // snow + ball
+    { 0x00280028u, EL_GLACIER }, // ice + ice
     { 0x0028003Du, EL_COMET }, // ice + meteor
     { 0x0028004Cu, EL_PENGUIN }, // ice + bird
     { 0x00280052u, EL_SEAL }, // ice + animal
@@ -849,24 +967,36 @@ const RecipeEntry g_recipes[RECIPE_COUNT] = {
     { 0x002A0058u, EL_BOAT }, // river + wood
     { 0x002A005Bu, EL_WATERMILL }, // river + wheel
     { 0x002A0064u, EL_VALLEY }, // river + hill
+    { 0x002A0067u, EL_WATERFALL }, // river + cliff
     { 0x002A0080u, EL_DAM }, // river + concrete
+    { 0x002A0091u, EL_DELTA }, // river + ocean
     { 0x002A00DDu, EL_OTTER }, // river + mouse
     { 0x002A0175u, EL_BRIDGE }, // river + plank
+    { 0x002A017Cu, EL_FISH }, // river + fishing_rod
+    { 0x002A017Du, EL_FISH }, // river + net
+    { 0x002A01ADu, EL_DAM }, // river + wall
+    { 0x002B003Eu, EL_WILLOW }, // lake + tree
+    { 0x002B0048u, EL_DRAGONFLY }, // lake + insect
     { 0x002B004Cu, EL_SWAN }, // lake + bird
     { 0x002B017Cu, EL_FISH }, // lake + fishing_rod
     { 0x002D003Eu, EL_PALM_TREE }, // beach + tree
     { 0x002D004Bu, EL_TURTLE }, // beach + egg
     { 0x002D004Cu, EL_SEAGULL }, // beach + bird
     { 0x002E003Fu, EL_SAVANNA }, // desert + grass
+    { 0x002E0048u, EL_SCORPION }, // desert + insect
+    { 0x002E004Bu, EL_LIZARD }, // desert + egg
     { 0x002E004Eu, EL_TORTOISE }, // desert + turtle
     { 0x002E0052u, EL_BONE }, // desert + animal
+    { 0x002E0095u, EL_OASIS }, // desert + spring
     { 0x002E00E0u, EL_CAMEL }, // desert + horse
     { 0x002E00EFu, EL_SCORPION }, // desert + spider
+    { 0x0030005Cu, EL_RUINS }, // earthquake + house
     { 0x00300063u, EL_RUINS }, // earthquake + city
     { 0x003001AFu, EL_RUINS }, // earthquake + castle
     { 0x00310038u, EL_AMETHYST }, // cave + crystal
     { 0x00310048u, EL_SPIDER }, // cave + insect
     { 0x0031004Au, EL_OCTOPUS }, // cave + fish
+    { 0x00310052u, EL_BEAR }, // cave + animal
     { 0x00310054u, EL_HOUSE }, // cave + human
     { 0x003100DDu, EL_BAT }, // cave + mouse
     { 0x00310179u, EL_MINE }, // cave + pickaxe
@@ -874,6 +1004,7 @@ const RecipeEntry g_recipes[RECIPE_COUNT] = {
     { 0x003500D7u, EL_FRIES }, // salt + potato
     { 0x00350144u, EL_ROAST }, // salt + meat
     { 0x00360058u, EL_CHARCOAL }, // smoke + wood
+    { 0x0036005Cu, EL_CHIMNEY }, // smoke + house
     { 0x0038003Fu, EL_EMERALD }, // crystal + grass
     { 0x003801E6u, EL_LASER }, // crystal + light_bulb
     { 0x0039004Cu, EL_PENGUIN }, // glacier + bird
@@ -888,15 +1019,20 @@ const RecipeEntry g_recipes[RECIPE_COUNT] = {
     { 0x003E0057u, EL_WOOD }, // tree + tool
     { 0x003E005Eu, EL_ORCHARD }, // tree + farm
     { 0x003E0063u, EL_PARK }, // tree + city
+    { 0x003E006Cu, EL_ROOT }, // tree + soil
     { 0x003E00B6u, EL_BAMBOO }, // tree + reed
     { 0x003E00DDu, EL_SQUIRREL }, // tree + mouse
     { 0x003E00EFu, EL_WEB }, // tree + spider
     { 0x003E00F5u, EL_SILK }, // tree + caterpillar
     { 0x003E0102u, EL_KOALA }, // tree + bear
     { 0x003E0176u, EL_WOOD }, // tree + axe
+    { 0x003E0177u, EL_WOOD }, // tree + saw
+    { 0x003F003Fu, EL_MEADOW }, // grass + grass
     { 0x003F0040u, EL_MEADOW }, // grass + flower
     { 0x003F0052u, EL_COW }, // grass + animal
     { 0x003F005Eu, EL_WHEAT }, // grass + farm
+    { 0x003F017Au, EL_HAY }, // grass + scythe
+    { 0x00400040u, EL_GARDEN }, // flower + flower
     { 0x00400043u, EL_ROSE }, // flower + cactus
     { 0x00400048u, EL_BEE }, // flower + insect
     { 0x00400050u, EL_HONEY }, // flower + bee
@@ -904,54 +1040,81 @@ const RecipeEntry g_recipes[RECIPE_COUNT] = {
     { 0x0040005Cu, EL_GARDEN }, // flower + house
     { 0x00400096u, EL_LILY }, // flower + pond
     { 0x004000B4u, EL_ROSE }, // flower + bush
+    { 0x004000F5u, EL_BUTTERFLY }, // flower + caterpillar
+    { 0x00420091u, EL_SEAWEED }, // algae + ocean
     { 0x00440060u, EL_MOLD }, // mushroom + bread
     { 0x00450052u, EL_BEAR }, // forest + animal
     { 0x004500DBu, EL_FOX }, // forest + wolf
     { 0x004500E0u, EL_DEER }, // forest + horse
+    { 0x00450176u, EL_WOOD }, // forest + axe
+    { 0x00460046u, EL_SALAD }, // fruit + fruit
+    { 0x0046005Eu, EL_ORCHARD }, // fruit + farm
     { 0x004600B3u, EL_GRAPE }, // fruit + vine
     { 0x004600B4u, EL_BERRY }, // fruit + bush
     { 0x004600BCu, EL_COCONUT }, // fruit + palm_tree
+    { 0x004600C7u, EL_APPLE }, // fruit + orchard
     { 0x0046013Fu, EL_JAM }, // fruit + sugar
     { 0x00470047u, EL_REEF }, // coral + coral
     { 0x00480058u, EL_BEETLE }, // insect + wood
     { 0x0048008Au, EL_AMBER }, // insect + resin
     { 0x0048008Bu, EL_FOSSIL }, // insect + amber
     { 0x00480096u, EL_DRAGONFLY }, // insect + pond
+    { 0x004800B1u, EL_FIREFLY }, // insect + night
     { 0x004800BFu, EL_CATERPILLAR }, // insect + leaf
+    { 0x004800F0u, EL_SPIDER }, // insect + web
+    { 0x00480117u, EL_BEE }, // insect + beehive
     { 0x0048019Bu, EL_MICROSCOPE }, // insect + lens
+    { 0x004801E6u, EL_MOTH }, // insect + light_bulb
     { 0x0049004Du, EL_SNAKE }, // worm + lizard
     { 0x004900F8u, EL_SNAIL }, // worm + shell
     { 0x004A0054u, EL_FISHER }, // fish + human
     { 0x004A0061u, EL_AQUARIUM }, // fish + window
     { 0x004A0091u, EL_SHARK }, // fish + ocean
     { 0x004A00D9u, EL_SUSHI }, // fish + rice
+    { 0x004A00E0u, EL_SEAHORSE }, // fish + horse
     { 0x004A00F8u, EL_CRAB }, // fish + shell
+    { 0x004A015Eu, EL_OCTOPUS }, // fish + ink
+    { 0x004B0051u, EL_CATERPILLAR }, // egg + butterfly
     { 0x004B005Eu, EL_CHICKEN }, // egg + farm
+    { 0x004B0096u, EL_FROG }, // egg + pond
     { 0x004B010Fu, EL_BIRD }, // egg + nest
     { 0x004B0137u, EL_PASTA }, // egg + flour
     { 0x004B0138u, EL_CAKE }, // egg + dough
     { 0x004B0145u, EL_OMELETTE }, // egg + bacon
     { 0x004C004Cu, EL_EGG }, // bird + bird
     { 0x004C005Eu, EL_CHICKEN }, // bird + farm
+    { 0x004C0067u, EL_EAGLE }, // bird + cliff
     { 0x004C0093u, EL_FLAMINGO }, // bird + lagoon
     { 0x004C0096u, EL_DUCK }, // bird + pond
     { 0x004C00B1u, EL_OWL }, // bird + night
     { 0x004C00C4u, EL_PARROT }, // bird + jungle
     { 0x004C00CAu, EL_NEST }, // bird + hay
+    { 0x004C00DDu, EL_BAT }, // bird + mouse
     { 0x004C01D5u, EL_PLANE }, // bird + engine
     { 0x004F0096u, EL_LILY }, // frog + pond
+    { 0x00500054u, EL_BEEKEEPER }, // bee + human
+    { 0x0050005Cu, EL_BEEHIVE }, // bee + house
     { 0x005000C3u, EL_HONEY }, // bee + pollen
     { 0x005100B1u, EL_MOTH }, // butterfly + night
     { 0x00520057u, EL_MEAT }, // animal + tool
+    { 0x0052005Eu, EL_COW }, // animal + farm
     { 0x0052005Fu, EL_MOUSE }, // animal + wheat
+    { 0x00520091u, EL_WHALE }, // animal + ocean
     { 0x00520095u, EL_KANGAROO }, // animal + spring
     { 0x005200C4u, EL_MONKEY }, // animal + jungle
     { 0x005200C5u, EL_HORSE }, // animal + meadow
     { 0x005200C8u, EL_ELEPHANT }, // animal + savanna
+    { 0x005200CAu, EL_HORSE }, // animal + hay
     { 0x005200CCu, EL_SHEEP }, // animal + cotton
     { 0x005200D6u, EL_RABBIT }, // animal + carrot
     { 0x005200DDu, EL_CAT }, // animal + mouse
+    { 0x005200F8u, EL_TURTLE }, // animal + shell
+    { 0x00520112u, EL_SHEEP }, // animal + wool
+    { 0x00520113u, EL_CAT }, // animal + milk
+    { 0x00520140u, EL_MOUSE }, // animal + cheese
+    { 0x00520180u, EL_MEAT }, // animal + knife
     { 0x005201C2u, EL_ZOO }, // animal + park
+    { 0x005201C9u, EL_BEAVER }, // animal + dam
     { 0x00540058u, EL_CHAIR }, // human + wood
     { 0x0054005Du, EL_SAILOR }, // human + boat
     { 0x0054005Eu, EL_FARMER }, // human + farm
@@ -962,28 +1125,45 @@ const RecipeEntry g_recipes[RECIPE_COUNT] = {
     { 0x005400DFu, EL_MILK }, // human + cow
     { 0x005400E1u, EL_SHEPHERD }, // human + sheep
     { 0x00540117u, EL_BEEKEEPER }, // human + beehive
+    { 0x00540137u, EL_BAKER }, // human + flour
     { 0x0054015Au, EL_CLOTHES }, // human + fabric
     { 0x00540160u, EL_ARTIST }, // human + paint
+    { 0x00540161u, EL_ARTIST }, // human + brush
     { 0x00540169u, EL_TELEPHONE }, // human + wire
     { 0x00540176u, EL_LUMBERJACK }, // human + axe
+    { 0x00540177u, EL_LUMBERJACK }, // human + saw
+    { 0x00540179u, EL_MINER }, // human + pickaxe
+    { 0x0054017Bu, EL_FARMER }, // human + plow
+    { 0x0054017Cu, EL_FISHER }, // human + fishing_rod
+    { 0x0054017Du, EL_FISHER }, // human + net
     { 0x0054017Eu, EL_HUNTER }, // human + bow
+    { 0x0054017Fu, EL_HUNTER }, // human + arrow
+    { 0x0054018Au, EL_EXPLORER }, // human + compass
     { 0x0054018Bu, EL_EXPLORER }, // human + map
     { 0x0054019Cu, EL_ASTRONOMER }, // human + telescope
     { 0x005401A4u, EL_KNIGHT }, // human + armor
+    { 0x005401A5u, EL_KNIGHT }, // human + sword
     { 0x005401A7u, EL_DOCTOR }, // human + medicine
+    { 0x005401ADu, EL_BUILDER }, // human + wall
     { 0x005401B3u, EL_MINER }, // human + mine
+    { 0x005401BFu, EL_DOCTOR }, // human + hospital
     { 0x005401C8u, EL_BLACKSMITH }, // human + forge
+    { 0x005401D9u, EL_SAILOR }, // human + ship
     { 0x005401DBu, EL_PILOT }, // human + plane
+    { 0x005401DCu, EL_PILOT }, // human + helicopter
     { 0x005401DDu, EL_ASTRONAUT }, // human + rocket
     { 0x00550073u, EL_IRON }, // coal + ore
     { 0x00550074u, EL_STEEL }, // coal + iron
     { 0x0055008Eu, EL_GUNPOWDER }, // coal + sulfur
     { 0x00560077u, EL_RING }, // diamond + gold
+    { 0x00560078u, EL_RING }, // diamond + silver
+    { 0x00570058u, EL_PLANK }, // tool + wood
     { 0x0057005Eu, EL_PLOW }, // tool + farm
     { 0x0057005Fu, EL_SCYTHE }, // tool + wheat
     { 0x00570074u, EL_NAIL }, // tool + iron
     { 0x00570075u, EL_WIRE }, // tool + copper
     { 0x00570077u, EL_COIN }, // tool + gold
+    { 0x00570078u, EL_COIN }, // tool + silver
     { 0x00570079u, EL_BELL }, // tool + bronze
     { 0x0057007Au, EL_SWORD }, // tool + steel
     { 0x00570081u, EL_STATUE }, // tool + granite
@@ -1011,44 +1191,65 @@ const RecipeEntry g_recipes[RECIPE_COUNT] = {
     { 0x00580159u, EL_BOW }, // wood + thread
     { 0x0058015Au, EL_BED }, // wood + fabric
     { 0x00580177u, EL_PLANK }, // wood + saw
+    { 0x005801ADu, EL_DOOR }, // wood + wall
     { 0x00590144u, EL_ROAST }, // campfire + meat
     { 0x005A00CBu, EL_MEDICINE }, // pottery + herb
     { 0x005A00D2u, EL_WINE }, // pottery + grape
     { 0x005A00D6u, EL_SOUP }, // pottery + carrot
     { 0x005A00D7u, EL_SOUP }, // pottery + potato
+    { 0x005A0144u, EL_STEW }, // pottery + meat
     { 0x005B005Bu, EL_BICYCLE }, // wheel + wheel
     { 0x005B00CCu, EL_THREAD }, // wheel + cotton
     { 0x005B0112u, EL_THREAD }, // wheel + wool
+    { 0x005B0175u, EL_CART }, // wheel + plank
+    { 0x005B01D5u, EL_CAR }, // wheel + engine
     { 0x005C005Cu, EL_VILLAGE }, // house + house
     { 0x005C005Eu, EL_BARN }, // house + farm
+    { 0x005C0060u, EL_BAKERY }, // house + bread
     { 0x005C0072u, EL_MUSEUM }, // house + fossil
+    { 0x005C00DBu, EL_DOG }, // house + wolf
+    { 0x005C00DFu, EL_BARN }, // house + cow
+    { 0x005C00EFu, EL_WEB }, // house + spider
     { 0x005C012Au, EL_BAKERY }, // house + baker
     { 0x005C012Du, EL_HOSPITAL }, // house + doctor
     { 0x005C015Du, EL_LIBRARY }, // house + book
     { 0x005C0188u, EL_FACTORY }, // house + gear
     { 0x005C0198u, EL_MUSEUM }, // house + statue
     { 0x005C019Cu, EL_OBSERVATORY }, // house + telescope
+    { 0x005C01A7u, EL_HOSPITAL }, // house + medicine
+    { 0x005C01D5u, EL_FACTORY }, // house + engine
     { 0x005C01D8u, EL_STATION }, // house + train
     { 0x005D0062u, EL_HARBOR }, // boat + village
+    { 0x005D0063u, EL_HARBOR }, // boat + city
     { 0x005D0074u, EL_ANCHOR }, // boat + iron
+    { 0x005D015Au, EL_SHIP }, // boat + fabric
     { 0x005D01A2u, EL_CANOE }, // boat + oar
     { 0x005D01D5u, EL_SHIP }, // boat + engine
     { 0x005E00B3u, EL_TOMATO }, // farm + vine
     { 0x005E00B6u, EL_SUGARCANE }, // farm + reed
     { 0x005E00BEu, EL_CARROT }, // farm + root
     { 0x005E00DFu, EL_MILK }, // farm + cow
+    { 0x005E01D5u, EL_TRACTOR }, // farm + engine
     { 0x005E01D6u, EL_TRACTOR }, // farm + car
     { 0x005F017Au, EL_HAY }, // wheat + scythe
+    { 0x005F01B5u, EL_FLOUR }, // wheat + windmill
+    { 0x005F01B6u, EL_FLOUR }, // wheat + watermill
     { 0x00600116u, EL_SANDWICH }, // bread + honey
     { 0x00600140u, EL_SANDWICH }, // bread + cheese
     { 0x00600141u, EL_TOAST }, // bread + butter
     { 0x00600144u, EL_BURGER }, // bread + meat
+    { 0x006001C7u, EL_TOAST }, // bread + oven
     { 0x00620062u, EL_CITY }, // village + village
     { 0x0062015Du, EL_SCHOOL }, // village + book
     { 0x0062016Au, EL_MARKET }, // village + coin
+    { 0x006300C6u, EL_PARK }, // city + garden
+    { 0x0063016Au, EL_MARKET }, // city + coin
     { 0x006301AEu, EL_SKYSCRAPER }, // city + tower
+    { 0x006301D8u, EL_STATION }, // city + train
     { 0x006301DBu, EL_AIRPORT }, // city + plane
+    { 0x00640064u, EL_MOUNTAIN }, // hill + hill
     { 0x006400F1u, EL_ANTHILL }, // hill + ant
+    { 0x006900ABu, EL_ASTEROID }, // boulder + space
     { 0x006A006Au, EL_GRAVEL }, // pebble + pebble
     { 0x006B007Fu, EL_CONCRETE }, // gravel + cement
     { 0x006B008Du, EL_ROAD }, // gravel + tar
@@ -1062,6 +1263,7 @@ const RecipeEntry g_recipes[RECIPE_COUNT] = {
     { 0x007401E4u, EL_MAGNET }, // iron + electricity
     { 0x00750076u, EL_BRONZE }, // copper + tin
     { 0x007501E4u, EL_BATTERY }, // copper + electricity
+    { 0x00770168u, EL_NECKLACE }, // gold + chain
     { 0x0077016Bu, EL_CROWN }, // gold + ring
     { 0x007701AFu, EL_PALACE }, // gold + castle
     { 0x007A015Bu, EL_ARMOR }, // steel + clothes
@@ -1069,12 +1271,15 @@ const RecipeEntry g_recipes[RECIPE_COUNT] = {
     { 0x008A008Eu, EL_RUBBER }, // resin + sulfur
     { 0x008C00D7u, EL_FRIES }, // oil + potato
     { 0x008C01C0u, EL_PLASTIC }, // oil + factory
+    { 0x008E0174u, EL_GUNPOWDER }, // sulfur + charcoal
     { 0x00900181u, EL_COMPASS }, // magnet + needle
     { 0x009101D9u, EL_SUBMARINE }, // ocean + ship
     { 0x00A300A3u, EL_SNOWMAN }, // snowball + snowball
     { 0x00A901DDu, EL_SATELLITE }, // planet + rocket
+    { 0x00AB00ABu, EL_GALAXY }, // space + space
     { 0x00AB01D5u, EL_ROCKET }, // space + engine
     { 0x00B400DDu, EL_HEDGEHOG }, // bush + mouse
+    { 0x00B600B6u, EL_BASKET }, // reed + reed
     { 0x00B70102u, EL_PANDA }, // bamboo + bear
     { 0x00B70121u, EL_ZOO }, // bamboo + panda
     { 0x00B70159u, EL_FISHING_ROD }, // bamboo + thread
@@ -1084,16 +1289,25 @@ const RecipeEntry g_recipes[RECIPE_COUNT] = {
     { 0x00C800DEu, EL_LION }, // savanna + cat
     { 0x00C800E0u, EL_ZEBRA }, // savanna + horse
     { 0x00CB00D5u, EL_SALAD }, // herb + tomato
+    { 0x00CB012Du, EL_MEDICINE }, // herb + doctor
     { 0x00CE0113u, EL_CHEESE }, // mold + milk
     { 0x00CF0138u, EL_PIE }, // apple + dough
     { 0x00D10138u, EL_PIE }, // berry + dough
+    { 0x00D1013Fu, EL_JAM }, // berry + sugar
+    { 0x00D20166u, EL_WINE }, // grape + barrel
     { 0x00D40138u, EL_PIE }, // pumpkin + dough
+    { 0x00D40163u, EL_LANTERN }, // pumpkin + candle
     { 0x00D50138u, EL_PIZZA }, // tomato + dough
+    { 0x00D70180u, EL_FRIES }, // potato + knife
+    { 0x00DA0113u, EL_CHOCOLATE }, // bean + milk
     { 0x00DA013Fu, EL_CHOCOLATE }, // bean + sugar
     { 0x00DC00E1u, EL_SHEPHERD }, // dog + sheep
+    { 0x00DD01B2u, EL_MOLE }, // mouse + tunnel
     { 0x00E00135u, EL_ARMOR }, // horse + knight
     { 0x00E001D2u, EL_CARRIAGE }, // horse + cart
+    { 0x00E10182u, EL_WOOL }, // sheep + scissors
     { 0x00E70110u, EL_ARROW }, // eagle + feather
+    { 0x0110015Au, EL_BED }, // feather + fabric
     { 0x0110015Eu, EL_PEN }, // feather + ink
     { 0x01110159u, EL_NECKLACE }, // pearl + thread
     { 0x01130137u, EL_PANCAKE }, // milk + flour
@@ -1101,26 +1315,42 @@ const RecipeEntry g_recipes[RECIPE_COUNT] = {
     { 0x01150181u, EL_CLOTHES }, // silk + needle
     { 0x01180159u, EL_CANDLE }, // wax + thread
     { 0x0138013Fu, EL_COOKIE }, // dough + sugar
+    { 0x01380140u, EL_PIZZA }, // dough + cheese
+    { 0x01380153u, EL_COOKIE }, // dough + chocolate
+    { 0x013801C7u, EL_BREAD }, // dough + oven
     { 0x01440148u, EL_STEW }, // meat + soup
+    { 0x014401C7u, EL_ROAST }, // meat + oven
     { 0x01580158u, EL_NET }, // rope + rope
     { 0x0158015Au, EL_TENT }, // rope + fabric
+    { 0x01580183u, EL_WELL }, // rope + bucket
     { 0x01590159u, EL_FABRIC }, // thread + thread
     { 0x015A0160u, EL_PAINTING }, // fabric + paint
+    { 0x015A0181u, EL_CLOTHES }, // fabric + needle
     { 0x015A01A7u, EL_BANDAGE }, // fabric + medicine
     { 0x015C015Cu, EL_BOOK }, // paper + paper
+    { 0x015C015Eu, EL_BOOK }, // paper + ink
     { 0x015C015Fu, EL_LETTER }, // paper + pen
+    { 0x015C0160u, EL_PAINTING }, // paper + paint
+    { 0x015C018Au, EL_MAP }, // paper + compass
     { 0x015C019Bu, EL_CAMERA }, // paper + lens
+    { 0x015D015Du, EL_LIBRARY }, // book + book
+    { 0x01600161u, EL_PAINTING }, // paint + brush
     { 0x016801A1u, EL_SHIP }, // chain + anchor
     { 0x01750175u, EL_TABLE }, // plank + plank
     { 0x01800180u, EL_SCISSORS }, // knife + knife
+    { 0x018601AEu, EL_LIGHTHOUSE }, // lantern + tower
     { 0x01870188u, EL_CLOCK }, // sundial + gear
+    { 0x018F01ADu, EL_HOUSE }, // door + wall
     { 0x019301D5u, EL_BLIMP }, // balloon + engine
     { 0x019B019Bu, EL_GLASSES }, // lens + lens
     { 0x01A301E4u, EL_COMPUTER }, // abacus + electricity
     { 0x01A901AFu, EL_PALACE }, // crown + castle
+    { 0x01AD01ADu, EL_TOWER }, // wall + wall
     { 0x01AD01AEu, EL_CASTLE }, // wall + tower
+    { 0x01AE01AEu, EL_CASTLE }, // tower + tower
     { 0x01B501DBu, EL_HELICOPTER }, // windmill + plane
     { 0x01B501E4u, EL_WIND_TURBINE }, // windmill + electricity
+    { 0x01BA01BAu, EL_VILLAGE }, // hut + hut
     { 0x01C001E4u, EL_POWER_PLANT }, // factory + electricity
     { 0x01D201D5u, EL_CAR }, // cart + engine
     { 0x01D401D5u, EL_MOTORCYCLE }, // bicycle + engine
