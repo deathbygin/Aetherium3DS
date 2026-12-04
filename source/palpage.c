@@ -395,6 +395,9 @@ void palpage_draw_top(void)
         if (slot >= 0)
             gfx_text(370, 80, 12, T_INK_RED, TEXT_RIGHT, "In toolbar slot %d", slot + 1);
         gfx_text_wrap(124, 100, 13, T_INK, 244, info->description);
+        const char* by = game_woven_by(s_game, e);
+        if (by)
+            gfx_text(124, 144, 12, T_AETHER_INK, TEXT_LEFT, "Woven by %s", by);
     } else {
         gfx_text(200, 94, 14, T_INK_DIM, TEXT_CENTER, "No elements match \"%s\".", s_query);
     }

@@ -68,6 +68,7 @@ static int weave_one(GameState* g, const char* name, int skip)
     game_discover(g, b);
     game_add_aether(g, AETHER_WEAVE_COST);
     ElementId e = game_weave(g, a, b, name, "Shared between friends.", 2);
+    game_set_woven_by(g, e, "Sam");
     return e == ELEMENT_NONE ? -1 : woven_index(e);
 }
 
@@ -86,7 +87,9 @@ static void test_round_trip(void)
     CHECK(s_se.a == s_g.woven[i].a && s_se.b == s_g.woven[i].b, "pair");
     CHECK(s_se.category == 2, "category");
     CHECK(strcmp(s_se.name, "Glimmer") == 0 && strcmp(s_se.desc, "Shared between friends.") == 0, "text");
+    CHECK(strcmp(s_se.by, "Sam") == 0, "creator: %s", s_se.by);
     CHECK(memcmp(s_se.px, px, sizeof(px)) == 0, "sprite");
+    CHECK(s_code[4] == 2, "version 2");
 
     // A busy sprite still fits a QR code, bit-packed
     busy_sprite(px);
@@ -137,11 +140,40 @@ static void test_bad_codes(void)
     s_code[12] ^= 0x40;
     CHECK(share_unpack(s_code, len - 1, &s_se) == SHARE_READ_DAMAGED, "truncated");
     // a newer version (with a correct checksum)
-    s_code[4] = 2;
+    s_code[4] = 3;
     uint32_t crc = save_crc32(s_code, len - 4);
     for (int k = 0; k < 4; k++)
         s_code[len - 4 + k] = (uint8_t)(crc >> (8 * k));
     CHECK(share_unpack(s_code, len, &s_se) == SHARE_READ_NEWER, "newer");
+}
+
+// Version 1 codes (before creators) are still read: the creator is not known.
+static void test_version1(void)
+{
+    static uint32_t px[SPRITE_PIXELS];
+    game_new(&s_g);
+    int i = weave_one(&s_g, "Glimmer", 0);
+    sample_sprite(px);
+    size_t len;
+    CHECK(share_pack(&s_g, i, px, s_code, sizeof(s_code), &len) == SHARE_PACK_OK, "packed");
+    // Find the creator string (after the five other strings) and cut it out
+    size_t at = 5;
+    for (int k = 0; k < 5; k++)
+        at += 1 + s_code[at];
+    size_t cut = 1 + s_code[at];
+    CHECK(s_code[at] == 3 && memcmp(s_code + at + 1, "Sam", 3) == 0, "creator in the code");
+    memmove(s_code + at, s_code + at + cut, len - at - cut);
+    len -= cut;
+    s_code[4] = 1;
+    uint32_t crc = save_crc32(s_code, len - 4);
+    for (int k = 0; k < 4; k++)
+        s_code[len - 4 + k] = (uint8_t)(crc >> (8 * k));
+    CHECK(share_unpack(s_code, len, &s_se) == SHARE_READ_OK, "version 1 read");
+    CHECK(strcmp(s_se.name, "Glimmer") == 0 && s_se.by[0] == '\0', "no creator");
+    CHECK(memcmp(s_se.px, px, sizeof(px)) == 0, "sprite");
+    game_new(&s_h);
+    ElementId e = share_import(&s_h, &s_se);
+    CHECK(e != ELEMENT_NONE && strcmp(game_woven_by(&s_h, e), "a friend") == 0, "shown as a friend's");
 }
 
 static void test_import(void)
@@ -164,6 +196,15 @@ static void test_import(void)
     CHECK(s_h.aether == aether, "free");
     CHECK(game_woven_for(&s_h, s_se.a, s_se.b) == e, "the pair makes it");
     CHECK(strcmp(game_element_name(&s_h, e), "Glimmer") == 0, "name");
+    CHECK(strcmp(game_woven_by(&s_h, e), "Sam") == 0, "keeps its creator");
+    // passed on again: still Sam's
+    static uint32_t px2[SPRITE_PIXELS];
+    sample_sprite(px2);
+    size_t len2;
+    SharedElement again;
+    CHECK(share_pack(&s_h, woven_index(e), px2, s_code, sizeof(s_code), &len2) == SHARE_PACK_OK &&
+              share_unpack(s_code, len2, &again) == SHARE_READ_OK && strcmp(again.by, "Sam") == 0,
+          "passed on, still Sam's");
     CHECK(share_import_check(&s_h, &s_se) == WEAVE_HAS_RESULT, "twice: the pair is taken");
 
     // The same name on a different pair
@@ -233,7 +274,7 @@ static void test_qr(void)
         CHECK(share_unpack(back, got, &s_se) == SHARE_READ_OK && memcmp(s_se.px, px, sizeof(px)) == 0, "same element");
         if (pass == 0) {
             const char* path = "build/test_share.png";
-            CHECK(share_png_write(path, &qr, px), "PNG written");
+            CHECK(share_png_write(path, &qr, px, "Glimmer", "Sam"), "PNG written");
             FILE* f = fopen(path, "rb");
             unsigned char sig[8] = { 0 };
             CHECK(f && fread(sig, 1, 8, f) == 8 && memcmp(sig, "\x89PNG\r\n\x1a\n", 8) == 0, "PNG signature");
@@ -253,6 +294,7 @@ int main(void)
     test_round_trip();
     test_first_generation();
     test_bad_codes();
+    test_version1();
     test_import();
     test_qr();
     printf("%s: %d checks, %d failed (share)\n", s_failures ? "FAILED" : "OK", s_checks, s_failures);

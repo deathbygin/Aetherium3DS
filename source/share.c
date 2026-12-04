@@ -2,7 +2,7 @@
 
 #include <string.h>
 
-#define SHARE_VERSION 1
+#define SHARE_VERSION 2  // 2 added the creator; version 1 codes are still read
 #define MODE_PACKED   0
 #define MODE_RUNS     1
 
@@ -144,6 +144,7 @@ SharePack share_pack(const GameState* g, int index, const uint32_t* px, uint8_t*
     put_str(&w, g_categories[d->category].id);
     put_str(&w, d->name);
     put_str(&w, d->desc);
+    put_str(&w, d->by);
     put_bits(&w, (uint32_t)n, 8);
     for (int k = 0; k < n; k++)
         put_bits(&w, pal[k], 32);
@@ -196,13 +197,15 @@ ShareRead share_unpack(const uint8_t* data, size_t len, SharedElement* out)
         return SHARE_READ_DAMAGED;
     if (data[4] > SHARE_VERSION)
         return SHARE_READ_NEWER;
-    if (data[4] != SHARE_VERSION)
+    int version = data[4];
+    if (version < 1)
         return SHARE_READ_DAMAGED;
 
     BitReader r = { data, len - 4, 5 * 8, false };
     char a[64], b[64], cat[64];
     if (!get_str(&r, a, sizeof(a) - 1) || !get_str(&r, b, sizeof(b) - 1) || !get_str(&r, cat, sizeof(cat) - 1) ||
-        !get_str(&r, out->name, ELEMENT_NAME_MAX) || !get_str(&r, out->desc, ELEMENT_DESC_MAX))
+        !get_str(&r, out->name, ELEMENT_NAME_MAX) || !get_str(&r, out->desc, ELEMENT_DESC_MAX) ||
+        (version >= 2 && !get_str(&r, out->by, WOVEN_BY_MAX)))
         return SHARE_READ_DAMAGED;
 
     int n = (int)get_bits(&r, 8);
@@ -251,5 +254,7 @@ WeaveCheck share_import_check(const GameState* g, const SharedElement* s)
 
 ElementId share_import(GameState* g, const SharedElement* s)
 {
-    return game_import(g, s->a, s->b, s->name, s->desc, s->category);
+    ElementId e = game_import(g, s->a, s->b, s->name, s->desc, s->category);
+    game_set_woven_by(g, e, s->by);  // it keeps its creator, whoever passes it on
+    return e;
 }

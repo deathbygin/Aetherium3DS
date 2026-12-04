@@ -8,7 +8,7 @@
 // elements: a new discovery, or making an element already discovered.
 #define AETHER_NEW         10
 #define AETHER_KNOWN       1
-#define AETHER_WEAVE_COST  25
+#define AETHER_WEAVE_COST  100
 #define AETHER_MAX         999999
 
 typedef struct {
@@ -101,6 +101,16 @@ ElementId game_weave(GameState* g, ElementId a, ElementId b, const char* name, c
 WeaveCheck game_import_check(const GameState* g, ElementId a, ElementId b, const char* name, const char* desc,
                              int category);
 ElementId game_import(GameState* g, ElementId a, ElementId b, const char* name, const char* desc, int category);
+
+// Records who wove woven element `e` (a 3DS username; cleaned like other text, "" = not known).
+void game_set_woven_by(GameState* g, ElementId e, const char* by);
+// "Woven by ..." for a woven element: its creator, or "a friend" when not known. NULL if `e`
+// is not woven.
+const char* game_woven_by(const GameState* g, ElementId e);
+// A 3DS username (UTF-16, up to n units, stops at 0) as text the game can draw and save:
+// characters the pixel font lacks become '?'. A name with no letter or digit left becomes
+// "Unknown".
+void game_name_from_utf16(char* dst, const uint16_t* src, int n);
 
 // The woven element that a + b makes, or ELEMENT_NONE.
 ElementId game_woven_for(const GameState* g, ElementId a, ElementId b);

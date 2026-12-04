@@ -75,8 +75,8 @@ size_t save_serialize(const SaveData* d, char* buf, size_t cap)
     for (int i = 0; i < d->game.woven_count; i++) {
         const WovenDef* w = &d->game.woven[i];
         const char* cat = w->category < CATEGORY_COUNT ? g_categories[w->category].id : "-";
-        if (!appendf(buf, cap, &n, "woven=%s,%s,%s,%d|%s|%s\n", element_key(w->a), element_key(w->b), cat,
-                     (int)w->after, w->name, w->desc))
+        if (!appendf(buf, cap, &n, "woven=%s,%s,%s,%d|%s|%s|%s\n", element_key(w->a), element_key(w->b), cat,
+                     (int)w->after, w->name, w->desc, w->by))
             return 0;
     }
 
@@ -161,7 +161,14 @@ static int find_category(const char* id)
     return -1;
 }
 
-// woven=a,b,category,after|name|desc. Every line becomes woven element N (the Nth
+static char s_owner[WOVEN_BY_MAX + 1];
+
+void save_set_owner(const char* name)
+{
+    game_clean_text(s_owner, WOVEN_BY_MAX, name);
+}
+
+// woven=a,b,category,after|name|desc|by. Every line becomes woven element N (the Nth
 // line), even a damaged one, so the "~N" ids in the rest of the file still match.
 static void parse_woven(char* value, GameState* g)
 {
@@ -176,6 +183,9 @@ static void parse_woven(char* value, GameState* g)
         *name++ = '\0';
     if (desc)
         *desc++ = '\0';
+    char* by = desc ? strchr(desc, '|') : NULL;
+    if (by)
+        *by++ = '\0';
     char* field[4] = { 0 };
     char* p = value;
     for (int i = 0; i < 4 && p; i++) {
@@ -199,6 +209,7 @@ static void parse_woven(char* value, GameState* g)
     if (!w->name[0])
         snprintf(w->name, sizeof(w->name), "Woven %d", (g->woven_count + 1) % 1000);
     game_clean_text(w->desc, ELEMENT_DESC_MAX, desc ? desc : "");
+    game_clean_text(w->by, WOVEN_BY_MAX, by ? by : s_owner);  // no field: an older save, woven here
     g->woven_count++;
 }
 

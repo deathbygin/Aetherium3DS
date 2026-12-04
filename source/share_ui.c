@@ -288,7 +288,7 @@ static void send_selected(void)
     file_name(name, sizeof(name), d->name);
     snprintf(path, sizeof(path), "%s/%s", dir, name);
     const char* shown = strncmp(path, "sdmc:", 5) == 0 ? path + 5 : path;
-    if (share_png_write(path, &s_qr, s_px)) {
+    if (share_png_write(path, &s_qr, s_px, d->name, d->by)) {
         snprintf(s_file, sizeof(s_file), "%s", shown);
         audio_play(SFX_EARN);
     } else {
@@ -778,9 +778,9 @@ ShareEvent share_update(float dt)
 }
 
 // --- Drawing: top screen ----------------------------------------------------------------------------
-// An element card: picture, name, category, recipe and description.
+// An element card: picture, name, category, recipe, description and creator ("" = not known).
 static void element_card(ElementId icon, const char* heading, const char* name, int category, ElementId a,
-                         ElementId b, const char* desc)
+                         ElementId b, const char* desc, const char* by)
 {
     ui_card(TOP_CARD_X, TOP_CARD_Y, TOP_CARD_W, TOP_CARD_H, 0);
     float icx = 72, icy = 122;
@@ -793,6 +793,7 @@ static void element_card(ElementId icon, const char* heading, const char* name, 
     ui_chip(x, 94, category);
     gfx_text(x, 114, 13, T_INK_RED, TEXT_LEFT, "%s + %s", pair_name(a), pair_name(b));
     gfx_text_wrap(x, 136, 13, T_INK, 244, desc);
+    gfx_text(x, 186, 12, T_AETHER_INK, TEXT_LEFT, "Woven by %s", by[0] ? by : "a friend");
 }
 
 static void draw_qr_top(void)
@@ -815,6 +816,7 @@ static void draw_qr_top(void)
     gfx_circle(lx, 104, 22, T_AETHER_GLOW_A(90));
     gfx_icon_centered(woven_id(s_sent), lx, 104, 1.0f);
     ui_text_shadow(lx, 132, 12, T_CREAM, TEXT_CENTER, "%s", d->name);
+    ui_text_shadow(lx, 148, 11, T_CREAM_DIM, TEXT_CENTER, "by %s", d->by[0] ? d->by : "a friend");
     ui_text_shadow((TOP_W + x + px) / 2, 98, 11, T_CREAM_DIM, TEXT_CENTER, "Scan with");
     ui_text_shadow((TOP_W + x + px) / 2, 112, 11, T_CREAM_DIM, TEXT_CENTER, "Receive");
 }
@@ -858,12 +860,12 @@ void share_draw_top(void)
     if ((s_stage == ST_PICK || s_stage == ST_SEND_CONFIRM) && s_list_n > 0) {
         int i = s_list[s_sel];
         const WovenDef* d = &s_game->woven[i];
-        element_card(woven_id(i), "SEND AN ELEMENT", d->name, d->category, d->a, d->b, d->desc);
+        element_card(woven_id(i), "SEND AN ELEMENT", d->name, d->category, d->a, d->b, d->desc, d->by);
         ui_text_shadow(200, TOP_FOOTER_Y + 1, 11, T_CREAM_DIM, TEXT_CENTER, "%s",
                        "Up/Down: choose   A: share   B: back");
     } else if (s_stage == ST_RECV_CONFIRM) {
         element_card(woven_id(s_game->woven_count), "AN ELEMENT FROM A FRIEND", s_in.name, s_in.category, s_in.a,
-                     s_in.b, s_in.desc);
+                     s_in.b, s_in.desc, s_in.by);
     } else {
         ui_card(TOP_CARD_X, TOP_CARD_Y, TOP_CARD_W, TOP_CARD_H, 0);
         gfx_text(200, 46, 13, T_AETHER_INK, TEXT_CENTER, "SHARE ELEMENTS");

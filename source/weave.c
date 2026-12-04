@@ -6,6 +6,7 @@
 
 #include "audio.h"
 #include "gfx.h"
+#include "player.h"
 #include "sprite.h"
 #include "ui.h"
 #include "ui_top.h"
@@ -375,6 +376,7 @@ static WeaveEvent edit_weave(void)
         message("This pair can't be woven.");
         return WEAVE_NONE;
     }
+    game_set_woven_by(s_game, e, player_name());  // signed by the console owner
     s_result = e;
     gfx_woven_set(woven_index(e), s_canvas.px);
     s_stage = ST_ANIM;

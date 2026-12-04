@@ -211,11 +211,17 @@ static void draw_result(void)
     float x = 124;
     gfx_text(x, 62, 24, T_INK, TEXT_LEFT, "%s", e->name);
     ui_chip(x, 94, e->category);
-    if (s_a == ELEMENT_NONE || s_b == ELEMENT_NONE)
-        gfx_text(x, 114, 13, woven ? T_AETHER_INK : T_INK_DIM, TEXT_LEFT, woven ? "Woven by you" : "A base element");
-    else
+    const char* by = game_woven_by(s_game, s_result);
+    bool pair = s_a != ELEMENT_NONE && s_b != ELEMENT_NONE;
+    if (pair)
         gfx_text(x, 114, 13, T_INK_RED, TEXT_LEFT, "%s + %s", element_name(s_a), element_name(s_b));
+    else if (by)
+        gfx_text(x, 114, 13, T_AETHER_INK, TEXT_LEFT, "Woven by %s", by);
+    else
+        gfx_text(x, 114, 13, T_INK_DIM, TEXT_LEFT, "A base element");
     gfx_text_wrap(x, 136, 13, T_INK, 244, e->description);
+    if (pair && by)  // the recipe has the line under the name: the creator goes at the foot
+        gfx_text(x, 186, 12, T_AETHER_INK, TEXT_LEFT, "Woven by %s", by);
 }
 
 void ui_top_draw_header(void)

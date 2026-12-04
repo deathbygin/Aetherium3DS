@@ -4,6 +4,8 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "elements.h"
+#include "pxfont_bits.h"
 #include "third_party/qrcodegen/qrcodegen.h"
 #include "third_party/quirc/quirc.h"
 
@@ -33,6 +35,40 @@ bool share_qr_dark(const ShareQr* qr, int x, int y)
 #define CARD_SCALE   4   // pixels per module, and per sprite pixel
 #define CARD_QUIET   4   // modules of white around the code
 #define CARD_PAD     16  // around the sprite
+#define CARD_TEXT    2   // pixels per font pixel
+#define CARD_LINE    ((FONT_PX_BITS_H + 3) * CARD_TEXT)  // a line of text, with room below
+
+// Card text in the game's pixel font (ASCII; anything else is drawn as '?').
+static int glyph_of(char c)
+{
+    unsigned char u = (unsigned char)c;
+    return (u >= 32 && u <= 126 ? u : '?') - 32;
+}
+
+static int text_width(const char* s)
+{
+    int w = 0;
+    for (; *s; s++)
+        w += (FONT_PX_ASCII_W[glyph_of(*s)] + 1) * CARD_TEXT;
+    return w > 0 ? w - CARD_TEXT : 0;
+}
+
+// True if (x, y), relative to the text's top-left, is on a glyph pixel.
+static bool text_pixel(const char* s, int x, int y)
+{
+    if (x < 0 || y < 0 || y >= FONT_PX_BITS_H * CARD_TEXT)
+        return false;
+    int gx = x / CARD_TEXT, gy = y / CARD_TEXT;
+    for (; *s; s++) {
+        int g = glyph_of(*s), w = FONT_PX_ASCII_W[g];
+        if (gx < w)
+            return (FONT_PX_ASCII_BITS[g][gy] & (0x80 >> gx)) != 0;
+        gx -= w + 1;
+        if (gx < 0)
+            return false;  // the gap between glyphs
+    }
+    return false;
+}
 
 static uint32_t crc_table[256];
 
@@ -90,14 +126,24 @@ static void chunk_end(PngOut* o)
         o->ok = false;
 }
 
-bool share_png_write(const char* path, const ShareQr* qr, const uint32_t* sprite)
+bool share_png_write(const char* path, const ShareQr* qr, const uint32_t* sprite, const char* name,
+                     const char* by)
 {
     if (qr->size <= 0)
         return false;
+    char line2[WOVEN_BY_MAX + 16];
+    snprintf(line2, sizeof(line2), "Woven by %s", by && by[0] ? by : "a friend");
+    const char* lines[2] = { name ? name : "", line2 };
     int qr_px = (qr->size + 2 * CARD_QUIET) * CARD_SCALE;
     int spr_px = SPRITE_SIZE * CARD_SCALE;
     int w = qr_px > spr_px + 2 * CARD_PAD ? qr_px : spr_px + 2 * CARD_PAD;
-    int band = spr_px + CARD_PAD;  // the sprite, with padding above (the code's quiet zone is below)
+    for (int i = 0; i < 2; i++)
+        if (text_width(lines[i]) + 2 * CARD_PAD > w)
+            w = text_width(lines[i]) + 2 * CARD_PAD;
+    // The sprite with padding above, the two lines under it, then the code (its quiet zone
+    // is the padding below the text)
+    int text_y = CARD_PAD + spr_px + CARD_PAD / 2;
+    int band = text_y + 2 * CARD_LINE;
     int h = band + qr_px;
 
     // Palette: white, black, then the sprite's colours.
@@ -162,10 +208,15 @@ bool share_png_write(const char* path, const ShareQr* qr, const uint32_t* sprite
         line[0] = 0;  // no filter
         for (int x = 0; x < w; x++) {
             uint8_t c = 0;
-            if (y < band) {
+            if (y < text_y) {
                 int sy = y - CARD_PAD, sx = x - sx0;
-                if (sy >= 0 && sx >= 0 && sx < spr_px)
+                if (sy >= 0 && sy < spr_px && sx >= 0 && sx < spr_px)
                     c = spr_idx[(sy / CARD_SCALE) * SPRITE_SIZE + sx / CARD_SCALE];
+            } else if (y < band) {
+                int i = (y - text_y) / CARD_LINE;
+                int tx = x - (w - text_width(lines[i])) / 2, ty = (y - text_y) % CARD_LINE;
+                if (text_pixel(lines[i], tx, ty))
+                    c = 1;
             } else {
                 int mx = (x - qx0) / CARD_SCALE - CARD_QUIET, my = (y - band) / CARD_SCALE - CARD_QUIET;
                 if (x >= qx0 && share_qr_dark(qr, mx, my))

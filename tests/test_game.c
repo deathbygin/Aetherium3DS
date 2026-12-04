@@ -89,6 +89,42 @@ static void test_clean_text(void)
     CHECK(out[0] == '\0', "blank");
 }
 
+static void test_player_name(void)
+{
+    char out[WOVEN_BY_MAX + 1];
+    const uint16_t matt[] = { 'M', 'a', 't', 't', 0, 'x' };
+    game_name_from_utf16(out, matt, 6);
+    CHECK(strcmp(out, "Matt") == 0, "plain: '%s'", out);
+    const uint16_t accent[] = { 'Z', 'o', 0x00EB, 0 };  // Zoë
+    game_name_from_utf16(out, accent, 4);
+    CHECK(strcmp(out, "Zo?") == 0, "no glyph: '%s'", out);
+    const uint16_t kana[] = { 0x30DE, 0x30C3, 0x30C8, 0 };
+    game_name_from_utf16(out, kana, 4);
+    CHECK(strcmp(out, "Unknown") == 0, "nothing usable: '%s'", out);
+    const uint16_t pair[] = { 'A', 0xD83D, 0xDE00, 'B', 0 };  // an emoji: one '?'
+    game_name_from_utf16(out, pair, 5);
+    CHECK(strcmp(out, "A?B") == 0, "surrogate pair: '%s'", out);
+    const uint16_t full[] = { 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J' };  // no terminator
+    game_name_from_utf16(out, full, 10);
+    CHECK(strcmp(out, "ABCDEFGHIJ") == 0, "ten characters: '%s'", out);
+    const uint16_t pipe[] = { ' ', 'a', '|', 'b', ' ', ' ', 'c', 0 };
+    game_name_from_utf16(out, pipe, 8);
+    CHECK(strcmp(out, "a?b c") == 0, "trimmed and safe for the save: '%s'", out);
+    const uint16_t none[] = { 0 };
+    game_name_from_utf16(out, none, 1);
+    CHECK(strcmp(out, "Unknown") == 0, "empty");
+
+    GameState g;
+    game_new(&g);
+    game_add_aether(&g, AETHER_WEAVE_COST);
+    ElementId w = game_weave(&g, EL_FIRE, EL_FIRE, "Blaze", "Fire, but more.", 1);
+    CHECK(w != ELEMENT_NONE && strcmp(game_woven_by(&g, w), "a friend") == 0, "not signed: a friend");
+    game_set_woven_by(&g, w, "  Matt the Great ");
+    CHECK(strcmp(game_woven_by(&g, w), "Matt the G") == 0, "signed, cut to 10: '%s'", game_woven_by(&g, w));
+    CHECK(game_woven_by(&g, EL_FIRE) == NULL && game_woven_by(&g, woven_id(5)) == NULL, "not woven");
+    game_set_woven_by(&g, woven_id(5), "x");  // ignored
+}
+
 static void test_weave(void)
 {
     GameState g;
@@ -237,6 +273,7 @@ int main(void)
     test_aether();
     test_clean_text();
     test_weave();
+    test_player_name();
     test_complete_by_brute_force();
     test_workspace_add_remove();
     test_workspace_clamp_and_hit();

@@ -284,13 +284,15 @@ static void test_woven(void)
     ElementId w0 = game_weave(&a.game, EL_FIRE, EL_FIRE, "Blaze", "Fire, but more.", 1);
     ElementId w1 = game_weave(&a.game, w0, EL_WATER, "Blaze Brook", "Bubbles, warmly.", 2);
     CHECK(w0 != ELEMENT_NONE && w1 != ELEMENT_NONE, "woven two");
+    game_set_woven_by(&a.game, w0, "Matt");  // w1: creator not known
     ws_add(&a.ws, w1, 100, 60);
     palette_assign(&a.palette, 4, w0);
     a.settings.weave_prompt = 0;
 
     size_t n = save_serialize(&a, s_buf, sizeof(s_buf));
     CHECK(n > 0 && strstr(s_buf, "\nwoven=fire,fire,") != NULL, "woven line:\n%s", s_buf);
-    CHECK(strstr(s_buf, "|Blaze|Fire, but more.\n") != NULL, "name and description");
+    CHECK(strstr(s_buf, "|Blaze|Fire, but more.|Matt\n") != NULL, "name, description and creator");
+    CHECK(strstr(s_buf, "|Blaze Brook|Bubbles, warmly.|\n") != NULL, "creator not known: empty");
     CHECK(strstr(s_buf, "\nwoven=~0,water,") != NULL || strstr(s_buf, "\nwoven=water,~0,") != NULL,
           "woven ingredient by ~id:\n%s", s_buf);
     CHECK(strstr(s_buf, "~1@100,60") != NULL, "workspace keeps woven items:\n%s", s_buf);
@@ -302,6 +304,7 @@ static void test_woven(void)
           "text '%s'", b.game.woven[1].name);
     CHECK(b.game.woven[0].category == 1 && b.game.woven[1].category == 2, "categories");
     CHECK(b.game.woven[0].after == a.game.woven[0].after, "after");
+    CHECK(strcmp(b.game.woven[0].by, "Matt") == 0 && b.game.woven[1].by[0] == '\0', "creators");
     ElementId r;
     CHECK(game_combine(&b.game, EL_WATER, w0, &r) == COMBINE_WOVEN && r == w1, "recipe survives");
     bool on_ws = false;
@@ -312,8 +315,24 @@ static void test_woven(void)
     CHECK(b.settings.weave_prompt == 0, "setting round trip");
     CHECK(b.game.aether == a.game.aether, "aether");
 
-    // damaged lines keep their place, so later ~ids still match
+    // Lines from before creators were saved: woven on this console, by its owner. An empty
+    // field stays "not known".
     char text[2048];
+    save_set_owner("Owner");
+    n = make_save("discovered=fire,water,earth,air\n"
+                  "woven=fire,fire,weather,2|Gust|Wind.\n"
+                  "woven=water,water,water,2|Pool|Still water.|\n"
+                  "woven=air,air,weather,2|Puff|A little wind.|Sam|extra\n",
+                  text, sizeof(text));
+    CHECK(save_parse(text, n, &b) && b.game.woven_count == 3, "creator lines parse");
+    CHECK(strcmp(b.game.woven[0].by, "Owner") == 0, "older line: the owner's ('%s')", b.game.woven[0].by);
+    CHECK(b.game.woven[1].by[0] == '\0', "empty: not known");
+    CHECK(strcmp(b.game.woven[2].by, "Samextra") == 0, "a stray | is dropped ('%s')", b.game.woven[2].by);
+    CHECK(strcmp(b.game.woven[0].desc, "Wind.") == 0 && strcmp(b.game.woven[1].desc, "Still water.") == 0,
+          "descriptions intact");
+    save_set_owner("");
+
+    // damaged lines keep their place, so later ~ids still match
     n = make_save("discovered=fire,water,earth,air\n"
                   "woven=nope,fire,zzz,9999||\n"
                   "woven=fire,fire,weather,2|Gust|Wind.\n"

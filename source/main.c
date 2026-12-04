@@ -23,6 +23,7 @@
 #include "palpage.h"
 #include "play.h"
 #include "save.h"
+#include "player.h"
 #include "share_ui.h"
 #include "guestbook.h"
 #include "sprite.h"
@@ -331,6 +332,8 @@ int main(void)
         elements_bind_woven(s_game.woven, &s_game.woven_count);  // names etc. of woven elements
         audio_init();
         ui_init();
+        player_init();
+        save_set_owner(player_name());  // elements in older saves were woven on this console
         start_game();
         title_init(&s_game, s_had_save);
         audio_music_start();

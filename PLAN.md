@@ -135,7 +135,7 @@ The main hook: when two elements make nothing, the player can weave a new elemen
   discovery and 1 for an element already discovered. Nothing about weaving or woven elements earns any.
   It shows on the header ribbon (gem + amount; "+N" beside it when earned) and is saved as `aether=`.
   Older saves start at 0. Repeating a known combination is allowed to earn Aether (no cap for now).
-- **Prompt:** a combination with no result offers to weave, for 25 Aether, only if the player has 25.
+- **Prompt:** a combination with no result offers to weave, for 100 Aether, only if the player has 100.
   A menu setting turns the prompt off. Backing out at any step spends nothing.
 - **Form:** name and description (3DS keyboard; the built-in limits of 14 and 64 characters), and a
   category from the existing list. The recipe is the pair. Names may not match any existing element.
@@ -159,8 +159,9 @@ The main hook: when two elements make nothing, the player can weave a new elemen
 Trading woven elements by QR code, from START → Share elements.
 - **First generation only:** an element can be shared only if both its ingredients are game elements, so
   an import never depends on other woven elements.
-- **Code format (v1):** "AETH", version 1, then the a and b element ids, the category id, the name and the
-  description as length-prefixed strings, a palette (up to 64 RGBA colours; clear pixels count as one), and
+- **Code format (v2):** "AETH", version 2, then the a and b element ids, the category id, the name, the
+  description and the creator as length-prefixed strings (version 1 had no creator; those codes are still
+  read), a palette (up to 64 RGBA colours; clear pixels count as one), and
   the 32x32 picture as palette indexes, either bit-packed or as runs, whichever is shorter, then a CRC32. A
   typical element is under 200 bytes; the worst case stays under 1100. Ids are the game's stable ids, so
   codes still work after new elements are added; a code from a newer version is refused with a message.
@@ -170,6 +171,12 @@ Trading woven elements by QR code, from START → Share elements.
   game itself, stored deflate).
 - **Camera:** the outer camera at 640x480, previewed on the top screen. Frames go as greyscale to quirc on a
   worker thread; each is also tried at half size, since quirc misses some codes at some sizes.
+- **Creators:** a woven element is signed with the 3DS username of the console it was woven on (cfg block
+  0x000A0000, UTF-16; characters outside the pixel font's ASCII become "?", and a name with no letter or digit
+  left becomes "Unknown"). It travels in the code and the save (`woven=...|name|desc|creator`), so an element
+  passed on keeps its original creator. Woven lines in saves from before this have no creator field and are
+  given the console owner's name; elements from version 1 codes show "Woven by a friend". The card, the
+  Palette page, the Send and "Add?" cards, the QR screen and the PNG card show it.
 - **Import checks:** valid code, not already owned (same name and recipe), the pair doesn't already make
   something, the name is free, room left (200). Then "Add?", and it is added straight away: no Aether,
   and the ingredients need not be discovered (they show as "?" until they are).

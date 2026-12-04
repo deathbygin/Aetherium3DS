@@ -15,6 +15,7 @@ typedef uint16_t ElementId;
 #define ELEMENT_TOTAL    (ELEMENT_COUNT + WOVEN_MAX)
 #define ELEMENT_NAME_MAX 14  // characters, for every element (checked by gen_elements.py)
 #define ELEMENT_DESC_MAX 64
+#define WOVEN_BY_MAX     10  // a woven element's creator: a 3DS username is at most 10 characters
 
 enum {
     ELEMENT_BASE = 1 << 0,      // available from the start
@@ -46,6 +47,7 @@ typedef struct {
     uint8_t category;  // CAT_*
     ElementId a, b;    // the pair it is woven from (ELEMENT_NONE if lost from a damaged save)
     int16_t after;     // built-in discoveries made before it (places it in "found" order)
+    char by[WOVEN_BY_MAX + 1];  // who wove it: their 3DS username ("" = not known)
 } WovenDef;
 
 static inline bool element_is_woven(ElementId e) { return e >= ELEMENT_COUNT && e < ELEMENT_TOTAL; }

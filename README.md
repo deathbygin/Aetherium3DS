@@ -136,7 +136,7 @@ The **Palette page** lists every discovered element:
 **Aether** (the gem on the header ribbon) is earned by combining: 10 for a new discovery, 1 for an element
 you already know.
 
-**Weaving.** When two elements make nothing and you have 25 Aether, the game offers to weave something new
+**Weaving.** When two elements make nothing and you have 100 Aether, the game offers to weave something new
 from them (turn this off with START → Weave prompt). Name it and describe it (the 3DS keyboard opens when you
 tap a field), pick a category, then draw its 32x32 picture:
 
@@ -148,11 +148,14 @@ tap a field), pick a category, then draw its 32x32 picture:
 | Colour swatches | Pick a colour (the eyedropper picks one from the drawing) |
 | Undo / redo buttons, or L / R | Undo or redo a stroke |
 | Back, or B | Back to the form |
-| Weave! | Spend the 25 Aether and weave it |
+| Weave! | Spend the 100 Aether and weave it |
 
 The new element takes the place of the pair on the workspace, fills an empty toolbar slot and joins the
 Palette page. That pair makes it from then on, and it can be woven with other elements too. Backing out
 before Weave! spends nothing. Woven elements earn no Aether and don't count toward "x / 500". Up to 200.
+Each woven element is signed with the console's 3DS username (System Settings → Other Settings → Profile;
+in Azahar, the emulator's profile name), shown as "Woven by <name>" on its card. Characters the game's font
+doesn't have show as "?".
 
 **Visitors.** Once you have made 15 discoveries, small hooded visitors start walking in from the bottom right
 of the workspace, one at a time, and stand on the toolbar's edge. Each asks for something in a speech bubble
@@ -167,14 +170,15 @@ have met, how often you helped them and how far their story has got. START → V
 **Share elements** (START → Share elements) trades woven elements by QR code. Only elements woven from
 two of the game's own elements can be shared, so an imported one never needs other woven elements.
 
-- **Send an element:** pick one of your woven elements and confirm. Its name, description, category, recipe
-  and picture become a QR code, shown on the top screen and saved as a card (the picture above the code) to
-  `sdmc:/3ds/Aetherium3DS/Shared/<name>.png`.
+- **Send an element:** pick one of your woven elements and confirm. Its name, description, category, recipe,
+  creator and picture become a QR code, shown on the top screen and saved as a card (the picture, the name and
+  "Woven by <creator>" above the code) to `sdmc:/3ds/Aetherium3DS/Shared/<name>.png`.
 - **Receive an element:** point the outer camera at a friend's code, on paper or another screen. The game
   checks that it is an undamaged Aetherium code, that you don't already have the element, that its two
   ingredients don't already make something, and that its name is free. Then it asks "Add?": the element
   joins your collection at once, with no Aether cost, even if you haven't found its ingredients yet. B or
-  Cancel leaves the camera.
+  Cancel leaves the camera. It keeps its creator's name, even when you pass it on again. Codes from before
+  creators were added still work; their elements show as "Woven by a friend".
 
 Progress is saved automatically to `sdmc:/3ds/Aetherium3DS/save.dat` (woven elements' pictures go in
 `woven/` beside it). In Azahar, that is
@@ -199,6 +203,7 @@ Progress is saved automatically to `sdmc:/3ds/Aetherium3DS/save.dat` (woven elem
 | `weave.c` | Weaving: the prompt, the form, the sprite editor and the weaving animation |
 | `share.c` | Share codes: packing a woven element (recipe, text, palette-compressed sprite, CRC) and the import checks (plain C, tested) |
 | `share_qr.c` | QR codes (qrcodegen), the exported PNG card, and the camera QR reader (quirc) (plain C, tested) |
+| `player.c` | The console owner's 3DS username (cfg service), which signs woven elements |
 | `share_ui.c` | Share elements screens: picking, the QR display, the camera and the import dialog |
 | `visit.c` + generated `visitors_data.c` | Visitors: who comes and when, which requests are open, answers, storylines (plain C, tested) |
 | `visitor_ui.c` + generated `visitor_art.c` | The visitor on the workspace: walking, the speech bubble, picking up, falling, reactions |

@@ -1,6 +1,7 @@
 #include "game.h"
 
 #include <ctype.h>
+#include <stdio.h>
 
 #include <string.h>
 
@@ -243,6 +244,40 @@ ElementId game_import(GameState* g, ElementId a, ElementId b, const char* name, 
     if (game_import_check(g, a, b, name, desc, category) != WEAVE_OK)
         return ELEMENT_NONE;
     return add_woven(g, a, b, name, desc, category);
+}
+
+void game_set_woven_by(GameState* g, ElementId e, const char* by)
+{
+    if (!element_is_woven(e) || woven_index(e) >= g->woven_count)
+        return;
+    game_clean_text(g->woven[woven_index(e)].by, WOVEN_BY_MAX, by);
+}
+
+const char* game_woven_by(const GameState* g, ElementId e)
+{
+    if (!element_is_woven(e) || woven_index(e) >= g->woven_count)
+        return NULL;
+    const char* by = g->woven[woven_index(e)].by;
+    return by[0] ? by : "a friend";
+}
+
+void game_name_from_utf16(char* dst, const uint16_t* src, int n)
+{
+    char raw[WOVEN_BY_MAX + 1];
+    int k = 0;
+    bool usable = false;
+    for (int i = 0; i < n && src[i] && k < WOVEN_BY_MAX; i++) {
+        uint16_t c = src[i];
+        if (c >= 0xDC00 && c <= 0xDFFF)
+            continue;  // the second half of a pair: its first half already became '?'
+        bool ok = c >= 0x20 && c <= 0x7E && c != '|';
+        raw[k++] = ok ? (char)c : '?';
+        usable |= ok && ((c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z'));
+    }
+    raw[k] = '\0';
+    game_clean_text(dst, WOVEN_BY_MAX, raw);
+    if (!usable || !dst[0])
+        snprintf(dst, WOVEN_BY_MAX + 1, "Unknown");
 }
 
 void game_add_aether(GameState* g, int amount)

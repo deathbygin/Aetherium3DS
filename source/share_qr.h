@@ -20,9 +20,11 @@ bool share_qr_make(const uint8_t* data, size_t len, ShareQr* qr);
 // True for a dark module; false outside the code.
 bool share_qr_dark(const ShareQr* qr, int x, int y);
 
-// The exported card: the sprite (4x, clear pixels white) above the QR code (4 px per
-// module, 4-module quiet zone), black on white. Written as an 8-bit indexed PNG.
-bool share_png_write(const char* path, const ShareQr* qr, const uint32_t* sprite);
+// The exported card: the sprite (4x, clear pixels white), its name and "Woven by <by>" (the
+// game's pixel font at 2x; by "" = "a friend"), then the QR code (4 px per module, 4-module
+// quiet zone), black on white. Written as an 8-bit indexed PNG.
+bool share_png_write(const char* path, const ShareQr* qr, const uint32_t* sprite, const char* name,
+                     const char* by);
 
 // A QR reader for w x h greyscale images.
 typedef struct ShareReader ShareReader;

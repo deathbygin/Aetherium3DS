@@ -9,9 +9,11 @@
 //   hints=1,3,120      (banked, discoveries towards next, seconds towards next)
 //   hint=lava,1        (active hint target and level; omitted when none)
 //   aether=35          (the weaving currency)
-//   woven=fire,water,fire,6|Ember|A spark that never goes out.
+//   woven=fire,water,fire,6|Ember|A spark that never goes out.|Matt
 //                      (a woven element: its pair, category, built-in discoveries before it,
-//                       name and description; the Nth line is element "~N-1")
+//                       name, description and creator (empty: not known); the Nth line is
+//                       element "~N-1". Lines from before creators were saved have no creator
+//                       field: those elements were woven on this console, see save_set_owner)
 //   visit=95,farmer_dry (seconds until the next visitor; the current visitor's request, or -)
 //   helped=farmer:3,sailor:1 (times each visitor was helped; omitted when none)
 //   chains=voyage:2    (storyline steps finished; omitted when none)
@@ -61,6 +63,10 @@ uint32_t save_crc32(const void* data, size_t len);
 
 // Writes the save text into buf. Returns its length, or 0 if cap is too small.
 size_t save_serialize(const SaveData* d, char* buf, size_t cap);
+
+// The console owner's name: given to woven elements in saves from before creators were
+// saved (they were woven on this console). Default "".
+void save_set_owner(const char* name);
 
 // Parses save text. False if the header, version or CRC is wrong.
 bool save_parse(const char* text, size_t len, SaveData* out);
