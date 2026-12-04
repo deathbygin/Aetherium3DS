@@ -19,10 +19,11 @@ typedef enum {
     UI_ID_PAL_SEARCH, UI_ID_PAL_SORT, UI_ID_PAL_CLOSE,
     UI_ID_TITLE_GO,
     UI_ID_MENU0,                     // menu rows: UI_ID_MENU0 + row
-    UI_ID_SLOT0 = UI_ID_MENU0 + 8,   // toolbar: UI_ID_SLOT0 + slot (the Palette button is slot 5)
+    UI_ID_SLOT0 = UI_ID_MENU0 + 10,  // toolbar: UI_ID_SLOT0 + slot (the Palette button is slot 5)
     UI_ID_WEAVE0 = UI_ID_SLOT0 + 6,  // weaving screens: UI_ID_WEAVE0 + control
     UI_ID_SHARE0 = UI_ID_WEAVE0 + 32,  // Share Elements screens: UI_ID_SHARE0 + control
-    UI_ID_COUNT = UI_ID_SHARE0 + 16,
+    UI_ID_GUEST0 = UI_ID_SHARE0 + 16,  // Guestbook: UI_ID_GUEST0 + control (Close, then a well per visitor)
+    UI_ID_COUNT = UI_ID_GUEST0 + 24,
 } UiId;
 
 // Control flags

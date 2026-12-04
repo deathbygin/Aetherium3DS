@@ -1,8 +1,10 @@
 """Element data pipeline: validates data/*.csv and generates C tables + the icon sprite-sheet list.
 
-Inputs:   data/categories.csv, data/elements.csv, data/recipes.csv
-Outputs:  source/elements_ids.h   (enums: element + category ids)
+Inputs:   data/categories.csv, data/elements.csv, data/recipes.csv,
+          data/visitors.csv, data/requests.csv
+Outputs:  source/elements_ids.h   (enums: element + category ids, visitor counts)
           source/elements_data.c  (element, category and recipe tables)
+          source/visitors_data.c  (visitors, their requests and storylines)
           gfx/element_icons.t3s        (icon list; icon index == element id)
 
 Icons come from gfx/icons/<id>.png (final, hand-made) or, failing that,
@@ -129,6 +131,96 @@ def load(probs):
     return cats, cat_ids, elems, elem_ids, pairs
 
 
+MIN_REQUESTS = 6       # standalone requests per visitor, so no visitor gets repetitive
+MAX_SPEECH = 90        # a request or thank-you line (it must also wrap to two bubble lines:
+                       # tests/test_visitors.c checks that with the pixel font's widths)
+ANSWER_CAT = 0x8000    # answer: any element in category (low bits)
+ANSWER_WOVEN = 0xFFFE  # answer: any woven element
+
+
+def load_visitors(cat_ids, elem_ids, probs):
+    """data/visitors.csv and data/requests.csv: who visits, and what they ask for."""
+    visitors = read_csv("visitors.csv", ["id", "name", "job", "scarf"], probs)
+    requests = read_csv("requests.csv", ["id", "visitor", "chain", "step", "text", "answers", "best", "thanks"],
+                        probs)
+    vis_ids = {}
+    for v in visitors:
+        w = v["_where"]
+        if not ID_RE.match(v["id"]):
+            probs.error(f"{w}: bad visitor id '{v['id']}'")
+        if v["id"] in vis_ids:
+            probs.error(f"{w}: duplicate visitor '{v['id']}'")
+        if not v["name"] or len(v["name"]) > MAX_NAME:
+            probs.error(f"{w}: visitor name must be 1-{MAX_NAME} characters")
+        if v["job"] and v["job"] not in elem_ids:
+            probs.error(f"{w}: unknown job element '{v['job']}'")
+        if not COLOR_RE.match(v["scarf"]):
+            probs.error(f"{w}: scarf must be #RRGGBB (got '{v['scarf']}')")
+        vis_ids[v["id"]] = len(vis_ids)
+    if not any(not v["job"] for v in visitors):
+        probs.error("visitors.csv: needs a visitor with no job (it visits before any job is discovered)")
+
+    req_ids = set()
+    chains = {}  # id -> {"visitor", "steps": {step: request}}
+    standalone = {v["id"]: 0 for v in visitors}
+    for r in requests:
+        w = r["_where"]
+        if not ID_RE.match(r["id"]) or r["id"] in req_ids:
+            probs.error(f"{w}: bad or duplicate request id '{r['id']}'")
+        req_ids.add(r["id"])
+        if r["visitor"] not in vis_ids:
+            probs.error(f"{w}: unknown visitor '{r['visitor']}'")
+            continue
+        for col in ("text", "thanks"):
+            if len(r[col]) > MAX_SPEECH or "|" in r[col]:
+                probs.error(f"{w}: {col} longer than {MAX_SPEECH} characters (or has '|')")
+        if not r["text"]:
+            probs.error(f"{w}: request has no text")
+        answers = r["answers"].split()
+        r["_answers"] = []
+        if not answers:
+            probs.error(f"{w}: request has no answers")
+        for a in answers:
+            if a == "@woven":
+                r["_answers"].append(ANSWER_WOVEN)
+            elif a.startswith("@"):
+                if a[1:] not in cat_ids:
+                    probs.error(f"{w}: unknown category '{a}'")
+                else:
+                    r["_answers"].append(ANSWER_CAT | cat_ids[a[1:]])
+            elif a not in elem_ids:
+                probs.error(f"{w}: unknown answer '{a}'")
+            else:
+                r["_answers"].append(elem_ids[a])
+        if len(set(answers)) != len(answers):
+            probs.error(f"{w}: an answer is listed twice")
+        if r["best"] and r["best"] not in elem_ids:
+            probs.error(f"{w}: unknown best answer '{r['best']}'")
+        elif r["best"] and r["best"] not in answers and not any(a.startswith("@") for a in answers):
+            probs.error(f"{w}: best answer '{r['best']}' is not one of the answers")
+        if bool(r["chain"]) != bool(r["step"]):
+            probs.error(f"{w}: give both chain and step, or neither")
+        elif r["chain"]:
+            if not ID_RE.match(r["chain"]) or not r["step"].isdigit():
+                probs.error(f"{w}: bad chain '{r['chain']}' or step '{r['step']}'")
+                continue
+            ch = chains.setdefault(r["chain"], {"visitor": r["visitor"], "steps": {}, "_where": w})
+            if ch["visitor"] != r["visitor"]:
+                probs.error(f"{w}: chain '{r['chain']}' belongs to {ch['visitor']}")
+            if int(r["step"]) in ch["steps"]:
+                probs.error(f"{w}: chain '{r['chain']}' has step {r['step']} twice")
+            ch["steps"][int(r["step"])] = r
+        else:
+            standalone[r["visitor"]] += 1
+    for vid, n in standalone.items():
+        if n < MIN_REQUESTS:
+            probs.error(f"visitors.csv: {vid} has {n} standalone requests (at least {MIN_REQUESTS})")
+    for cid, ch in chains.items():
+        if sorted(ch["steps"]) != list(range(1, len(ch["steps"]) + 1)) or len(ch["steps"]) < 2:
+            probs.error(f"{ch['_where']}: chain '{cid}' needs steps 1, 2, ... (at least 2)")
+    return visitors, vis_ids, requests, chains
+
+
 def check_tree(elems, elem_ids, pairs, probs):
     """Reachability from the base elements, recipe coverage, dead ends."""
     known = {e["id"] for e in elems if e["base"] == "1"}
@@ -187,7 +279,7 @@ def write_if_changed(path, text):
 HEADER = "// GENERATED by tools/gen_elements.py from data/*.csv -- do not edit.\n"
 
 
-def generate(cats, cat_ids, elems, elem_ids, pairs, terminal):
+def generate(cats, cat_ids, elems, elem_ids, pairs, terminal, vis):
     # --- ids header -----------------------------------------------------------
     h = [HEADER, "#pragma once\n\n", "enum {\n"]
     for e in elems:
@@ -231,9 +323,52 @@ def generate(cats, cat_ids, elems, elem_ids, pairs, terminal):
     for e in elems:
         t.append(icon_path(e["id"]) + "\n")
 
+    # --- visitors -------------------------------------------------------------
+    visitors, vis_ids, requests, chains = vis
+    chain_order = list(chains)
+    # Requests: standalone ones in file order, then each chain's steps in order.
+    ordered = [r for r in requests if not r["chain"]]
+    chain_first = {}
+    for cid in chain_order:
+        chain_first[cid] = len(ordered)
+        ordered += [chains[cid]["steps"][s] for s in sorted(chains[cid]["steps"])]
+    h.append(f"\n#define VISITOR_COUNT {len(visitors)}\n")
+    h.append(f"#define REQUEST_COUNT {len(ordered)}\n")
+    h.append(f"#define CHAIN_COUNT {len(chains)}\n")
+    v = [HEADER, '#include "visitors.h"\n\n']
+    v.append("const VisitorInfo g_visitors[VISITOR_COUNT] = {\n")
+    for vi in visitors:
+        job = f"EL_{c_ident(vi['job'])}" if vi["job"] else "ELEMENT_NONE"
+        v.append(f"    {{ {c_str(vi['id'])}, {c_str(vi['name'])}, {job}, 0x{vi['scarf'].lstrip('#').upper()} }},\n")
+    v.append("};\n\n")
+    answers = []
+    rows = []
+    for r in ordered:
+        first = len(answers)
+        answers += r["_answers"]
+        best = f"EL_{c_ident(r['best'])}" if r["best"] else "ELEMENT_NONE"
+        chain = chain_order.index(r["chain"]) if r["chain"] else -1
+        step = int(r["step"]) if r["chain"] else 0
+        thanks = c_str(r["thanks"]) if r["thanks"] else "NULL"
+        rows.append(f"    {{ {c_str(r['id'])}, {vis_ids[r['visitor']]}, {chain}, {step}, {c_str(r['text'])}, "
+                    f"{thanks}, {best}, {first}, {len(r['_answers'])} }},\n")
+    v.append(f"const uint16_t g_request_answers[{len(answers)}] = {{\n")
+    for i in range(0, len(answers), 12):
+        v.append("    " + ", ".join(f"0x{a:04X}" for a in answers[i:i + 12]) + ",\n")
+    v.append("};\n\n")
+    v.append("const RequestInfo g_requests[REQUEST_COUNT] = {\n")
+    v += rows
+    v.append("};\n\n")
+    v.append("const ChainInfo g_chains[CHAIN_COUNT] = {\n")
+    for cid in chain_order:
+        v.append(f"    {{ {c_str(cid)}, {vis_ids[chains[cid]['visitor']]}, {len(chains[cid]['steps'])}, "
+                 f"{chain_first[cid]} }},\n")
+    v.append("};\n")
+
     changed = []
     for rel, text in (("source/elements_ids.h", "".join(h)),
                       ("source/elements_data.c", "".join(c)),
+                      ("source/visitors_data.c", "".join(v)),
                       ("gfx/element_icons.t3s", "".join(t))):
         if write_if_changed(os.path.join(ROOT, rel), text):
             changed.append(rel)
@@ -249,6 +384,7 @@ def main():
         check_only = True
     probs = Problems()
     cats, cat_ids, elems, elem_ids, pairs = load(probs)
+    vis = load_visitors(cat_ids, elem_ids, probs)
     terminal = set()
     if not probs.errors:
         terminal = check_tree(elems, elem_ids, pairs, probs)
@@ -269,11 +405,12 @@ def main():
         print(f"gen_elements: {len(probs.errors)} error(s)")
         return 1
 
-    summary = f"{len(elems)} elements, {len(pairs)} recipes, {len(cats)} categories"
+    summary = (f"{len(elems)} elements, {len(pairs)} recipes, {len(cats)} categories, "
+               f"{len(vis[0])} visitors, {len(vis[2])} requests")
     if check_only:
         print("gen_elements: OK -", summary)
         return 0
-    changed = generate(cats, cat_ids, elems, elem_ids, pairs, terminal)
+    changed = generate(cats, cat_ids, elems, elem_ids, pairs, terminal, vis)
     print("gen_elements:", summary, "- updated:", ", ".join(changed) if changed else "nothing")
     return 0
 

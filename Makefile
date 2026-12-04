@@ -177,19 +177,25 @@ endif
 #---------------------------------------------------------------------------------
 PYTHON		?=	python3
 HOSTCC		?=	/mingw64/bin/gcc
-GENERATED	:=	source/elements_ids.h source/elements_data.c gfx/element_icons.t3s
+GENERATED	:=	source/elements_ids.h source/elements_data.c source/visitors_data.c gfx/element_icons.t3s
 
 $(GENERATED) &: $(wildcard data/*.csv) $(wildcard gfx/icons/*.png) tools/gen_elements.py
 	@$(PYTHON) tools/gen_elements.py
+
+# The visitors' pixel art (one sprite, a hat per visitor; the scarf colour is in visitors.csv)
+VISITOR_ART	:=	source/visitor_art.c source/visitor_art.h
+
+$(VISITOR_ART) &: data/visitors.csv tools/gen_visitor.py
+	@$(PYTHON) tools/gen_visitor.py
 
 check-data:
 	@$(PYTHON) tools/gen_elements.py --check
 
 # Host-side unit tests for the plain-C logic modules (no 3DS hardware needed).
-TESTS		:=	elements game save progress wav palette sprite share
+TESTS		:=	elements game save progress wav palette sprite share visitors
 TEST_SRCS	:=	source/elements.c source/elements_data.c source/game.c source/workspace.c source/save.c \
 				source/hints.c source/codex.c source/wav.c source/palette.c source/sprite.c \
-				source/share.c source/share_qr.c
+				source/share.c source/share_qr.c source/visit.c source/visitors_data.c
 # Vendored libraries: compiled once for the host, without -Werror (their code, unchanged)
 TEST_LIBS	:=	source/third_party/qrcodegen/qrcodegen.c $(wildcard source/third_party/quirc/*.c)
 
@@ -218,7 +224,7 @@ cia: all
 	@echo built ... $(TARGET).cia
 
 #---------------------------------------------------------------------------------
-all: $(GENERATED) $(BUILD) $(GFXBUILD) $(DEPSDIR) $(ROMFS_T3XFILES) $(T3XHFILES)
+all: $(GENERATED) $(VISITOR_ART) $(BUILD) $(GFXBUILD) $(DEPSDIR) $(ROMFS_T3XFILES) $(T3XHFILES)
 	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
 
 $(BUILD):

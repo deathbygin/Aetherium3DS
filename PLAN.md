@@ -174,6 +174,29 @@ Trading woven elements by QR code, from START → Share elements.
   something, the name is free, room left (200). Then "Add?", and it is added straight away: no Aether,
   and the ingredients need not be discovered (they show as "?" until they are).
 
+### Visitors (on the `experimental` branch)
+Small hooded figures who walk onto the workspace and ask for things, so discoveries are used, not just collected.
+- **Who:** 19 visitors (`data/visitors.csv`). The Wanderer comes from the start; each other visitor comes once
+  their job element is discovered (Farmer, Sailor, Astronaut...). One sprite, white with pale blue shading, drawn
+  at 2x; each visitor has their own scarf colour and a hat centred on the hood (`tools/gen_visitor.py`).
+- **When:** after 15 discoveries; one at a time; the first after 40 s on the workspace, then every 150–240 s,
+  12 s sooner for each combination made, 60 s later after being sent away. The clock stops on other screens.
+  A visitor is never the same as the last one, and requests are not repeated within the last 6.
+- **Requests** (`data/requests.csv`): a need with several answers (elements, a whole category, or any woven
+  element) and a best answer. Every visitor has **at least 6 requests of their own** outside storylines
+  (checked by the generator), so no one repeats too often; the one asked is picked at random. A request is only
+  asked if the player owns an answer or can make one in a single step. Half the time a visitor with an
+  unfinished storyline asks its next step instead (6 storylines of 3 steps).
+- **Answers:** right: +10 Aether; best: +20 Aether and a hint (if there is room). Wrong answers and sending a
+  visitor away cost nothing. A right answer is kept; a wrong one goes back where it came from.
+- **On screen:** they walk in from the bottom right and stand on the toolbar's top edge (their floor) in the
+  corner. The request shows in a speech bubble along the bottom of the workspace, beside them, no taller than
+  they are; it fades after 4 s, and tapping them shows it again. They can be picked up: dropped on Clear they
+  shrug and leave; anywhere else they fall to the floor and walk back. Idle: a slight bob, a head turn, a blink.
+- **Guestbook** (START menu): every visitor in a grid (silhouettes until met), times helped, storyline progress.
+- **Saved** as `visit=<wait>,<request>`, `helped=<visitor>:<n>,...`, `chains=<chain>:<steps>,...`; the Visitors
+  setting is the fifth value of `settings=`.
+
 ### Audio
 - `ndsp` (`source/audio.c`) with 16-bit PCM WAVs in `romfs/audio/`: pick, drop, click, combine, discover, fizzle,
   remove, hint, earn. Channel 0 plays the music loop; channels 1–7 take sound effects round-robin.

@@ -44,6 +44,7 @@ static void sample(SaveData* d)
     hints_new(&d->hints);
     settings_default(&d->settings);
     palette_default(&d->palette, &d->game);
+    visit_new(&d->visit);
 }
 
 static void test_settings(void)
@@ -54,7 +55,7 @@ static void test_settings(void)
     a.settings.sfx_vol = 100;
     a.settings.weave_prompt = 0;
     size_t n = save_serialize(&a, s_buf, sizeof(s_buf));
-    CHECK(strstr(s_buf, "\nsettings=30,100,0,0\n") != NULL, "settings line:\n%s", s_buf);
+    CHECK(strstr(s_buf, "\nsettings=30,100,0,0,1\n") != NULL, "settings line:\n%s", s_buf);
     CHECK(save_parse(s_buf, n, &b), "parse");
     CHECK(b.settings.music_vol == 30 && b.settings.sfx_vol == 100, "settings round trip %d %d",
           b.settings.music_vol, b.settings.sfx_vol);
@@ -293,7 +294,7 @@ static void test_woven(void)
     CHECK(strstr(s_buf, "\nwoven=~0,water,") != NULL || strstr(s_buf, "\nwoven=water,~0,") != NULL,
           "woven ingredient by ~id:\n%s", s_buf);
     CHECK(strstr(s_buf, "~1@100,60") != NULL, "workspace keeps woven items:\n%s", s_buf);
-    CHECK(strstr(s_buf, ",0\npalette=") != NULL, "weave prompt setting off");
+    CHECK(strstr(s_buf, ",0,1\npalette=") != NULL, "weave prompt setting off (then visitors on)");
 
     CHECK(save_parse(s_buf, n, &b), "parse");
     CHECK(b.game.woven_count == 2, "count %d", b.game.woven_count);

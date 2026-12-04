@@ -41,11 +41,18 @@ Game content lives in `data/`:
 | `categories.csv` | `id,name,color` (`#RRGGBB`, also used for placeholder icons) |
 | `elements.csv` | `id,name,category,base,description` (row order = element id = icon index) |
 | `recipes.csv` | `a,b,result` (unordered pair; `a` may equal `b`) |
+| `visitors.csv` | `id,name,job,scarf` (`job` = the element that brings them, empty for the Wanderer; `scarf` = `#RRGGBB`) |
+| `requests.csv` | `id,visitor,chain,step,text,answers,best,thanks` (answers: element ids, `@category` or `@woven`, space-separated) |
 
 `make` runs `tools/gen_elements.py`, which validates the data and generates `source/elements_ids.h`,
 `source/elements_data.c` and `gfx/element_icons.t3s`. The build fails on errors such as unknown ids, a pair defined twice,
 a recipe that yields one of its own ingredients, an element with no recipe or one that can't be reached from the base
 elements, a name over 14 characters, a description over 64 characters, or a missing icon. Dead-end elements produce a warning.
+It also generates `source/visitors_data.c` from the visitor CSVs and checks them: every answer is a real element,
+category or `@woven`, the best answer is one of the answers, storyline steps run 1..n for one visitor, and every
+visitor has at least 6 requests of their own outside storylines. `tools/gen_visitor.py` (also run by `make`) writes
+the visitors' pixel art, `source/visitor_art.c`: one hooded sprite in 12 poses and a hat per visitor;
+`python tools/gen_visitor.py --preview out.png` (Windows Python, Pillow) draws them all for review.
 
 **Icons:** every element has a drawn Style A icon. Most are designed in code in `tools/icon_art*.py` (shapes and
 colours, rendered by `tools/icon_lib.py`) and written to `gfx/icons_gen/`. `icon_art.py` holds the palette, the
@@ -106,7 +113,10 @@ versions so that a new CIA installs over the old one.
 | Tap Clear | Remove everything from the workspace |
 | R, or tap Palette | Open the Palette page (see below) |
 | Y, or tap Hint | Use a hint |
-| START | Menu: Resume, Share elements, Music and Sounds volume (Left/Right or tap either half), Weave prompt, Start over, Save & quit |
+| Touch: drag onto the visitor | Give it to them |
+| Touch: tap the visitor | They say their request again |
+| Touch: drag the visitor | Pick them up: drop them on Clear to send them away; anywhere else they fall and walk back |
+| START | Menu: Resume, Guestbook, Share elements, Music and Sounds volume (Left/Right or tap either half), Weave prompt, Visitors, Start over, Save & quit |
 
 The top screen shows the last element you touched; a new discovery stays there until you touch a different element.
 The toolbar at the bottom has 5 element slots and the Palette button. New discoveries fill empty slots.
@@ -144,6 +154,16 @@ The new element takes the place of the pair on the workspace, fills an empty too
 Palette page. That pair makes it from then on, and it can be woven with other elements too. Backing out
 before Weave! spends nothing. Woven elements earn no Aether and don't count toward "x / 500". Up to 200.
 
+**Visitors.** Once you have made 15 discoveries, small hooded visitors start walking in from the bottom right
+of the workspace, one at a time, and stand on the toolbar's edge. Each asks for something in a speech bubble
+(tap them to hear it again). Most come because you discovered their job (the Farmer after Farmer, the Sailor
+after Sailor; the Wanderer comes from the start). A request has several right answers and one they like best,
+and is always one you can answer with something you have or can make next. Drag an element onto them: a right
+answer earns 10 Aether, their favourite 20 Aether and a hint. A wrong one costs nothing; they just shake their
+head. Some visitors have a storyline, a few requests in a row that tell a small story. Send a visitor away by
+dropping them on Clear. The more you play, the sooner the next one comes. START → Guestbook shows everyone you
+have met, how often you helped them and how far their story has got. START → Visitors turns them off.
+
 **Share elements** (START → Share elements) trades woven elements by QR code. Only elements woven from
 two of the game's own elements can be shared, so an imported one never needs other woven elements.
 
@@ -174,15 +194,18 @@ Progress is saved automatically to `sdmc:/3ds/Aetherium3DS/save.dat` (woven elem
 | `palette.c` | Toolbar slots and name search (plain C, tested) |
 | `wav.c` | WAV parser (plain C, tested) |
 | `audio.c` | Sound effects and music through ndsp |
-| `settings.h` | Volume and Weave prompt settings (saved as `settings=music,sfx,0,weave`) |
+| `settings.h` | Volume, Weave prompt and Visitors settings (saved as `settings=music,sfx,0,weave,visitors`) |
 | `sprite.c` | The weaving editor's 32x32 drawing: brush, line, flood fill, undo/redo, swatches (plain C, tested) |
 | `weave.c` | Weaving: the prompt, the form, the sprite editor and the weaving animation |
 | `share.c` | Share codes: packing a woven element (recipe, text, palette-compressed sprite, CRC) and the import checks (plain C, tested) |
 | `share_qr.c` | QR codes (qrcodegen), the exported PNG card, and the camera QR reader (quirc) (plain C, tested) |
 | `share_ui.c` | Share elements screens: picking, the QR display, the camera and the import dialog |
+| `visit.c` + generated `visitors_data.c` | Visitors: who comes and when, which requests are open, answers, storylines (plain C, tested) |
+| `visitor_ui.c` + generated `visitor_art.c` | The visitor on the workspace: walking, the speech bubble, picking up, falling, reactions |
+| `guestbook.c` | Guestbook: every visitor, how often they were helped, their storyline |
 | `palpage.c` | Palette page: all discovered elements, sort, search, picking an element up to drag on the workspace |
 | `title.c` | Title screen: the script logo and the orbiting base elements |
-| `menu.c` | START menu with volume and weave prompt settings |
+| `menu.c` | START menu with volume, weave prompt and visitors settings |
 | `play.c` | Bottom screen: palette toolbar, touch drag & drop, drop resolution |
 | `ui_top.c` | Top screen: progress, the card for the last touched element or new discovery, hints, messages |
 | `theme.h`, `ui.c` | Design tokens and the shared UI components (press and focus animations) |
@@ -195,7 +218,7 @@ Progress is saved automatically to `sdmc:/3ds/Aetherium3DS/save.dat` (woven elem
 |---|---|
 | `source/` | C source, listed below |
 | `source/third_party/` | Vendored QR libraries: [qrcodegen](https://github.com/nayuki/QR-Code-generator) (MIT) and [quirc](https://github.com/dlbeer/quirc) (ISC); see its README for versions and licences |
-| `data/` | Element, category and recipe CSVs |
+| `data/` | Element, category, recipe, visitor and request CSVs |
 | `romfs/audio/` | Sound effects and music (generated WAVs) |
 | `gfx/` | Icons (`icons/` final, `icons_gen/` placeholders) and the generated `element_icons.t3s` |
 | `cia/` | CIA spec (`app.rsf`), HOME menu banner and jingle |

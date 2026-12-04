@@ -213,6 +213,7 @@ static void test_save_fields(void)
     a.hints.time_progress = 125.7f;
     a.hints.target = EL_STONE;  // lava + water: makeable
     a.hints.level = 2;
+    visit_new(&a.visit);
 
     size_t n = save_serialize(&a, s_buf, sizeof(s_buf));
     CHECK(strstr(s_buf, "\nrecipes=") && strstr(s_buf, "\nhints=2,3,125\n") && strstr(s_buf, "\nhint=stone,2\n"),

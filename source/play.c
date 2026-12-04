@@ -9,6 +9,7 @@
 #include "palpage.h"
 #include "ui.h"
 #include "ui_top.h"
+#include "visitor_ui.h"
 #include "workspace.h"
 
 #define TAP_SLOP       5.0f   // pointer movement (px) that still counts as a tap
@@ -44,6 +45,8 @@ static PlayAction s_action;
 static WeaveRequest s_weave;      // the last pair that made nothing
 static bool s_weave_pending;
 static ElementId s_hidden = ELEMENT_NONE;  // a just-woven element, hidden until its reveal
+static bool s_holding_visitor;    // the stylus is on the visitor
+static int s_combos;              // combinations made (visitors come sooner)
 
 void play_init(GameState* g, const Workspace* ws, const HintState* hints, Palette* palette)
 {
@@ -122,6 +125,13 @@ bool play_take_palette_dirty(void)
     bool d = s_palette_dirty;
     s_palette_dirty = false;
     return d;
+}
+
+int play_take_combos(void)
+{
+    int n = s_combos;
+    s_combos = 0;
+    return n;
 }
 
 bool play_take_dirty(void)
@@ -232,6 +242,11 @@ static void pointer_down(float px, float py)
         s_dirty = true;
         return;
     }
+    if (visitor_ui_hit(px, py)) {  // the visitor stands in front of the items
+        visitor_ui_grab(px, py);
+        s_holding_visitor = true;
+        return;
+    }
     int i = ws_item_at(&s_ws, px, py);
     if (i >= 0) {
         WsItem it = s_ws.items[i];
@@ -242,6 +257,8 @@ static void pointer_down(float px, float py)
 
 static void pointer_move(float px, float py)
 {
+    if (s_holding_visitor)
+        visitor_ui_move(px, py);
     if (!s_drag.active)
         return;
     s_drag.x = px - s_drag.off_x;
@@ -261,6 +278,10 @@ static void drag_cancel(void)
 void play_cancel(void)
 {
     drag_cancel();
+    if (s_holding_visitor) {
+        visitor_ui_release(false);
+        s_holding_visitor = false;
+    }
 }
 
 static bool place_new(ElementId el, float x, float y)
@@ -313,6 +334,19 @@ static void resolve_drop(void)
             fx_burst(CLEAR_X + CLEAR_W / 2, BTN_ROW_Y + BTN_ROW_H / 2, T_RGB_DUST, 8, 70);
             audio_play(SFX_REMOVE);
         }
+        return;
+    }
+
+    if (visitor_ui_takes(px, py)) {  // given to the visitor: they keep a right answer
+        VisitAnswer a = visitor_ui_give(d.el);
+        if (a == VISIT_WRONG && d.from_ws)
+            ws_add(&s_ws, d.el, d.orig_x, d.orig_y);
+        // From the Palette page: a right answer stays on the workspace so their thanks are seen;
+        // a wrong one goes back to the page to pick again.
+        if (d.from_page && a == VISIT_WRONG)
+            palpage_message("Not quite what they wanted.");
+        else if (d.from_page)
+            palpage_close();
         return;
     }
 
@@ -372,6 +406,7 @@ static void resolve_drop(void)
         return;
     }
 
+    s_combos++;
     ws_remove(&s_ws, t);
     int i = ws_add(&s_ws, result, target.x, target.y);
     if (i >= 0)
@@ -413,8 +448,13 @@ PlayAction play_input(u32 down, u32 held, u32 up)
         hidTouchRead(&s_last_touch);
         pointer_move(s_last_touch.px, s_last_touch.py);
     }
+    // touch reads 0,0 on release: use the last position
+    if ((up & KEY_TOUCH) && s_holding_visitor) {
+        visitor_ui_release(over_clear(s_last_touch.px, s_last_touch.py));
+        s_holding_visitor = false;
+    }
     if ((up & KEY_TOUCH) && s_drag.active)
-        resolve_drop();  // touch reads 0,0 on release: the drag keeps the last position
+        resolve_drop();
     return s_action;
 }
 
@@ -472,6 +512,8 @@ void play_draw(void)
     bool dragging = s_drag.active && s_drag.moved;
     float dpx = s_drag.x + s_drag.off_x, dpy = s_drag.y + s_drag.off_y;  // the dragging pointer
     bool on_clear = dragging && over_clear(dpx, dpy);
+    // The visitor held over Clear: they will be sent away
+    bool visitor_on_clear = s_holding_visitor && visitor_ui_held() && over_clear(s_last_touch.px, s_last_touch.py);
     int on_slot = dragging && s_drag.from_page ? page_drop_slot(dpx, dpy) : -1;
     int hints = s_hints ? s_hints->banked : 0;
     char hint_label[16];
@@ -479,12 +521,13 @@ void play_draw(void)
     ui_button(UI_ID_HINT, HINT_X, BTN_ROW_Y, HINT_W, BTN_ROW_H, hint_label, 12,
               hints > 0 ? UI_ACCENT : UI_DISABLED);
     ui_button(UI_ID_CLEAR, CLEAR_X, BTN_ROW_Y, CLEAR_W, BTN_ROW_H, "Clear", 12,
-              (s_ws.count > 0 || dragging ? UI_DANGER : UI_DISABLED) |
-              (on_clear ? UI_FOCUS : 0));
+              (s_ws.count > 0 || dragging || visitor_on_clear ? UI_DANGER : UI_DISABLED) |
+              (on_clear || visitor_on_clear ? UI_FOCUS : 0));
 
-    // Drop target highlight
+    // Drop target highlight: the visitor, or an item to combine with
+    bool on_visitor = dragging && !on_clear && on_slot < 0 && visitor_ui_takes(dpx, dpy);
     int target = -1;
-    if (dragging && !on_clear && on_slot < 0)
+    if (dragging && !on_clear && on_slot < 0 && !on_visitor)
         target = ws_item_at(&s_ws, s_drag.x + ICON_SIZE / 2, s_drag.y + ICON_SIZE / 2);
 
     for (int i = 0; i < s_ws.count; i++) {
@@ -496,8 +539,12 @@ void play_draw(void)
         draw_item(it->el, it->x, it->y, it->shake, it->pop, true);
     }
 
+    visitor_ui_draw(on_visitor);
     toolbar_draw(s_palette, on_slot, false);
     fx_draw();
+    if (visitor_on_clear)
+        ui_text_shadow(CLEAR_X - 6, BTN_ROW_Y + (BTN_ROW_H - 11) / 2, 11, T_GLOW, TEXT_RIGHT,
+                       "Release to send them away");  // beside Clear: the visitor hangs below it
 
     if (s_drag.active) {
         float x = (int)s_drag.x, y = (int)s_drag.y;
@@ -506,6 +553,9 @@ void play_draw(void)
                            s_drag.from_ws ? "Release to remove" : "Release to discard");
         else if (on_slot >= 0)
             ui_text_shadow(160, TRAY_Y - 18, 11, T_GLOW, TEXT_CENTER, "Put it in slot %d", on_slot + 1);
+        else if (on_visitor)
+            ui_text_shadow(VISITOR_HOME_X + VISITOR_W, TRAY_Y - 52, 11, T_GLOW, TEXT_RIGHT, "Give it to the %s",
+                           visitor_ui_name());
         else if (dragging && y + ICON_SIZE / 2 >= TRAY_Y && s_drag.from_ws)
             ui_text_shadow(160, TRAY_Y - 18, 11, T_GLOW, TEXT_CENTER, "Release to remove");
         C2D_DrawEllipseSolid(x + 4, y + ICON_SIZE + 1, 0.5f, ICON_SIZE - 8, 6, T_SHADOW);

@@ -40,6 +40,18 @@
 #define TOP_CARD_H         170
 #define TOP_FOOTER_Y       216  // message / controls line on the wood
 
+// Visitors stand on the toolbar's top edge (TRAY_Y), home in the bottom-right corner.
+// Their speech bubble runs along the bottom of the workspace to their left, no taller
+// than they are: two lines of the pixel font.
+#define VISITOR_W          20   // the sprite at 2x
+#define VISITOR_HOME_X     (BOTTOM_W - 8 - VISITOR_W)  // left edge when home
+#define VISIT_BUBBLE_X     4
+#define VISIT_BUBBLE_W     (VISITOR_HOME_X - 6 - VISIT_BUBBLE_X)
+#define VISIT_BUBBLE_H     26
+#define VISIT_BUBBLE_PAD   8
+#define VISIT_BUBBLE_TEXT_W (VISIT_BUBBLE_W - 2 * VISIT_BUBBLE_PAD)
+#define VISIT_TEXT_SIZE    11   // pixel font: 11 px per line
+
 // Button row along the top of the workspace.
 #define BTN_ROW_Y 4
 #define BTN_ROW_H 20

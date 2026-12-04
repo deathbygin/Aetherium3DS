@@ -96,8 +96,26 @@ size_t save_serialize(const SaveData* d, char* buf, size_t cap)
 
     if (!appendf(buf, cap, &n, "aether=%d\n", d->game.aether))
         return 0;
-    if (!appendf(buf, cap, &n, "settings=%d,%d,%d,%d\npalette=", d->settings.music_vol, d->settings.sfx_vol,
-                 0, d->settings.weave_prompt ? 1 : 0))
+    const VisitState* v = &d->visit;
+    if (!appendf(buf, cap, &n, "visit=%d,%s\n", (int)v->wait, v->request >= 0 ? g_requests[v->request].id : "-"))
+        return 0;
+    for (int pass = 0; pass < 2; pass++) {  // helped=..., then chains=...
+        bool any = false;
+        int count = pass == 0 ? VISITOR_COUNT : CHAIN_COUNT;
+        for (int i = 0; i < count; i++) {
+            int value = pass == 0 ? v->helped[i] : v->chain_done[i];
+            if (value <= 0)
+                continue;
+            if (!appendf(buf, cap, &n, "%s%s:%d", any ? "," : pass == 0 ? "helped=" : "chains=",
+                         pass == 0 ? g_visitors[i].id : g_chains[i].id, value))
+                return 0;
+            any = true;
+        }
+        if (any && !appendf(buf, cap, &n, "\n"))
+            return 0;
+    }
+    if (!appendf(buf, cap, &n, "settings=%d,%d,%d,%d,%d\npalette=", d->settings.music_vol, d->settings.sfx_vol,
+                 0, d->settings.weave_prompt ? 1 : 0, d->settings.visitors ? 1 : 0))
         return 0;
     for (int i = 0; i < PALETTE_SLOTS; i++) {
         ElementId e = d->palette.slot[i];
@@ -284,6 +302,12 @@ static void parse_settings(char* value, Settings* st)
             long weave = strtol(weave_start, &end, 10);
             if (end != weave_start)
                 st->weave_prompt = weave != 0;
+            if (end != weave_start && *end == ',') {  // optional fifth value (visitors)
+                char* vis_start = end + 1;
+                long vis = strtol(vis_start, &end, 10);
+                if (end != vis_start)
+                    st->visitors = vis != 0;
+            }
         }
     }
 }
@@ -301,6 +325,45 @@ static void parse_palette(char* list, const GameState* g, Palette* p)
     }
 }
 
+static void parse_visit(char* value, VisitState* v)
+{
+    char* end;
+    long wait = strtol(value, &end, 10);
+    if (end == value || *end != ',')
+        return;
+    v->wait = (float)(wait < 0 ? 0 : wait > 100000 ? 100000 : wait);
+    v->request = visit_find_request(trim(end + 1));  // "-" or unknown -> -1
+}
+
+// name:count,name:count (helped= or chains=); find gives the index of a name, or -1.
+static void parse_counts(char* list, int (*find)(const char*), void (*set)(VisitState*, int, long), VisitState* v)
+{
+    while (list && *list) {
+        char* sep = strchr(list, ',');
+        if (sep)
+            *sep = '\0';
+        char* colon = strchr(list, ':');
+        if (colon) {
+            *colon = '\0';
+            int i = find(trim(list));
+            long n = strtol(colon + 1, NULL, 10);
+            if (i >= 0 && n > 0)
+                set(v, i, n);
+        }
+        list = sep ? sep + 1 : NULL;
+    }
+}
+
+static void set_helped(VisitState* v, int i, long n)
+{
+    v->helped[i] = (uint16_t)(n > 0xFFFF ? 0xFFFF : n);
+}
+
+static void set_chain(VisitState* v, int i, long n)
+{
+    v->chain_done[i] = (uint8_t)(n > 255 ? 255 : n);
+}
+
 static void reset_data(SaveData* d)
 {
     game_clear(&d->game);
@@ -308,6 +371,7 @@ static void reset_data(SaveData* d)
     hints_new(&d->hints);
     settings_default(&d->settings);
     palette_default(&d->palette, &d->game);
+    visit_new(&d->visit);
 }
 
 bool save_parse(const char* text, size_t len, SaveData* out)
@@ -354,6 +418,7 @@ bool save_parse(const char* text, size_t len, SaveData* out)
     char* recipe_list = NULL;
     char* palette_list = NULL;
     char* aether = NULL;
+    char* visit = NULL;
     char* woven[WOVEN_MAX];
     int woven_lines = 0;
     *crc_nl = '\0';
@@ -385,6 +450,12 @@ bool save_parse(const char* text, size_t len, SaveData* out)
                 parse_settings(value, &out->settings);
             else if (strcmp(key, "palette") == 0)
                 palette_list = value;
+            else if (strcmp(key, "visit") == 0)
+                visit = value;
+            else if (strcmp(key, "helped") == 0)
+                parse_counts(value, visit_find_visitor, set_helped, &out->visit);
+            else if (strcmp(key, "chains") == 0)
+                parse_counts(value, visit_find_chain, set_chain, &out->visit);
         }
         line = nl ? nl + 1 : NULL;
     }
@@ -408,6 +479,9 @@ bool save_parse(const char* text, size_t len, SaveData* out)
     } else {
         palette_default(&out->palette, &out->game);  // save from before the palette
     }
+    if (visit)
+        parse_visit(visit, &out->visit);
+    visit_validate(&out->visit, &out->game);
     ok = true;
 
 done:

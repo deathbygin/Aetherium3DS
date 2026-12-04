@@ -41,6 +41,12 @@ void ui_top_toast(const char* fmt, ...)
     s_toast_t = TOAST_TIME;
 }
 
+void ui_top_on_visit(int aether)
+{
+    s_gain = (s_gain_t > 0 ? s_gain : 0) + aether;
+    s_gain_t = GAIN_TIME;
+}
+
 void ui_top_on_combine(CombineOutcome outcome, ElementId a, ElementId b, ElementId result)
 {
     if (outcome == COMBINE_NOTHING) {

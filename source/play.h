@@ -54,6 +54,8 @@ void play_snapshot_workspace(Workspace* out);
 
 // True if the workspace changed since the last call.
 bool play_take_dirty(void);
+// Combinations made since the last call (visitors come sooner the more the player plays).
+int play_take_combos(void);
 
 PlayAction play_input(u32 down, u32 held, u32 up);
 void play_update(float dt);

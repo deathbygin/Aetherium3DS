@@ -3,11 +3,13 @@
 // Top screen: progress, discoveries and hints (ui_top.c).
 // Bottom screen: workspace + tray, played by touch (play.c).
 // Palette page: both screens (palpage.c). START menu: menu.c. Share Elements: share_ui.c.
+// Guestbook: guestbook.c.
 // Progress is saved to the SD card (save.c) on every new discovery or recipe,
 // when a hint is used, WS_SAVE_DELAY seconds after the workspace changes, and
 // when the app is suspended or closed. Settings changes are saved when the menu closes.
 // The look comes from theme.h and the components in ui.c.
 // Sounds and music: audio.c (ndsp); the game runs silently if the DSP is unavailable.
+// Visitors: visit.c decides who comes and what counts; visitor_ui.c shows them on the workspace.
 #include <3ds.h>
 #include <citro2d.h>
 #include <stdio.h>
@@ -22,11 +24,14 @@
 #include "play.h"
 #include "save.h"
 #include "share_ui.h"
+#include "guestbook.h"
 #include "sprite.h"
 #include "theme.h"
 #include "title.h"
 #include "ui.h"
 #include "ui_top.h"
+#include "visit.h"
+#include "visitor_ui.h"
 #include "weave.h"
 
 #define FRAME_DT      (1.0f / 60.0f)
@@ -41,6 +46,8 @@ static HintState s_hints;
 static Settings s_settings;
 static Palette s_palette;
 static bool s_palette_dirty;
+static VisitState s_visit;
+static bool s_visit_dirty;        // a visitor came, was helped or was sent away
 static SaveData s_save;          // scratch for loading/saving (too big for the stack)
 static int s_saved_count = -1;   // discoveries in the last successful save
 static int s_saved_recipes = -1; // found recipes in the last successful save
@@ -64,6 +71,7 @@ static void save_now(void)
     s_save.hints = s_hints;
     s_save.settings = s_settings;
     s_save.palette = s_palette;
+    s_save.visit = s_visit;
     play_snapshot_workspace(&s_save.ws);
     if (save_write_file(SAVE_PATH, &s_save)) {
         s_saved_count = s_game.count;
@@ -73,6 +81,7 @@ static void save_now(void)
         s_hints_dirty = false;
         s_settings_dirty = false;
         s_palette_dirty = false;
+        s_visit_dirty = false;
         s_save_warned = false;
     } else if (!s_save_warned) {
         ui_top_toast("Could not save to the SD card.");
@@ -84,7 +93,7 @@ static void save_now(void)
 static bool progress_unsaved(void)
 {
     return s_game.count != s_saved_count || s_game.recipes_found != s_saved_recipes ||
-           s_game.woven_count != s_saved_woven || s_hints_dirty ||
+           s_game.woven_count != s_saved_woven || s_hints_dirty || s_visit_dirty ||
            (s_palette_dirty && !palpage_is_open()) ||
            (s_settings_dirty && !menu_is_open());
 }
@@ -119,6 +128,7 @@ static void init_screens(const Workspace* ws)
     for (int i = 0; i < s_game.woven_count; i++)
         load_woven_sprite(i);
     play_init(&s_game, ws, &s_hints, &s_palette);
+    visitor_ui_init(&s_visit, &s_game);
     palpage_init(&s_game, &s_palette);
     ui_top_init(&s_game, &s_hints);
     s_seen_count = s_game.count;
@@ -134,6 +144,8 @@ static void start_game(void)
         s_game = s_save.game;
         s_hints = s_save.hints;
         s_palette = s_save.palette;
+        s_visit = s_save.visit;
+        s_visit.rng = (u32)osGetTime() | 1;
         init_screens(&s_save.ws);
         ui_top_show_latest(s_game.order[s_game.count - 1]);
         ui_top_toast("Welcome back! %d of %d elements discovered.", s_game.count, ELEMENT_COUNT);
@@ -145,6 +157,8 @@ static void start_game(void)
     game_new(&s_game);
     hints_new(&s_hints);
     palette_default(&s_palette, &s_game);
+    s_visit.rng = (u32)osGetTime() | 1;
+    visit_new(&s_visit);
     init_screens(NULL);
     s_saved_count = -1;  // write the first save straight away
     if (status == SAVE_CORRUPT)
@@ -156,6 +170,7 @@ static void new_game(void)
     game_new(&s_game);
     hints_new(&s_hints);
     palette_default(&s_palette, &s_game);
+    visit_new(&s_visit);
     init_screens(NULL);
     save_now();
     ui_top_toast("A fresh start. Good luck!");
@@ -257,6 +272,33 @@ static void on_share_event(ShareEvent ev)
     ui_top_show_latest(e);
 }
 
+// --- Visitors ----------------------------------------------------------------------------------
+static void on_visitor_event(VisitorEvent ev)
+{
+    switch (ev) {
+    case VISITOR_EV_HELPED:
+    case VISITOR_EV_HELPED_BEST: {
+        int aether = visitor_ui_last_aether();
+        ui_top_on_visit(aether);
+        if (ev == VISITOR_EV_HELPED_BEST && s_hints.banked < HINT_MAX_BANK) {
+            s_hints.banked++;
+            s_hints_dirty = true;
+            ui_top_toast("Just what they wanted! +%d Aether and a hint.", aether);
+        } else {
+            ui_top_toast("The %s thanks you! +%d Aether.", visitor_ui_name(), aether);
+        }
+        s_visit_dirty = true;
+        break;
+    }
+    case VISITOR_EV_ARRIVED:
+    case VISITOR_EV_DISMISSED:
+        s_visit_dirty = true;
+        break;
+    default:
+        break;
+    }
+}
+
 // --- Main ----------------------------------------------------------------------------------
 static int fatal(const char* msg)
 {
@@ -319,12 +361,16 @@ int main(void)
                 } else if (share_is_open()) {
                     paused = true;
                     on_share_event(share_input(down, held, up));
+                } else if (guestbook_is_open()) {
+                    paused = true;
+                    guestbook_input(down, held, up);
                 } else if (menu_is_open()) {
                     paused = true;
                     switch (menu_input(down)) {
                     case MENU_NEW_GAME: new_game(); break;
                     case MENU_QUIT:     quit = true; break;
                     case MENU_SHARE:    share_open(&s_game, SAVE_PATH); break;
+                    case MENU_GUESTBOOK: guestbook_open(&s_visit, &s_game); break;
                     case MENU_SETTINGS:
                         audio_set_volumes(s_settings.music_vol, s_settings.sfx_vol);
                         audio_play(SFX_CLICK);  // a sample of the new sound volume
@@ -376,6 +422,11 @@ int main(void)
                     palpage_resume();
                 s_palette_dirty |= play_take_palette_dirty();
 
+                // Visitors: their clock runs only while the player is on the workspace
+                bool on_workspace = !paused && !palpage_is_open();
+                visitor_ui_update(FRAME_DT, on_workspace, play_take_combos(), s_settings.visitors);
+                on_visitor_event(visitor_ui_take_event());
+
                 play_update(FRAME_DT);
                 ui_top_update(FRAME_DT);
                 palpage_update(FRAME_DT);
@@ -414,6 +465,8 @@ int main(void)
                 weave_draw_top();
             else if (share_is_open())
                 share_draw_top();
+            else if (guestbook_is_open())
+                guestbook_draw_top();
             else if (palpage_is_open())
                 palpage_draw_top();
             else
@@ -427,6 +480,8 @@ int main(void)
                 title_draw_bottom();
             } else if (share_is_open()) {
                 share_draw_bottom();
+            } else if (guestbook_is_open()) {
+                guestbook_draw_bottom();
             } else {
                 if (palpage_is_open() && !weave_full_bottom())
                     palpage_draw_bottom();

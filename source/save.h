@@ -12,7 +12,10 @@
 //   woven=fire,water,fire,6|Ember|A spark that never goes out.
 //                      (a woven element: its pair, category, built-in discoveries before it,
 //                       name and description; the Nth line is element "~N-1")
-//   settings=60,80,0,1 (music and sound volume 0-100, unused (always 0), weave prompt)
+//   visit=95,farmer_dry (seconds until the next visitor; the current visitor's request, or -)
+//   helped=farmer:3,sailor:1 (times each visitor was helped; omitted when none)
+//   chains=voyage:2    (storyline steps finished; omitted when none)
+//   settings=60,80,0,1,1 (music and sound volume 0-100, unused (always 0), weave prompt, visitors)
 //   palette=fire,water,-,air,steam  (toolbar slots; - = empty)
 //   crc=1a2b3c4d
 // Elements are stored by string id. The CRC32 covers every byte before the crc line.
@@ -20,6 +23,7 @@
 // Saves without a recipes line (milestone 4) get recipes back-filled; saves without
 // a hints line start with the new-game hint state, without settings the defaults, and
 // without a palette line the first five discoveries, and without an aether line 0.
+// Without visit lines, visitors start as in a new game.
 #include <stddef.h>
 #include <stdint.h>
 
@@ -27,6 +31,7 @@
 #include "hints.h"
 #include "palette.h"
 #include "settings.h"
+#include "visit.h"
 #include "workspace.h"
 
 #define SAVE_VERSION  1
@@ -43,6 +48,7 @@ typedef struct {
     HintState hints;
     Settings settings;
     Palette palette;
+    VisitState visit;
 } SaveData;
 
 typedef enum {

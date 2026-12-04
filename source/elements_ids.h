@@ -521,3 +521,7 @@ enum {
 
 #define RECIPE_COUNT 837
 #define BASE_ELEMENT_COUNT 4
+
+#define VISITOR_COUNT 19
+#define REQUEST_COUNT 156
+#define CHAIN_COUNT 6
