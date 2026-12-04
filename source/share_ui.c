@@ -66,6 +66,7 @@ enum {
 #define PREV_W    320
 #define PREV_H    240
 #define CAM_BYTES (CAM_W * CAM_H * 2)
+#define CAM_BUFS  3  // one filling, one newest, one being read
 
 static Stage s_stage = ST_CLOSED;
 static GameState* s_game;
@@ -91,10 +92,16 @@ static Tex3DS_SubTexture s_qr_sub;
 static SharedElement s_in;
 static ElementId s_imported = ELEMENT_NONE;
 static bool s_cam_on;
-static u16* s_cam_buf;
+static u16* s_cam_bufs[CAM_BUFS];
 static u32 s_cam_unit;
-static Handle s_cam_event;
-static bool s_cam_waiting;
+static Thread s_cam_thread;
+static Handle s_cam_stop;            // wakes the capture thread to finish
+static Handle s_cam_error;           // the camera's buffer-error interrupt
+static LightLock s_cam_lock;         // guards the two below
+static int s_cam_ready = -1;         // the newest whole frame (buffer index)
+static int s_cam_reading = -1;       // the buffer the main thread is reading
+static volatile u32 s_cam_seq;       // counts frames, so the main thread sees new ones
+static u32 s_cam_seen;
 static C3D_Tex s_cam_tex;
 static bool s_cam_tex_ok;
 static Tex3DS_SubTexture s_cam_sub;
@@ -311,6 +318,49 @@ static void worker(void* arg)
     }
 }
 
+// The capture thread. The camera streams each frame through a small buffer, and the next
+// transfer has to be set up the moment one lands: any gap overflows it, and the camera stops
+// with a buffer error. So this thread waits on the camera and re-arms at once, rotating through
+// the buffers, and restarts capture if an error happens anyway.
+static void camera_thread(void* arg)
+{
+    (void)arg;
+    Handle ev[3] = { s_cam_stop, s_cam_error, 0 };
+    int k = 0;
+    for (;;) {
+        if (!ev[2]) {
+            // The camera writes by DMA, behind the CPU's data cache: drop any cached copy.
+            GSPGPU_InvalidateDataCache(s_cam_bufs[k], CAM_BYTES);
+            if (R_FAILED(CAMU_SetReceiving(&ev[2], s_cam_bufs[k], PORT_CAM1, CAM_BYTES, (s16)s_cam_unit))) {
+                ev[2] = 0;
+                if (svcWaitSynchronization(s_cam_stop, 10 * 1000 * 1000LL) == 0)
+                    break;
+                continue;
+            }
+        }
+        s32 which = -1;
+        if (R_FAILED(svcWaitSynchronizationN(&which, ev, 3, false, U64_MAX)) || which == 0)
+            break;
+        svcCloseHandle(ev[2]);
+        ev[2] = 0;
+        if (which == 1) {  // buffer error: capture has stopped
+            CAMU_ClearBuffer(PORT_CAM1);
+            CAMU_StartCapture(PORT_CAM1);
+            continue;
+        }
+        GSPGPU_InvalidateDataCache(s_cam_bufs[k], CAM_BYTES);
+        LightLock_Lock(&s_cam_lock);
+        s_cam_ready = k;
+        s_cam_seq++;
+        do  // next: neither the newest frame nor the one being read
+            k = (k + 1) % CAM_BUFS;
+        while (k == s_cam_ready || k == s_cam_reading);
+        LightLock_Unlock(&s_cam_lock);
+    }
+    if (ev[2])
+        svcCloseHandle(ev[2]);
+}
+
 static void camera_stop(void)
 {
     if (s_worker) {
@@ -320,26 +370,41 @@ static void camera_stop(void)
         threadFree(s_worker);
         s_worker = NULL;
     }
+    if (s_cam_thread) {
+        svcSignalEvent(s_cam_stop);
+        threadJoin(s_cam_thread, U64_MAX);
+        threadFree(s_cam_thread);
+        s_cam_thread = NULL;
+    }
     if (s_cam_on) {
-        if (s_cam_waiting)
-            svcCloseHandle(s_cam_event);
         CAMU_StopCapture(PORT_CAM1);
         CAMU_Activate(SELECT_NONE);
+        if (s_cam_error)
+            svcCloseHandle(s_cam_error);
         camExit();
         s_cam_on = false;
     }
-    s_cam_waiting = false;
+    s_cam_error = 0;
+    if (s_cam_stop)
+        svcCloseHandle(s_cam_stop);
+    s_cam_stop = 0;
     share_reader_free(s_reader);
     s_reader = NULL;
-    free(s_cam_buf);
-    s_cam_buf = NULL;
+    for (int i = 0; i < CAM_BUFS; i++) {
+        free(s_cam_bufs[i]);
+        s_cam_bufs[i] = NULL;
+    }
 }
 
 static bool camera_start(void)
 {
-    s_cam_buf = memalign(0x1000, CAM_BYTES);  // whole cache lines: see camera_poll
+    for (int i = 0; i < CAM_BUFS; i++) {
+        s_cam_bufs[i] = memalign(0x1000, CAM_BYTES);  // whole cache lines: see camera_thread
+        if (!s_cam_bufs[i])
+            return false;
+    }
     s_reader = share_reader_new(CAM_W, CAM_H);
-    if (!s_cam_buf || !s_reader)
+    if (!s_reader)
         return false;
     if (!s_cam_tex_ok) {
         s_cam_tex_ok = C3D_TexInit(&s_cam_tex, 512, 256, GPU_RGB565);
@@ -350,6 +415,11 @@ static bool camera_start(void)
     }
     memset(s_cam_tex.data, 0, s_cam_tex.size);
     C3D_TexFlush(&s_cam_tex);
+    LightLock_Init(&s_cam_lock);
+    s_cam_ready = s_cam_reading = -1;
+    s_cam_seq = s_cam_seen = 0;
+    if (R_FAILED(svcCreateEvent(&s_cam_stop, RESET_ONESHOT)))
+        return false;
 
     if (R_FAILED(camInit()))
         return false;
@@ -362,17 +432,23 @@ static bool camera_start(void)
     CAMU_SetAutoWhiteBalance(SELECT_OUT1, true);
     CAMU_SetTrimming(PORT_CAM1, false);
     if (R_FAILED(CAMU_GetMaxBytes(&s_cam_unit, CAM_W, CAM_H)) ||
-        R_FAILED(CAMU_SetTransferBytes(PORT_CAM1, s_cam_unit, CAM_W, CAM_H)) || R_FAILED(CAMU_Activate(SELECT_OUT1)))
+        R_FAILED(CAMU_SetTransferBytes(PORT_CAM1, s_cam_unit, CAM_W, CAM_H)) || R_FAILED(CAMU_Activate(SELECT_OUT1)) ||
+        R_FAILED(CAMU_GetBufferErrorInterruptEvent(&s_cam_error, PORT_CAM1)))
         return false;
     CAMU_ClearBuffer(PORT_CAM1);
     if (R_FAILED(CAMU_StartCapture(PORT_CAM1)))
         return false;
 
-    s_quit = s_busy = s_found = false;
-    LightEvent_Init(&s_go, RESET_ONESHOT);
     s32 prio = 0x30;
     svcGetThreadPriority(&prio, CUR_THREAD_HANDLE);
-    // Lower priority than the game: it decodes while the main thread waits for the screen.
+    // Above the game, so it re-arms the camera the moment a frame lands; it sleeps otherwise.
+    s_cam_thread = threadCreate(camera_thread, NULL, 8 * 1024, prio - 1 < 0x18 ? 0x18 : prio - 1, -2, false);
+    if (!s_cam_thread)
+        return false;
+
+    s_quit = s_busy = s_found = false;
+    LightEvent_Init(&s_go, RESET_ONESHOT);
+    // Below the game: it decodes while the main thread waits for the screen.
     s_worker = threadCreate(worker, NULL, 64 * 1024, prio + 1 > 0x3F ? 0x3F : prio + 1, -2, false);
     return s_worker != NULL;
 }
@@ -393,11 +469,11 @@ static void open_scan(void)
 }
 
 // A new camera frame: show it, and hand it to the reader if it is free.
-static void camera_frame(void)
+static void camera_frame(const u16* buf)
 {
     u16* tex = (u16*)s_cam_tex.data;
     for (int y = 0; y < PREV_H; y++) {
-        const u16* row = s_cam_buf + (y * 2) * CAM_W;
+        const u16* row = buf + (y * 2) * CAM_W;
         for (int x = 0; x < PREV_W; x++)
             tex[tile_index(x, y, 512)] = row[x * 2];
     }
@@ -407,7 +483,7 @@ static void camera_frame(void)
         return;
     u8* img = share_reader_image(s_reader);
     for (int i = 0; i < CAM_W * CAM_H; i++) {
-        u16 p = s_cam_buf[i];
+        u16 p = buf[i];
         u32 r = (p >> 11) & 31, g = (p >> 5) & 63, b = p & 31;
         img[i] = (u8)((r * 8 * 77 + g * 4 * 150 + b * 8 * 29) >> 8);
     }
@@ -416,24 +492,21 @@ static void camera_frame(void)
     LightEvent_Signal(&s_go);
 }
 
+// Shows the newest frame, if the capture thread has one the screen hasn't shown yet.
 static void camera_poll(void)
 {
-    if (!s_cam_on)
+    if (!s_cam_on || s_cam_seq == s_cam_seen)
         return;
-    // The camera writes the buffer by DMA, behind the CPU's data cache: drop any cached copy
-    // before each transfer and after it lands, or the CPU keeps reading the first frame.
-    if (!s_cam_waiting) {
-        GSPGPU_InvalidateDataCache(s_cam_buf, CAM_BYTES);
-        if (R_FAILED(CAMU_SetReceiving(&s_cam_event, s_cam_buf, PORT_CAM1, CAM_BYTES, (s16)s_cam_unit)))
-            return;
-        s_cam_waiting = true;
-    }
-    if (svcWaitSynchronization(s_cam_event, 0) == 0) {
-        svcCloseHandle(s_cam_event);
-        s_cam_waiting = false;
-        GSPGPU_InvalidateDataCache(s_cam_buf, CAM_BYTES);
-        camera_frame();
-    }
+    LightLock_Lock(&s_cam_lock);
+    int k = s_cam_ready;
+    s_cam_reading = k;
+    s_cam_seen = s_cam_seq;
+    LightLock_Unlock(&s_cam_lock);
+    if (k >= 0)
+        camera_frame(s_cam_bufs[k]);
+    LightLock_Lock(&s_cam_lock);
+    s_cam_reading = -1;
+    LightLock_Unlock(&s_cam_lock);
 }
 
 // A code was read: is it an element this game can take?
