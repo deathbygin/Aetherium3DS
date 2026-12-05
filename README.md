@@ -176,10 +176,11 @@ The Mystic's portrait (`gfx/ui/mystic.png`, 72x75 pixels drawn 2x) is traced fro
 
 **Info and the tutorial.** START → Info explains the whole game in six tabs (Basics, Palette, Aether, Hints,
 Visitors, Weaving) of short topics: L/R or tap a tab, Up/Down or tap a topic. A new game opens with a short
-tutorial: tips that introduce each part of the game the first time it shows up (placing and combining, the
-first discovery and Aether, a failed combination, hints, the Palette, Clear, the menu, the first visitor
-and the first weave). Placing and combining are notes you follow; the rest are dialogs closed with Got it
-(A). Each tip shows once; the save remembers which (`tutorial=` line).
+tutorial: tips that introduce each part of the game the first time it shows up (placing and combining,
+Aether at the first discovery, a failed combination, the Palette, Clear, the first visitor, the Map when
+a second place opens, and the Scrying Pool when it opens). Placing and combining are notes you follow; the rest are dialogs closed with Got it
+(A). Each tip shows once; the save remembers which (`tutorial=` line, one fixed bit per tip, so removing
+a tip never shifts the others).
 
 **Weaving.** When two elements make nothing and you have 100 Aether, the game offers to weave something new
 from them (turn this off with START → Weave prompt). Name it and describe it (the 3DS keyboard opens when you

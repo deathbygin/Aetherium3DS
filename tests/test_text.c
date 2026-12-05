@@ -144,16 +144,14 @@ static void test_tutorial_order(void)
     tutorial_new(&t);
     TutorialFacts f = { .discoveries = TUTORIAL_START_COUNT };
 
-    CHECK(show_and_close(&t, &f) == TIP_WELCOME, "welcome first");
-    CHECK(next(&t, &f) == TIP_PLACE, "then place");
+    CHECK(next(&t, &f) == TIP_PLACE, "a new game opens on placing");
     f.ws_items = 1;
     CHECK(next(&t, &f) == TIP_COMBINE && tutorial_seen(&t, TIP_PLACE), "placing finishes it; then combine");
     f.fizzles = 1;  // a miss while learning: the fizzle tip waits for the combine step
     CHECK(next(&t, &f) == TIP_COMBINE, "combine still showing");
     f.discoveries++;
     f.ws_items = 1;
-    CHECK(show_and_close(&t, &f) == TIP_DISCOVERY && tutorial_seen(&t, TIP_COMBINE), "discovery");
-    CHECK(show_and_close(&t, &f) == TIP_AETHER, "aether after the discovery");
+    CHECK(show_and_close(&t, &f) == TIP_AETHER && tutorial_seen(&t, TIP_COMBINE), "aether on the first discovery");
     CHECK(show_and_close(&t, &f) == TIP_FIZZLE, "then the fizzle");
     CHECK(next(&t, &f) == TIP_NONE, "quiet for now");
 
@@ -161,36 +159,49 @@ static void test_tutorial_order(void)
     CHECK(show_and_close(&t, &f) == TIP_PALETTE, "palette when the toolbar spills");
     f.ws_items = TUTORIAL_CLEAR_ITEMS;
     CHECK(show_and_close(&t, &f) == TIP_CLEAR, "clear when the workspace fills");
-    f.discoveries = TUTORIAL_HINT_COUNT;
-    CHECK(show_and_close(&t, &f) == TIP_HINT, "hint");
-    f.discoveries = TUTORIAL_MENU_COUNT;
-    CHECK(show_and_close(&t, &f) == TIP_MENU, "menu");
-    f.places = 2;  // ten discoveries also open the Mystic's Shack
+    f.discoveries = 9;
+    CHECK(next(&t, &f) == TIP_NONE, "nothing more for a while");
+    f.places = 2;  // ten discoveries open the Mystic's Shack
     CHECK(show_and_close(&t, &f) == TIP_MAP, "the map tip when a second place opens");
     f.visitor_here = true;
-    f.weave_offer = true;
-    CHECK(show_and_close(&t, &f) == TIP_WEAVE, "a waiting weave prompt goes first");
     CHECK(show_and_close(&t, &f) == TIP_VISITOR, "visitor");
+    CHECK(next(&t, &f) == TIP_NONE, "quiet until the Pool");
+    f.places = 3;
+    f.pool_open = true;
+    CHECK(show_and_close(&t, &f) == TIP_POOL, "the Pool's own tip");
     CHECK(next(&t, &f) == TIP_NONE, "all done");
     for (int i = 0; i < TIP_COUNT; i++)
         CHECK(tutorial_seen(&t, (TipId)i), "tip %d seen", i);
 }
 
-static void test_tutorial_hint_by_fizzles(void)
+// The Pool opened first (a woven element before ten discoveries): both the map and Pool tips.
+static void test_tutorial_pool_first(void)
 {
     TutorialState t;
     tutorial_new(&t);
-    tutorial_loaded(&t, TUTORIAL_START_COUNT + 1);
-    TutorialFacts f = { .discoveries = TUTORIAL_START_COUNT + 1 };
-    CHECK(!tutorial_seen(&t, TIP_DISCOVERY) && tutorial_seen(&t, TIP_COMBINE), "loaded mid-game skips the opening");
-    tutorial_mark(&t, TIP_DISCOVERY);
+    tutorial_loaded(&t, 8);
+    TutorialFacts f = { .discoveries = 8, .places = 2, .pool_open = true };
     tutorial_mark(&t, TIP_AETHER);
-    f.fizzles = 1;
-    CHECK(show_and_close(&t, &f) == TIP_FIZZLE, "first miss");
-    f.fizzles = TUTORIAL_HINT_FIZZLES - 1;
-    CHECK(next(&t, &f) == TIP_NONE, "not yet");
-    f.fizzles = TUTORIAL_HINT_FIZZLES;
-    CHECK(next(&t, &f) == TIP_HINT, "hint after a few misses");
+    tutorial_mark(&t, TIP_PALETTE);
+    CHECK(show_and_close(&t, &f) == TIP_MAP, "the map first");
+    CHECK(show_and_close(&t, &f) == TIP_POOL, "then the Pool");
+}
+
+// Each tip keeps its bit in the save, so saves from before tips were removed still read right.
+static void test_tutorial_save_bits(void)
+{
+    for (int i = 0; i < TIP_COUNT; i++) {
+        CHECK(g_tips[i].bit < 32, "tip %d: bit %d", i, g_tips[i].bit);
+        for (int j = i + 1; j < TIP_COUNT; j++)
+            CHECK(g_tips[i].bit != g_tips[j].bit, "tips %d and %d share bit %d", i, j, g_tips[i].bit);
+    }
+    TutorialState t = { .seen = 0x1000 };  // an older save: only the map tip seen
+    CHECK(tutorial_seen(&t, TIP_MAP), "the map tip");
+    for (int i = 0; i < TIP_COUNT; i++)
+        CHECK(i == TIP_MAP || !tutorial_seen(&t, (TipId)i), "tip %d not seen", i);
+    t.seen = 0xfff;  // everything up to the map tip, in the old numbering
+    CHECK(tutorial_seen(&t, TIP_VISITOR) && tutorial_seen(&t, TIP_CLEAR) && !tutorial_seen(&t, TIP_MAP) &&
+              !tutorial_seen(&t, TIP_POOL), "old bits keep their tips");
 }
 
 static void test_tutorial_new_game_quick_player(void)
@@ -199,13 +210,25 @@ static void test_tutorial_new_game_quick_player(void)
     TutorialState t;
     tutorial_new(&t);
     TutorialFacts f = { .discoveries = TUTORIAL_START_COUNT };
-    CHECK(show_and_close(&t, &f) == TIP_WELCOME, "welcome");
+    CHECK(next(&t, &f) == TIP_PLACE, "place");
     f.discoveries++;
     f.ws_items = 2;
-    CHECK(next(&t, &f) == TIP_DISCOVERY, "skips straight to the discovery");
+    CHECK(next(&t, &f) == TIP_AETHER, "skips straight to the discovery's tip");
     CHECK(tutorial_seen(&t, TIP_PLACE) && tutorial_seen(&t, TIP_COMBINE), "both steps count as done");
     tutorial_loaded(&t, TUTORIAL_START_COUNT);  // a fresh save stays as it was
-    CHECK(!tutorial_seen(&t, TIP_DISCOVERY), "nothing else marked");
+    CHECK(!tutorial_seen(&t, TIP_AETHER), "nothing else marked");
+}
+
+static void test_tutorial_loaded_mid_game(void)
+{
+    TutorialState t;
+    tutorial_new(&t);
+    tutorial_loaded(&t, TUTORIAL_START_COUNT + 1);
+    CHECK(tutorial_seen(&t, TIP_PLACE) && tutorial_seen(&t, TIP_COMBINE) && !tutorial_seen(&t, TIP_AETHER),
+          "loaded mid-game skips the opening");
+    TutorialFacts f = { .discoveries = TUTORIAL_START_COUNT + 1, .fizzles = 1 };
+    CHECK(show_and_close(&t, &f) == TIP_AETHER, "aether");
+    CHECK(show_and_close(&t, &f) == TIP_FIZZLE, "first miss");
 }
 
 static void test_places_fit(void)
@@ -233,8 +256,10 @@ int main(void)
     test_tips_fit();
     test_places_fit();
     test_tutorial_order();
-    test_tutorial_hint_by_fizzles();
+    test_tutorial_pool_first();
+    test_tutorial_save_bits();
     test_tutorial_new_game_quick_player();
+    test_tutorial_loaded_mid_game();
     printf("%s: %d checks, %d failed (text + tutorial)\n", s_failures ? "FAILED" : "OK", s_checks, s_failures);
     return s_failures ? 1 : 0;
 }

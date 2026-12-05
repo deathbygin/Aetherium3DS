@@ -115,13 +115,11 @@ static bool target_of(TipId tip, float* x, float* y, float* w, float* h)
     case TIP_PLACE:   slot = 0; break;            // Fire
     case TIP_COMBINE: slot = 1; break;            // Water
     case TIP_PALETTE: slot = BAR_PALETTE; break;
-    case TIP_HINT:
-        *x = HINT_X, *y = BTN_ROW_Y, *w = HINT_W, *h = BTN_ROW_H;
-        return true;
     case TIP_CLEAR:
         *x = CLEAR_X, *y = BTN_ROW_Y, *w = CLEAR_W, *h = BTN_ROW_H;
         return true;
     case TIP_MAP:
+    case TIP_POOL:
         *x = MAP_BTN_X, *y = BTN_ROW_Y, *w = MAP_BTN_W, *h = BTN_ROW_H;
         return true;
     default:

@@ -80,8 +80,6 @@ static bool s_from_map;         // the place open now was entered from the Map: 
 static int s_places_seen = -1;  // places open on the Map, as bits (-1: not counted yet)
 static int s_fizzles;            // failed combinations since the game was started or loaded
 static float s_visitor_t = -1;   // seconds since a visitor arrived (for the tutorial), or -1
-static WeaveRequest s_weave_held; // a weave prompt waiting for its tutorial tip
-static bool s_weave_waiting;
 static float s_fade;        // 0 = clear .. 1 = black
 static int s_fade_dir;      // +1 fading out to the game, -1 fading in, 0 idle
 
@@ -160,7 +158,6 @@ static void init_screens(const Workspace* ws)
     s_seen_count = s_game.count;
     s_fizzles = 0;
     s_visitor_t = -1;
-    s_weave_waiting = false;
     s_places_seen = -1;  // places open now are not news
 }
 
@@ -260,26 +257,11 @@ static void track_discoveries(void)
 static void offer_weave(void)
 {
     WeaveRequest r;
-    if (!play_take_weave_request(&r) || weave_is_open() || s_weave_waiting)
+    if (!play_take_weave_request(&r) || weave_is_open())
         return;
     if (!s_settings.weave_prompt || !game_can_weave(&s_game, r.a, r.b))
         return;
-    if (!tutorial_seen(&s_tut, TIP_WEAVE)) {  // the tutorial explains weaving first
-        s_weave_held = r;
-        s_weave_waiting = true;
-        return;
-    }
     weave_open(&s_game, &r);
-}
-
-// The weaving tip was read: open the prompt it was holding.
-static void release_weave(void)
-{
-    if (!s_weave_waiting || !tutorial_seen(&s_tut, TIP_WEAVE) || tutorial_ui_showing() != TIP_NONE)
-        return;
-    s_weave_waiting = false;
-    if (game_can_weave(&s_game, s_weave_held.a, s_weave_held.b))
-        weave_open(&s_game, &s_weave_held);
 }
 
 // The tutorial: what the game looks like now, and whether a dialog may open.
@@ -293,14 +275,13 @@ static void update_tutorial(void)
         .ws_items = play_ws_count(),
         .fizzles = s_fizzles,
         .visitor_here = s_visitor_t >= VISITOR_TIP_DELAY,
-        .weave_offer = s_weave_waiting,
         .places = places_unlocked(&s_game),
+        .pool_open = place_unlocked(&s_game, PLACE_POOL),
     };
     bool covered = weave_is_open() || share_is_open() || guestbook_is_open() || info_is_open() ||
                    shack_is_open() || map_is_open() ||
                    menu_is_open() || palpage_is_open() || s_fade_dir != 0;
     s_tut_dirty |= tutorial_ui_update(FRAME_DT, &f, covered, play_busy());
-    release_weave();
 }
 
 static void on_weave_event(WeaveEvent ev)

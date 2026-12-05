@@ -208,7 +208,7 @@ static void test_save_fields(void)
     a.hints.level = 2;
     visit_new(&a.visit);
     tutorial_new(&a.tutorial);
-    tutorial_mark(&a.tutorial, TIP_WELCOME);
+    tutorial_mark(&a.tutorial, TIP_PLACE);
     tutorial_mark(&a.tutorial, TIP_VISITOR);
 
     size_t n = save_serialize(&a, s_buf, sizeof(s_buf));

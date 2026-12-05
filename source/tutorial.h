@@ -8,30 +8,24 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+// In the order they come up (when two are due at once, the earlier one shows first).
 typedef enum {
     TIP_NONE = -1,
-    TIP_WELCOME,    // a new game
-    TIP_PLACE,      // action: put an element on the workspace
+    TIP_PLACE,      // action: put an element on the workspace (a new game)
     TIP_COMBINE,    // action: drop one element onto another
-    TIP_DISCOVERY,  // the first discovery
-    TIP_AETHER,     // right after it: prices and payback
+    TIP_AETHER,     // the first discovery: prices and payback
     TIP_FIZZLE,     // the first failed combination
-    TIP_HINT,       // a few discoveries in, or a few failures
     TIP_PALETTE,    // the toolbar is full
     TIP_CLEAR,      // the workspace is filling up
-    TIP_MENU,       // ten discoveries
     TIP_VISITOR,    // the first visitor
-    TIP_WEAVE,      // the first weave prompt (shown before it)
     TIP_MAP,        // a second place has opened on the Map
+    TIP_POOL,       // the Scrying Pool has opened
     TIP_COUNT
 } TipId;
 
 #define TUTORIAL_START_COUNT  4   // discoveries in a new game (the base elements)
-#define TUTORIAL_HINT_COUNT   7   // discoveries before the hint tip...
-#define TUTORIAL_HINT_FIZZLES 3   // ...or failed combinations in a row of play
 #define TUTORIAL_PALETTE_COUNT 6  // discoveries that fill the toolbar's 5 slots and spill over
 #define TUTORIAL_CLEAR_ITEMS  8   // items on the workspace
-#define TUTORIAL_MENU_COUNT   10  // discoveries
 
 // Text boxes (tutorial_ui.c draws them; tests/test_text.c checks every tip fits).
 #define TIP_TEXT_SIZE  12   // pixel font, 12 px per line
@@ -44,12 +38,14 @@ typedef struct {
     const char* title;
     const char* text;
     bool action;  // a note while the player does it (else a dialog)
+    uint8_t bit;  // its bit in TutorialState.seen (and the save): fixed, so old saves stay right
 } TipInfo;
 
 extern const TipInfo g_tips[TIP_COUNT];
 
 typedef struct {
-    uint32_t seen;  // bit i: tip i was shown (or skipped)
+    uint32_t seen;  // bit g_tips[i].bit: tip i was shown (or skipped). Bits of tips since
+                    // removed (0 welcome, 3 discovery, 6 hint, 9 menu, 11 weave) are left alone.
 } TutorialState;
 
 // What the game looks like right now.
@@ -58,8 +54,8 @@ typedef struct {
     int ws_items;       // items on the workspace
     int fizzles;        // failed combinations since the game was started or loaded
     bool visitor_here;  // a visitor is on the workspace
-    bool weave_offer;   // a weave prompt is waiting to open
     int places;         // places open on the Map (places_unlocked)
+    bool pool_open;     // the Scrying Pool is open on the Map
 } TutorialFacts;
 
 void tutorial_new(TutorialState* t);
