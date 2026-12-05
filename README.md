@@ -171,9 +171,8 @@ are discovered). Discovering one, wherever the player is, sells it: it pays 5× 
 toast, and its stall shows Sold out. Stalls that can't be filled show Out of stock. The demand changes
 at midnight by the 3DS clock, and once a day Refresh (100 Aether) replaces every stall that hasn't sold.
 On the top screen the shopkeeper explains this in a speech bubble: his portrait is traced from
-`art/merchant_source.jpg` by `tools/make_merchant_portrait.py`, with small patches for his blink and
-his mouth as he talks. The rules are plain C in `market.c` (tested); the save
-keeps them in its `market=` line.
+`art/merchant_source.jpg` by `tools/make_merchant_portrait.py`. The rules are plain C in `market.c`
+(tested); the save keeps them in its `market=` line.
 
 **The Mystic's Shack.** Map → Mystic's Shack trades the 3DS's own Play Coins (one for every 100 steps
 walked, up to 300) for Aether: 5 Aether per coin. Pick how many (D-pad: ±1 left/right, ±10 up/down, Y or

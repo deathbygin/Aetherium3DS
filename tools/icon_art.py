@@ -753,11 +753,22 @@ def fish():
     ]
 
 
+def egg_shape(cx, cy, rx, ry, k=0.2, n=48):
+    """One smooth egg outline: an ellipse that narrows towards the top by k and swells at the
+    bottom (cy is its middle, ry half its height)."""
+    pts = []
+    for i in range(n):
+        t = 2 * math.pi * i / n
+        up = math.cos(t)  # 1 at the top, -1 at the bottom
+        pts.append((cx + rx * math.sin(t) * (1 - k * up), cy - ry * up))
+    return P(*pts)
+
+
 @icon
 def egg():
     return [
-        L("#F4E8D0", E(7.5, 10, 24.5, 29), E(9.5, 3, 22.5, 22)),
-        L("#C8A878", C(13, 12, 1.1), C(19, 17, 1.2), C(14, 22, 1.0), C(20, 24, 1.0), C(17, 8, 0.9), shade="flat"),
+        L("#F4E8D0", egg_shape(16, 16.5, 9.2, 12.5)),
+        L("#C8A878", C(13, 11, 1.0), C(19, 15, 1.1), C(14, 20, 1.0), C(20, 23, 1.0), C(16.5, 7.5, 0.8), shade="flat"),
     ]
 
 

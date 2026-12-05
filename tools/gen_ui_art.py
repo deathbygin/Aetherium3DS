@@ -139,7 +139,7 @@ def main():
     shelf().save(os.path.join(OUT, "shelf.png"))
     with open(os.path.join(ROOT, "gfx", "ui_art.t3s"), "w", newline="\n") as f:
         f.write("--atlas -f rgb565 -z auto\nui/wood.png\nui/felt.png\nui/shelf.png\nui/mystic.png\nui/map.png\n"
-                "ui/merchant.png\nui/merchant_blink.png\nui/merchant_talk.png\n")
+                "ui/merchant.png\n")
     print("ok")
 
 

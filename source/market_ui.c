@@ -37,23 +37,16 @@
 #define MK_YES_X    (MK_DLG_X + MK_DLG_W - 20 - MK_YES_W)
 #define MK_YES_Y    (MK_DLG_Y + MK_DLG_H - 40)
 // Top card: the shopkeeper's portrait (gfx/ui/merchant.png, tools/make_merchant_portrait.py),
-// 72 x 75 art pixels drawn 2x like the Mystic's, and his speech bubble beside it. His blink and
-// open mouth are patches drawn over the portrait, at these art pixels (the tool prints them).
+// 72 x 75 art pixels drawn 2x like the Mystic's, and his speech bubble beside it.
 #define MERCHANT_W   144
 #define MERCHANT_H   150
 #define MERCHANT_X   (TOP_CARD_X + 12)
 #define MERCHANT_Y   (TOP_CARD_Y + 10)
 #define MERCHANT_PX  2
-#define MERCHANT_BLINK_X 28
-#define MERCHANT_BLINK_Y 30
-#define MERCHANT_TALK_X  33
-#define MERCHANT_TALK_Y  38
 #define MK_BUBBLE_X  (MERCHANT_X + MERCHANT_W + 16)
 #define MK_BUBBLE_R  (TOP_CARD_X + TOP_CARD_W - 12)
 #define MK_BUBBLE_Y  (TOP_CARD_Y + 38)
 #define MK_BUBBLE_H  (TOP_CARD_H - 50)
-#define MK_WORDS_PER_S 9.0f   // how fast he talks
-#define MK_BLINK_TIME  0.14f
 
 enum { C_CLOSE, C_REFRESH, C_NO, C_YES };  // ids: UI_ID_MARKET0 + control
 #define ID(c) (UI_ID_MARKET0 + (c))
@@ -66,30 +59,8 @@ static float s_t;
 // The shopkeeper
 static KeeperSay s_say;
 static bool s_refreshed;  // he's telling of a refresh just bought
-static float s_words;     // words of his line said so far
-static float s_blink_in;  // seconds to his next blink (negative: blinking)
-static uint32_t s_rand = 0x2545F491u;
 
-static float random01(void)
-{
-    s_rand ^= s_rand << 13;
-    s_rand ^= s_rand >> 17;
-    s_rand ^= s_rand << 5;
-    return (s_rand & 0xFFFF) / 65535.0f;
-}
-
-static int words_in(const char* s)
-{
-    int n = 0;
-    for (bool in = false; *s; s++) {
-        bool space = *s == ' ' || *s == '\n';
-        n += !space && !in;
-        in = !space;
-    }
-    return n;
-}
-
-// What he should be saying now; a new line starts from its first word.
+// What he should be saying now.
 static void choose_line(void)
 {
     KeeperSay say = market_keeper_say(s_market);
@@ -97,15 +68,7 @@ static void choose_line(void)
         say = KEEPER_ASK;
     else if (s_refreshed && say == KEEPER_RULES)
         say = KEEPER_REFRESHED;
-    if (say != s_say) {
-        s_say = say;
-        s_words = 0;
-    }
-}
-
-static bool talking(void)
-{
-    return s_words < words_in(g_keeper_lines[s_say]);
+    s_say = say;
 }
 
 int market_today(void)
@@ -127,9 +90,7 @@ void market_ui_open(GameState* g, MarketState* m)
     s_t = 0;
     market_update(m, g, market_today());
     s_refreshed = false;
-    s_say = KEEPER_COUNT;  // so choose_line starts his line afresh
     choose_line();
-    s_blink_in = 1.5f + 2 * random01();
     fx_clear();
 }
 
@@ -190,10 +151,6 @@ MarketUiEvent market_ui_input(u32 down)
         s_refreshed = false;
     }
     choose_line();
-    s_words += MK_WORDS_PER_S / 60;
-    s_blink_in -= 1.0f / 60;
-    if (s_blink_in < -MK_BLINK_TIME)
-        s_blink_in = 2.5f + 3 * random01();
 
     touchPosition t = { 0, 0 };
     bool touch = down & KEY_TOUCH;
@@ -216,8 +173,6 @@ MarketUiEvent market_ui_input(u32 down)
     }
     if (down & KEY_Y)
         ask();
-    if ((down & KEY_A) && talking())  // A: let him finish
-        s_words = (float)words_in(g_keeper_lines[s_say]);
     if (touch) {
         if (hit(&t, MK_CLOSE_X, MK_BTN_Y, MK_BTN_W, MK_BTN_H))
             return leave();
@@ -237,22 +192,6 @@ static void time_left(char* buf, size_t n)
         snprintf(buf, n, "%dm", (int)m);
 }
 
-// The first n words of str, into buf.
-static const char* first_words(char* buf, size_t size, const char* str, int n)
-{
-    const char* p = str;
-    for (int w = 0; *p && w < n; w++) {
-        while (*p == ' ')
-            p++;
-        while (*p && *p != ' ')
-            p++;
-    }
-    size_t len = (size_t)(p - str) < size - 1 ? (size_t)(p - str) : size - 1;
-    memcpy(buf, str, len);
-    buf[len] = 0;
-    return buf;
-}
-
 void market_ui_draw_top(void)
 {
     ui_desk();
@@ -264,16 +203,10 @@ void market_ui_draw_top(void)
     ui_aether(LAYOUT_AETHER_X, LAYOUT_RIBBON_Y + 2, s_game->aether, 0, 0, 0);
     ui_card(TOP_CARD_X, TOP_CARD_Y, TOP_CARD_W, TOP_CARD_H, 0);
 
-    // The shopkeeper in a brass frame. He blinks now and then, and his mouth moves as he talks.
+    // The shopkeeper in a brass frame
     gfx_rrect(MERCHANT_X - 3, MERCHANT_Y - 3, MERCHANT_W + 6, MERCHANT_H + 6, 4, T_PARCH_RIM);
     gfx_rrect(MERCHANT_X - 2, MERCHANT_Y - 2, MERCHANT_W + 4, MERCHANT_H + 4, 3, T_BRASS_DARK);
     gfx_art(UI_ART_MERCHANT, MERCHANT_X, MERCHANT_Y);
-    if (s_blink_in < 0)
-        gfx_art(UI_ART_MERCHANT_BLINK, MERCHANT_X + MERCHANT_BLINK_X * MERCHANT_PX,
-                MERCHANT_Y + MERCHANT_BLINK_Y * MERCHANT_PX);
-    if (talking() && ((int)(s_words * 2) % 2 == 0))  // open on the first half of each word
-        gfx_art(UI_ART_MERCHANT_TALK, MERCHANT_X + MERCHANT_TALK_X * MERCHANT_PX,
-                MERCHANT_Y + MERCHANT_TALK_Y * MERCHANT_PX);
 
     // His name, and his words in a bubble that points at him
     float bx = MK_BUBBLE_X, bw = MK_BUBBLE_R - MK_BUBBLE_X, by = MK_BUBBLE_Y;
@@ -285,9 +218,8 @@ void market_ui_draw_top(void)
     gfx_rrect(bx, by, bw, MK_BUBBLE_H, 7, T_BUBBLE_RIM);
     gfx_rrect(bx + 1, by + 1, bw - 2, MK_BUBBLE_H - 2, 6, T_BUBBLE);
     gfx_triangle(bx + 2, ty - 6, bx + 2, ty + 6, bx - 9, ty + 2, T_BUBBLE);
-    char said[256];
     gfx_text_wrap(bx + (bw - KEEPER_TEXT_W) / 2, by + 9, KEEPER_TEXT_SIZE, T_INK, KEEPER_TEXT_W,
-                  first_words(said, sizeof(said), g_keeper_lines[s_say], (int)ceilf(s_words)));
+                  g_keeper_lines[s_say]);
 
     MarketRefresh r = market_can_refresh(s_market, s_game, market_today());
     const char* help = s_confirm             ? "A: refresh   B: cancel"
