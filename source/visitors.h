@@ -9,6 +9,7 @@
 // An answer is an element id, or one of these.
 #define VISITOR_ANSWER_CAT   0x8000  // any element (built-in or woven) in category (low bits)
 #define VISITOR_ANSWER_WOVEN 0xFFFE  // any woven element
+#define VISITOR_ANSWER_TRAITS 0x4000 // any element with every type in g_request_traits[low bits]
 
 typedef struct {
     const char* id;    // stable string id (saves use it)
@@ -39,4 +40,5 @@ typedef struct {
 extern const VisitorInfo g_visitors[VISITOR_COUNT];
 extern const RequestInfo g_requests[REQUEST_COUNT];
 extern const uint16_t g_request_answers[];
+extern const uint32_t g_request_traits[];
 extern const ChainInfo g_chains[CHAIN_COUNT];

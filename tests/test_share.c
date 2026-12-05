@@ -70,6 +70,7 @@ static int weave_one(GameState* g, const char* name, int skip)
     game_add_aether(g, AETHER_WEAVE_COST);
     ElementId e = game_weave(g, a, b, name, "Shared between friends.", 2);
     game_set_woven_by(g, e, "Sam");
+    game_set_woven_traits(g, e, (1u << TRAIT_HOT) | (1u << TRAIT_WEARABLE));
     return e == ELEMENT_NONE ? -1 : woven_index(e);
 }
 
@@ -89,8 +90,9 @@ static void test_round_trip(void)
     CHECK(s_se.category == 2, "category");
     CHECK(strcmp(s_se.name, "Glimmer") == 0 && strcmp(s_se.desc, "Shared between friends.") == 0, "text");
     CHECK(strcmp(s_se.by, "Sam") == 0, "creator: %s", s_se.by);
+    CHECK(s_se.traits == ((1u << TRAIT_HOT) | (1u << TRAIT_WEARABLE)), "types: %lx", (unsigned long)s_se.traits);
     CHECK(memcmp(s_se.px, px, sizeof(px)) == 0, "sprite");
-    CHECK(s_code[4] == 2, "version 2");
+    CHECK(s_code[4] == 3, "version 3");
 
     // A busy sprite still fits a QR code, bit-packed
     busy_sprite(px);
@@ -141,40 +143,50 @@ static void test_bad_codes(void)
     s_code[12] ^= 0x40;
     CHECK(share_unpack(s_code, len - 1, &s_se) == SHARE_READ_DAMAGED, "truncated");
     // a newer version (with a correct checksum)
-    s_code[4] = 3;
+    s_code[4] = 4;
     uint32_t crc = save_crc32(s_code, len - 4);
     for (int k = 0; k < 4; k++)
         s_code[len - 4 + k] = (uint8_t)(crc >> (8 * k));
     CHECK(share_unpack(s_code, len, &s_se) == SHARE_READ_NEWER, "newer");
 }
 
-// Version 1 codes (before creators) are still read: the creator is not known.
+// Older codes are still read: version 2 has no types, version 1 no creator either.
 static void test_version1(void)
 {
     static uint32_t px[SPRITE_PIXELS];
-    game_new(&s_g);
-    int i = weave_one(&s_g, "Glimmer", 0);
-    sample_sprite(px);
-    size_t len;
-    CHECK(share_pack(&s_g, i, px, s_code, sizeof(s_code), &len) == SHARE_PACK_OK, "packed");
-    // Find the creator string (after the five other strings) and cut it out
-    size_t at = 5;
-    for (int k = 0; k < 5; k++)
-        at += 1 + s_code[at];
-    size_t cut = 1 + s_code[at];
-    CHECK(s_code[at] == 3 && memcmp(s_code + at + 1, "Sam", 3) == 0, "creator in the code");
-    memmove(s_code + at, s_code + at + cut, len - at - cut);
-    len -= cut;
-    s_code[4] = 1;
-    uint32_t crc = save_crc32(s_code, len - 4);
-    for (int k = 0; k < 4; k++)
-        s_code[len - 4 + k] = (uint8_t)(crc >> (8 * k));
-    CHECK(share_unpack(s_code, len, &s_se) == SHARE_READ_OK, "version 1 read");
-    CHECK(strcmp(s_se.name, "Glimmer") == 0 && s_se.by[0] == '\0', "no creator");
-    CHECK(memcmp(s_se.px, px, sizeof(px)) == 0, "sprite");
-    game_new(&s_h);
-    ElementId e = share_import(&s_h, &s_se);
-    CHECK(e != ELEMENT_NONE && strcmp(game_woven_by(&s_h, e), "a friend") == 0, "shown as a friend's");
+    for (int version = 2; version >= 1; version--) {
+        game_new(&s_g);
+        int i = weave_one(&s_g, "Glimmer", 0);
+        sample_sprite(px);
+        size_t len;
+        CHECK(share_pack(&s_g, i, px, s_code, sizeof(s_code), &len) == SHARE_PACK_OK, "packed");
+        // The creator string comes after the five other strings, then the types
+        size_t at = 5;
+        for (int k = 0; k < 5; k++)
+            at += 1 + s_code[at];
+        CHECK(s_code[at] == 3 && memcmp(s_code + at + 1, "Sam", 3) == 0, "creator in the code");
+        size_t types = at + 1 + s_code[at], end = types + 1;
+        CHECK(s_code[types] == 2, "two types in the code");
+        for (int k = 0; k < s_code[types]; k++)
+            end += 1 + s_code[end];
+        size_t from = version == 2 ? types : at;  // cut out the types, and for version 1 the creator
+        memmove(s_code + from, s_code + end, len - end);
+        len -= end - from;
+        s_code[4] = (uint8_t)version;
+        uint32_t crc = save_crc32(s_code, len - 4);
+        for (int k = 0; k < 4; k++)
+            s_code[len - 4 + k] = (uint8_t)(crc >> (8 * k));
+        CHECK(share_unpack(s_code, len, &s_se) == SHARE_READ_OK, "version %d read", version);
+        CHECK(strcmp(s_se.name, "Glimmer") == 0 && s_se.traits == 0, "no types");
+        CHECK(memcmp(s_se.px, px, sizeof(px)) == 0, "sprite");
+        game_new(&s_h);
+        ElementId e = share_import(&s_h, &s_se);
+        CHECK(e != ELEMENT_NONE && game_element_traits(&s_h, e) == 0, "imported, no types");
+        if (version == 2)
+            CHECK(strcmp(game_woven_by(&s_h, e), "Sam") == 0, "version 2 keeps the creator");
+        else
+            CHECK(strcmp(game_woven_by(&s_h, e), "a friend") == 0, "version 1: shown as a friend's");
+    }
 }
 
 static void test_import(void)
@@ -198,6 +210,7 @@ static void test_import(void)
     CHECK(game_woven_for(&s_h, s_se.a, s_se.b) == e, "the pair makes it");
     CHECK(strcmp(game_element_name(&s_h, e), "Glimmer") == 0, "name");
     CHECK(strcmp(game_woven_by(&s_h, e), "Sam") == 0, "keeps its creator");
+    CHECK(game_element_traits(&s_h, e) == ((1u << TRAIT_HOT) | (1u << TRAIT_WEARABLE)), "and its types");
     // passed on again: still Sam's
     static uint32_t px2[SPRITE_PIXELS];
     sample_sprite(px2);
@@ -321,10 +334,13 @@ static void test_accented_share(void)
     strcpy(d->name, name);
     strcpy(d->desc, desc);
     strcpy(d->by, by);
+    d->traits = TRAITS_ALL;  // every type too
     busy_sprite(px);
     CHECK(share_pack(&s_g, i, px, s_code, sizeof(s_code), &len) == SHARE_PACK_OK, "longest packed");
     CHECK(share_qr_make(s_code, len, &qr), "longest still makes a QR code (%zu bytes)", len);
-    CHECK(share_unpack(s_code, len, &s_se) == SHARE_READ_OK && strcmp(s_se.desc, desc) == 0, "longest back");
+    CHECK(share_unpack(s_code, len, &s_se) == SHARE_READ_OK && strcmp(s_se.desc, desc) == 0 &&
+              s_se.traits == TRAITS_ALL,
+          "longest back");
 
     // A code whose text has something game_clean_text would drop is refused
     strcpy(d->name, "Bad\x01Name");

@@ -75,8 +75,17 @@ size_t save_serialize(const SaveData* d, char* buf, size_t cap)
     for (int i = 0; i < d->game.woven_count; i++) {
         const WovenDef* w = &d->game.woven[i];
         const char* cat = w->category < CATEGORY_COUNT ? g_categories[w->category].id : "-";
-        if (!appendf(buf, cap, &n, "woven=%s,%s,%s,%d|%s|%s|%s\n", element_key(w->a), element_key(w->b), cat,
+        if (!appendf(buf, cap, &n, "woven=%s,%s,%s,%d|%s|%s|%s|", element_key(w->a), element_key(w->b), cat,
                      (int)w->after, w->name, w->desc, w->by))
+            return 0;
+        bool first = true;
+        for (int t = 0; t < TRAIT_COUNT; t++)
+            if ((w->traits >> t) & 1) {
+                if (!appendf(buf, cap, &n, first ? "%s" : " %s", g_traits[t].id))
+                    return 0;
+                first = false;
+            }
+        if (!appendf(buf, cap, &n, "\n"))
             return 0;
     }
 
@@ -170,7 +179,7 @@ void save_set_owner(const char* name)
     game_clean_text(s_owner, WOVEN_BY_MAX, name);
 }
 
-// woven=a,b,category,after|name|desc|by. Every line becomes woven element N (the Nth
+// woven=a,b,category,after|name|desc|by|types (type ids, space-separated). Every line becomes woven element N (the Nth
 // line), even a damaged one, so the "~N" ids in the rest of the file still match.
 static void parse_woven(char* value, GameState* g)
 {
@@ -188,6 +197,22 @@ static void parse_woven(char* value, GameState* g)
     char* by = desc ? strchr(desc, '|') : NULL;
     if (by)
         *by++ = '\0';
+    char* types = by ? strchr(by, '|') : NULL;
+    if (types) {
+        *types++ = '\0';
+        char* stray = strchr(types, '|');
+        if (stray)
+            *stray = '\0';
+    }
+    while (types && *types) {  // an unknown type is dropped
+        char* end = strchr(types, ' ');
+        if (end)
+            *end = '\0';
+        int k = trait_find(types);
+        if (k >= 0)
+            w->traits |= 1u << k;
+        types = end ? end + 1 : NULL;
+    }
     char* field[4] = { 0 };
     char* p = value;
     for (int i = 0; i < 4 && p; i++) {

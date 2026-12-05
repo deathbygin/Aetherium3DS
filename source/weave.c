@@ -11,14 +11,17 @@
 #include "ui.h"
 #include "ui_top.h"
 
-typedef enum { ST_CLOSED, ST_PROMPT, ST_FORM, ST_EDIT, ST_ANIM } Stage;
+typedef enum { ST_CLOSED, ST_PROMPT, ST_FORM, ST_TYPES, ST_EDIT, ST_ANIM } Stage;
 
 // Controls (UI_ID_WEAVE0 + n)
 enum {
     W_NO, W_YES,                                  // prompt
     W_NAME, W_DESC, W_CAT_L, W_CAT_R, W_CANCEL, W_NEXT,  // form
     W_TOOL0, W_SIZE0 = W_TOOL0 + 4, W_UNDO = W_SIZE0 + 3, W_REDO, W_BACK, W_WEAVE,  // editor
+    W_TYPE0, W_TYPES_BACK = W_TYPE0 + TRAIT_COUNT, W_TYPES_NEXT,               // types
+    W_COUNT
 };
+_Static_assert(W_COUNT <= UI_ID_SHARE0 - UI_ID_WEAVE0, "weave controls overlap the next screen's");
 #define ID(n) (UI_ID_WEAVE0 + (n))
 
 // Prompt dialog
@@ -44,6 +47,18 @@ enum {
 #define F_NEXT_X 168
 #define F_NEXT_W 130
 enum { ROW_NAME, ROW_DESC, ROW_CAT, ROW_CANCEL, ROW_NEXT };
+
+// Types: a grid of toggles, then Back / Next (s_sel: a type, or SEL_TYPES_BACK / _NEXT)
+#define TY_COLS  4
+#define TY_X     22
+#define TY_Y     56
+#define TY_W     64
+#define TY_H     22
+#define TY_DX    (TY_W + 6)
+#define TY_DY    25
+#define SEL_TYPES_BACK TRAIT_COUNT
+#define SEL_TYPES_NEXT (TRAIT_COUNT + 1)
+_Static_assert(TY_Y + (TRAIT_COUNT + TY_COLS - 1) / TY_COLS * TY_DY <= F_BTN_Y - 18, "the types fit above the buttons");
 
 // Editor
 #define CANVAS_X 4
@@ -81,6 +96,7 @@ static WeaveRequest s_req;
 static char s_name[TEXT_BUF(ELEMENT_NAME_MAX)];
 static char s_desc[TEXT_BUF(ELEMENT_DESC_MAX)];
 static int s_cat;
+static uint32_t s_traits;       // the types picked (bit TRAIT_*)
 static int s_sel;               // focused control (prompt: 0/1, form: ROW_*)
 static char s_msg[64];          // validation message
 static float s_msg_t;
@@ -107,6 +123,7 @@ void weave_open(GameState* g, const WeaveRequest* r)
     s_sel = 1;  // Weave
     s_name[0] = s_desc[0] = '\0';
     s_cat = game_element_category(g, r->a);
+    s_traits = 0;  // none to start: the pair's own types stay hidden
     s_msg_t = 0;
     s_kb_row = -1;
     s_result = ELEMENT_NONE;
@@ -141,12 +158,12 @@ const WeaveRequest* weave_request(void)
 
 bool weave_full_bottom(void)
 {
-    return s_stage == ST_FORM || s_stage == ST_EDIT;
+    return s_stage == ST_FORM || s_stage == ST_TYPES || s_stage == ST_EDIT;
 }
 
 bool weave_owns_top(void)
 {
-    return s_stage == ST_FORM || s_stage == ST_EDIT || (s_stage == ST_ANIM && !s_revealed);
+    return s_stage == ST_FORM || s_stage == ST_TYPES || s_stage == ST_EDIT || (s_stage == ST_ANIM && !s_revealed);
 }
 
 static void message(const char* text)
@@ -205,6 +222,12 @@ static WeaveEvent prompt_input(u32 down)
 // The system keyboard; it blocks until the player is done. Keeps dst if they cancel.
 static void edit_text(char* dst, int max_len, const char* hint)
 {
+#ifdef HWTEST
+    // Test builds: the PC can't type on the system keyboard, so a tap fills in sample text.
+    (void)hint;
+    game_clean_text(dst, max_len, max_len == ELEMENT_NAME_MAX ? "Ember Pie" : "Still glowing from the oven.");
+    return;
+#endif
     SwkbdState kb;
     char buf[ELEMENT_DESC_MAX * 4 + 1];
     swkbdInit(&kb, SWKBD_TYPE_NORMAL, 2, max_len);
@@ -231,7 +254,8 @@ static WeaveEvent form_next(void)
     switch (game_weave_check(s_game, s_req.a, s_req.b, s_name, s_desc, s_cat)) {
     case WEAVE_OK:
         audio_play(SFX_CLICK);
-        s_stage = ST_EDIT;
+        s_stage = ST_TYPES;
+        s_sel = 0;
         s_msg_t = 0;
         return WEAVE_NONE;
     case WEAVE_NO_NAME:    message("Give it a name first."); s_sel = ROW_NAME; break;
@@ -318,6 +342,86 @@ static WeaveEvent form_input(u32 down, u32 held)
     return WEAVE_NONE;
 }
 
+// --- Types --------------------------------------------------------------------------------
+static void types_toggle(int t)
+{
+    s_traits ^= 1u << t;
+    ui_press(ID(W_TYPE0 + t));
+    audio_play(SFX_CLICK);
+}
+
+static WeaveEvent types_back(void)
+{
+    ui_press(ID(W_TYPES_BACK));
+    audio_play(SFX_CLICK);
+    s_stage = ST_FORM;
+    s_sel = ROW_NEXT;
+    return WEAVE_NONE;
+}
+
+static WeaveEvent types_next(void)
+{
+    ui_press(ID(W_TYPES_NEXT));
+    audio_play(SFX_CLICK);
+    s_stage = ST_EDIT;
+    s_msg_t = 0;
+    return WEAVE_NONE;
+}
+
+static WeaveEvent types_input(u32 down)
+{
+    int before = s_sel;
+    int rows = (TRAIT_COUNT + TY_COLS - 1) / TY_COLS;
+    if (s_sel < TRAIT_COUNT) {
+        int col = s_sel % TY_COLS, row = s_sel / TY_COLS;
+        if ((down & (KEY_DLEFT | KEY_CPAD_LEFT)) && col > 0)
+            s_sel--;
+        if ((down & (KEY_DRIGHT | KEY_CPAD_RIGHT)) && col < TY_COLS - 1 && s_sel + 1 < TRAIT_COUNT)
+            s_sel++;
+        if ((down & (KEY_DUP | KEY_CPAD_UP)) && row > 0)
+            s_sel -= TY_COLS;
+        if (down & (KEY_DDOWN | KEY_CPAD_DOWN)) {
+            if (s_sel + TY_COLS < TRAIT_COUNT)
+                s_sel += TY_COLS;
+            else  // the last row: down to the button below
+                s_sel = col < TY_COLS / 2 ? SEL_TYPES_BACK : SEL_TYPES_NEXT;
+        }
+    } else {
+        if (down & (KEY_DLEFT | KEY_CPAD_LEFT))
+            s_sel = SEL_TYPES_BACK;
+        if (down & (KEY_DRIGHT | KEY_CPAD_RIGHT))
+            s_sel = SEL_TYPES_NEXT;
+        if (down & (KEY_DUP | KEY_CPAD_UP))
+            s_sel = (rows - 1) * TY_COLS + (s_sel == SEL_TYPES_BACK ? 0 : TY_COLS - 1);
+        if (s_sel >= TRAIT_COUNT && s_sel != SEL_TYPES_BACK && s_sel != SEL_TYPES_NEXT)
+            s_sel = TRAIT_COUNT - 1;
+    }
+    if (s_sel != before)
+        audio_play(SFX_CLICK);
+    if (down & KEY_A) {
+        if (s_sel < TRAIT_COUNT)
+            types_toggle(s_sel);
+        else
+            return s_sel == SEL_TYPES_BACK ? types_back() : types_next();
+    }
+    if (down & KEY_B)
+        return types_back();
+    if (down & KEY_TOUCH) {
+        touchPosition t;
+        hidTouchRead(&t);
+        for (int i = 0; i < TRAIT_COUNT; i++)
+            if (hit(&t, TY_X + (i % TY_COLS) * TY_DX, TY_Y + (i / TY_COLS) * TY_DY, TY_W, TY_H)) {
+                s_sel = i;
+                types_toggle(i);
+            }
+        if (hit(&t, F_CANCEL_X, F_BTN_Y, F_CANCEL_W, 24))
+            return types_back();
+        if (hit(&t, F_NEXT_X, F_BTN_Y, F_NEXT_W, 24))
+            return types_next();
+    }
+    return WEAVE_NONE;
+}
+
 // --- Editor -------------------------------------------------------------------------------
 static uint32_t paint_color(void)
 {
@@ -377,6 +481,7 @@ static WeaveEvent edit_weave(void)
         return WEAVE_NONE;
     }
     game_set_woven_by(s_game, e, player_name());  // signed by the console owner
+    game_set_woven_traits(s_game, e, s_traits);
     s_result = e;
     gfx_woven_set(woven_index(e), s_canvas.px);
     s_stage = ST_ANIM;
@@ -398,8 +503,8 @@ static WeaveEvent edit_input(u32 down, u32 held)
     }
     if (down & KEY_B) {
         audio_play(SFX_CLICK);
-        s_stage = ST_FORM;
-        s_sel = ROW_NEXT;
+        s_stage = ST_TYPES;
+        s_sel = SEL_TYPES_NEXT;
         return WEAVE_NONE;
     }
     if (!(held & KEY_TOUCH)) {
@@ -450,8 +555,8 @@ static WeaveEvent edit_input(u32 down, u32 held)
         }
     if (hit(&t, TOOL_X, END_Y, BACK_W, 24)) {
         audio_play(SFX_CLICK);
-        s_stage = ST_FORM;
-        s_sel = ROW_NEXT;
+        s_stage = ST_TYPES;
+        s_sel = SEL_TYPES_NEXT;
     }
     if (hit(&t, WEAVE_X, END_Y, WEAVE_W, 24))
         return edit_weave();
@@ -465,6 +570,7 @@ WeaveEvent weave_input(u32 down, u32 held, u32 up)
     switch (s_stage) {
     case ST_PROMPT: return prompt_input(down);
     case ST_FORM:   return form_input(down, held);
+    case ST_TYPES:  return types_input(down);
     case ST_EDIT:   return edit_input(down, held);
     case ST_ANIM:
         if ((down & (KEY_A | KEY_B | KEY_TOUCH)) && s_t < REVEAL_T - 0.05f)
@@ -509,7 +615,9 @@ void weave_draw_top(void)
     ui_card(TOP_CARD_X, TOP_CARD_Y, TOP_CARD_W, TOP_CARD_H, 0);
     float icx = 72, icy = 122;
     bool anim = s_stage == ST_ANIM;
-    const char* heading = anim ? "WEAVING..." : s_stage == ST_EDIT ? "DRAW YOUR ELEMENT" : "WEAVE A NEW ELEMENT";
+    const char* heading = anim ? "WEAVING..." : s_stage == ST_EDIT ? "DRAW YOUR ELEMENT"
+                      : s_stage == ST_TYPES                              ? "CHOOSE ITS TYPES"
+                                                                         : "WEAVE A NEW ELEMENT";
     gfx_text(200, 44, 13, T_AETHER_INK, TEXT_CENTER, "%s", heading);
     float glow = anim ? 0.6f + 0.4f * ui_pulse(10) : 0.35f + 0.25f * ui_pulse(2.5f);
     gfx_circle(icx, icy, 44, T_AETHER_GLOW_A((u8)(90 * glow)));
@@ -532,7 +640,8 @@ void weave_draw_top(void)
     else
         gfx_text(x, 136, 13, T_INK_DIM, TEXT_LEFT, "(no description yet)");
 
-    const char* help = s_stage == ST_FORM ? "Tap a field to type.   A: select   B: cancel"
+    const char* help = s_stage == ST_FORM    ? "Tap a field to type.   A: select   B: cancel"
+                       : s_stage == ST_TYPES ? "Tap a type to add or remove it.   B: back"
                        : s_stage == ST_EDIT ? "Touch to draw.   L/R: undo/redo   B: back"
                                             : "A: skip";
     ui_text_shadow(200, TOP_FOOTER_Y + 1, 11, T_CREAM_DIM, TEXT_CENTER, "%s", help);
@@ -588,8 +697,28 @@ static void draw_form(void)
     if (s_msg_t > 0)
         gfx_text(160, F_BTN_Y - 16, 11, T_INK_RED, TEXT_CENTER, "%s", s_msg);
     ui_button(ID(W_CANCEL), F_CANCEL_X, F_BTN_Y, F_CANCEL_W, 24, "Cancel", 13, s_sel == ROW_CANCEL ? UI_FOCUS : 0);
-    ui_button(ID(W_NEXT), F_NEXT_X, F_BTN_Y, F_NEXT_W, 24, "Next: draw it", 13,
+    ui_button(ID(W_NEXT), F_NEXT_X, F_BTN_Y, F_NEXT_W, 24, "Next: types", 13,
               UI_ACCENT | (s_sel == ROW_NEXT ? UI_FOCUS : 0));
+}
+
+static void draw_types(void)
+{
+    ui_mat();
+    ui_dialog(8, 10, 304, 222);
+    gfx_text(160, 24, 13, T_INK_RED, TEXT_CENTER, "What is %s like?", s_name);
+    gfx_text(160, 40, 11, T_INK_DIM, TEXT_CENTER, "Pick any that fit. Visitors ask for these.");
+    for (int i = 0; i < TRAIT_COUNT; i++) {
+        bool on = (s_traits >> i) & 1;
+        int flags = (on ? UI_ON : 0) | (s_sel == i ? UI_FOCUS : 0);
+        ui_button(ID(W_TYPE0 + i), TY_X + (i % TY_COLS) * TY_DX, TY_Y + (i / TY_COLS) * TY_DY, TY_W, TY_H,
+                  g_traits[i].name, 12, flags);
+    }
+    if (s_msg_t > 0)
+        gfx_text(160, F_BTN_Y - 16, 11, T_INK_RED, TEXT_CENTER, "%s", s_msg);
+    ui_button(ID(W_TYPES_BACK), F_CANCEL_X, F_BTN_Y, F_CANCEL_W, 24, "Back", 13,
+              s_sel == SEL_TYPES_BACK ? UI_FOCUS : 0);
+    ui_button(ID(W_TYPES_NEXT), F_NEXT_X, F_BTN_Y, F_NEXT_W, 24, "Next: draw it", 13,
+              UI_ACCENT | (s_sel == SEL_TYPES_NEXT ? UI_FOCUS : 0));
 }
 
 static void draw_editor(void)
@@ -701,6 +830,7 @@ void weave_draw_bottom(void)
     switch (s_stage) {
     case ST_PROMPT: draw_prompt(); break;
     case ST_FORM:   draw_form(); break;
+    case ST_TYPES:  draw_types(); break;
     case ST_EDIT:   draw_editor(); break;
     case ST_ANIM:   draw_anim(); break;
     default:        break;

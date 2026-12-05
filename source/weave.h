@@ -3,6 +3,7 @@
 // A short flow over both screens, opened by main when play reports such a pair:
 //   prompt  "Weave them into something new?" (costs AETHER_WEAVE_COST Aether)
 //   form    name, description and category (the recipe is the pair)
+//   types   which hidden types it has (visitors ask by type); none is fine
 //   editor  a 32x32 sprite (sprite.c), previewed on the top screen
 //   weaving the animation where the pair met; the element then joins the game
 // Backing out before the last step spends nothing.

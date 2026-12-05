@@ -16,8 +16,8 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 from gen_elements import compute_costs  # noqa: E402
 
 # the proposal's knobs (also in ECONOMY.md)
-PAY_RIGHT_X, PAY_RIGHT_MIN = 1.2, 5  # a right answer pays 1.2 x its cost
-PAY_BEST_X, PAY_BEST_MIN = 2, 10     # the favourite pays 2 x its cost
+PAY_RIGHT_X, PAY_RIGHT_MIN = 2, 5   # a right answer pays 2 x its cost
+PAY_BEST_X, PAY_BEST_MIN = 5, 10     # the favourite pays 5 x its cost
 
 
 def load():
@@ -42,6 +42,7 @@ def pay(p, x, lo):
 
 def main():
     elements, recipes, requests, cats, fixed = load()
+    elems = elements
     triples = [(r["a"], r["b"], r["result"]) for r in recipes]
     price, payback, via = compute_costs(elements, triples, fixed)
     raw, _, _ = compute_costs(elements, triples, {})
@@ -71,7 +72,13 @@ def main():
     lines.append("|---|---|---|")
     for rid in ("wanderer_cold", "farmer_dry", "sailor_dark", "baker_sweet", "astronaut_ride", "knight_castle"):
         r = next(x for x in requests if x["id"] == rid)
-        ans = [a for a in r["answers"].split() if a in price]
+        ans = []
+        for a in r["answers"].split():
+            if a.startswith("#"):  # by type: every element with all of them
+                want = {t[1:] for t in a.split("+")}
+                ans += [e["id"] for e in elems if want <= set(e["traits"].split()) and e["id"] in price]
+            elif a in price:
+                ans.append(a)
         cheap = min(ans, key=lambda a: price[a])
         best = r["best"]
         lines.append(f"| {r['text']} | {names[cheap]} (cost {price[cheap]}): pays "

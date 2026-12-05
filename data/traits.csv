@@ -1,0 +1,21 @@
+id,name,missing
+hot,Hot,it isn't warm
+cold,Cold,it isn't cold
+wet,Wet,it isn't wet
+bright,Bright,it doesn't give any light
+food,Food,I can't eat it
+drink,Drink,I can't drink it
+sweet,Sweet,it isn't sweet
+healing,Healing,it won't make anyone better
+alive,Alive,it isn't alive
+fuel,Fuel,it won't burn
+sharp,Sharp,it isn't sharp
+tool,Tool,it isn't a tool
+metal,Metal,it isn't made of metal
+wood,Wooden,it isn't made of wood
+stone,Stone,it isn't made of stone
+precious,Precious,it isn't precious
+shelter,Shelter,I can't shelter in it
+vehicle,Vehicle,I can't ride in it
+container,Container,it won't hold anything
+wearable,Wearable,I can't wear it

@@ -251,6 +251,7 @@ WeaveCheck game_import_check(const GameState* g, ElementId a, ElementId b, const
 static ElementId add_woven(GameState* g, ElementId a, ElementId b, const char* name, const char* desc, int category)
 {
     WovenDef* d = &g->woven[g->woven_count];
+    memset(d, 0, sizeof(*d));
     game_clean_text(d->name, ELEMENT_NAME_MAX, name);
     game_clean_text(d->desc, ELEMENT_DESC_MAX, desc);
     d->category = (uint8_t)category;
@@ -273,6 +274,19 @@ ElementId game_import(GameState* g, ElementId a, ElementId b, const char* name, 
     if (game_import_check(g, a, b, name, desc, category) != WEAVE_OK)
         return ELEMENT_NONE;
     return add_woven(g, a, b, name, desc, category);
+}
+
+uint32_t game_element_traits(const GameState* g, ElementId e)
+{
+    if (element_valid(e))
+        return g_elements[e].traits;
+    return game_has(g, e) ? g->woven[woven_index(e)].traits : 0;
+}
+
+void game_set_woven_traits(GameState* g, ElementId e, uint32_t traits)
+{
+    if (element_is_woven(e) && woven_index(e) < g->woven_count)
+        g->woven[woven_index(e)].traits = traits & TRAITS_ALL;
 }
 
 void game_set_woven_by(GameState* g, ElementId e, const char* by)

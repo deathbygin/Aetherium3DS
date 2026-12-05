@@ -2,7 +2,7 @@
 
 #include <string.h>
 
-#define SHARE_VERSION 2  // 2 added the creator; version 1 codes are still read
+#define SHARE_VERSION 3  // 2 added the creator, 3 the types; older codes are still read
 #define MODE_PACKED   0
 #define MODE_RUNS     1
 
@@ -145,6 +145,13 @@ SharePack share_pack(const GameState* g, int index, const uint32_t* px, uint8_t*
     put_str(&w, d->name);
     put_str(&w, d->desc);
     put_str(&w, d->by);
+    int types = 0;
+    for (int t = 0; t < TRAIT_COUNT; t++)
+        types += (d->traits >> t) & 1;
+    put_bits(&w, (uint32_t)types, 8);
+    for (int t = 0; t < TRAIT_COUNT; t++)
+        if ((d->traits >> t) & 1)
+            put_str(&w, g_traits[t].id);
     put_bits(&w, (uint32_t)n, 8);
     for (int k = 0; k < n; k++)
         put_bits(&w, pal[k], 32);
@@ -224,6 +231,17 @@ ShareRead share_unpack(const uint8_t* data, size_t len, SharedElement* out)
         !get_text(&r, out->name, ELEMENT_NAME_MAX) || !get_text(&r, out->desc, ELEMENT_DESC_MAX) ||
         (version >= 2 && !get_text(&r, out->by, WOVEN_BY_MAX)))
         return SHARE_READ_DAMAGED;
+    if (version >= 3) {
+        int types = (int)get_bits(&r, 8);
+        for (int i = 0; i < types; i++) {
+            char t[64];
+            if (!get_str(&r, t, sizeof(t) - 1))
+                return SHARE_READ_DAMAGED;
+            int k = trait_find(t);
+            if (k >= 0)
+                out->traits |= 1u << k;  // a type this game doesn't know is dropped
+        }
+    }
 
     int n = (int)get_bits(&r, 8);
     if (n < 1 || n > SHARE_MAX_COLORS)
@@ -273,5 +291,6 @@ ElementId share_import(GameState* g, const SharedElement* s)
 {
     ElementId e = game_import(g, s->a, s->b, s->name, s->desc, s->category);
     game_set_woven_by(g, e, s->by);  // it keeps its creator, whoever passes it on
+    game_set_woven_traits(g, e, s->traits);
     return e;
 }

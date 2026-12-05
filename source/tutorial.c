@@ -21,7 +21,7 @@ const TipInfo g_tips[TIP_COUNT] = {
                      "full price.",
                      false },
     [TIP_FIZZLE] = { "Nothing happened",
-                     "Those two don't make anything together. A failed combination costs 2 Aether, "
+                     "Those two don't make anything together. A failed combination costs 1 Aether, "
                      "so think before you drop!",
                      false },
     [TIP_HINT] = { "Stuck?",

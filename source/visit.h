@@ -20,10 +20,10 @@
 #define VISIT_COMBO_SECONDS   12.0f   // each combination brings the next one this much sooner
 #define VISIT_DISMISS_EXTRA   60.0f   // sending one away makes the next take longer
 #define VISIT_RETRY           30.0f   // nobody has anything to ask yet: look again after this
-// What they pay, from what the element costs (see ECONOMY.md): a right answer pays 1.2 times
-// its cost, their favourite twice; never less than the minimum.
-#define VISIT_PAY_TENTHS      12
-#define VISIT_PAY_BEST_TENTHS 20
+// What they pay, from what the element costs (see ECONOMY.md): a right answer pays twice its
+// cost, their favourite five times; never less than the minimum.
+#define VISIT_PAY_TENTHS      20
+#define VISIT_PAY_BEST_TENTHS 50
 #define VISIT_PAY_MIN         5
 #define VISIT_PAY_BEST_MIN    10
 #define VISIT_CHAIN_PERCENT   50      // chance a visitor with a storyline asks its next step
@@ -51,8 +51,8 @@ void visit_validate(VisitState* v, const GameState* g);
 
 // True if `visitor` can come: their job element is discovered (the Wanderer always can).
 bool visit_unlocked(const GameState* g, int visitor);
-// True if request `r` could be asked now: an answer is owned or can be made next, and for
-// a storyline step, the steps before it are done.
+// True if request `r` could be asked now: an answer is owned or can be made next (the
+// Wanderer's: owned), and for a storyline step, the steps before it are done.
 bool visit_request_open(const VisitState* v, const GameState* g, int r);
 
 // Advances the clock by `dt` seconds of play and `combos` combinations. True when a
@@ -79,7 +79,13 @@ static inline int visit_visitor(const VisitState* v)
 
 // What they say when given the right / their favourite / a wrong answer.
 const char* visit_thanks_line(VisitState* v, int r, VisitAnswer a);
-const char* visit_wrong_line(VisitState* v);
+// What they say to a wrong answer `e`: "Close, but ..." for a near miss (visit_near_miss),
+// else a general line.
+#define VISIT_LINE_MAX 64
+const char* visit_wrong_line(VisitState* v, const GameState* g, ElementId e);
+// For a request that wants several types together ("#a+#b"): one it wants that `e` lacks,
+// when `e` has some of them; else -1.
+int visit_near_miss(const GameState* g, int r, ElementId e);
 
 // Storyline progress: true once every step of chain `c` is done.
 static inline bool visit_chain_done(const VisitState* v, int c)

@@ -5,11 +5,13 @@
 //
 // Only first-generation woven elements can be shared: both ingredients built-in.
 //
-// The code (version 2), every number unsigned, bytes in order:
-//   "AETH" 2                      magic and version
+// The code (version 3), every number unsigned, bytes in order:
+//   "AETH" 3                      magic and version
 //   a, b, category                string ids, each a length byte then the characters
 //   name, description, creator    likewise (the creator's 3DS username, "" if not known;
 //                                 version 1 codes have no creator and are still read)
+//   n, n types                    its types' string ids, each as above (version 3; older
+//                                 codes have none)
 //   n, n colours                  the sprite's palette, 0xRRGGBBAA as 4 bytes each
 //   mode, pixels                  0: indices bit-packed; 1: runs of (index, length - 1 as
 //                                 8 bits); index width ceil(log2 n) bits, MSB first,
@@ -28,6 +30,7 @@
 typedef struct {
     ElementId a, b;  // built-in ingredients
     int category;    // CAT_*
+    uint32_t traits; // its types (bit TRAIT_*); unknown ones are dropped
     char name[TEXT_BUF(ELEMENT_NAME_MAX)];
     char desc[TEXT_BUF(ELEMENT_DESC_MAX)];
     char by[TEXT_BUF(WOVEN_BY_MAX)];   // who wove it ("" = not known)

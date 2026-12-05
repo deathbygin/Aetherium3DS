@@ -16,6 +16,9 @@
 #define T_BRASS_DARK    RGB(138, 100, 36)
 #define T_LEATHER       RGB(90, 58, 36)     // buttons
 #define T_LEATHER_DARK  RGB(68, 42, 25)     // pressed buttons
+#define T_TOGGLE_ON     RGB(212, 165, 69)   // a toggle button that is on (brass)
+#define T_TOGGLE_ON_DN  RGB(184, 138, 52)   // ... pressed
+#define T_TOGGLE_ON_INK RGB(58, 42, 28)     // its label (ink)
 #define T_LEATHER_DIM   RGB(62, 44, 32)     // disabled buttons
 #define T_WELL          RGB(30, 20, 13)     // recessed slots
 #define T_WELL_DEEP     RGB(18, 11, 6)

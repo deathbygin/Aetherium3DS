@@ -178,10 +178,11 @@ void visitor_ui_update(float dt, bool play, int combos, bool enabled)
 }
 
 // --- Touch ---------------------------------------------------------------------------
+// Only at home: once dropped, the visitor can't be picked up or answered until it has fallen,
+// landed and walked all the way back to its spot.
 static bool interactive(void)
 {
-    return s_who >= 0 && s_visit->request >= 0 && s_act != A_ENTER && s_act != A_LEAVE && s_act != A_GONE &&
-           s_act != A_HAPPY && s_act != A_SHRUG;
+    return s_who >= 0 && s_visit->request >= 0 && (s_act == A_STAND || s_act == A_SHAKE || s_act == A_HELD);
 }
 
 // The visitor's box: the sprite's width, from the hat's top to the feet.
@@ -279,7 +280,7 @@ VisitAnswer visitor_ui_give(ElementId e)
     if (a == VISIT_WRONG) {
         s_act = A_SHAKE;
         s_t = 0;
-        say(visit_wrong_line(s_visit), REPLY_TIME);
+        say(visit_wrong_line(s_visit, s_game, e), REPLY_TIME);
         audio_play(SFX_FIZZLE);
         return a;
     }

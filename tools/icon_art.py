@@ -323,9 +323,12 @@ def geyser():
 # === Air, sky and weather =================================================================
 @icon
 def wind():
+    # three gusts, staggered so no curl runs into another line
     return [
-        L("#B8C8DA", Ln(gust(3, 21, 12, up=True, r=4.6), 2.4), Ln(gust(6, 24, 19, up=False, r=4.4), 2.4),
-          Ln(gust(3, 15, 27, up=True, r=3.6), 2.4)),
+        L("#B8C8DA",
+          Ln(gust(3, 15, 9.5, up=True, r=3.5), 2.4),
+          Ln(gust(6, 26, 17, up=True, r=3.4), 2.4),
+          Ln(gust(4, 18, 22.5, up=False, r=3.2), 2.4)),
     ]
 
 

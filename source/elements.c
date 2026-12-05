@@ -47,6 +47,7 @@ const ElementInfo* element_info(ElementId e)
     info->flags = 0;
     info->cost = 0;     // woven costs depend on the game: game_element_cost
     info->payback = 0;
+    info->traits = d->traits;
     return info;
 }
 
@@ -103,4 +104,12 @@ bool element_next_recipe_for(ElementId result, int* cursor, ElementId* a, Elemen
     }
     *cursor = RECIPE_COUNT;
     return false;
+}
+
+int trait_find(const char* id)
+{
+    for (int i = 0; i < TRAIT_COUNT; i++)
+        if (strcmp(g_traits[i].id, id) == 0)
+            return i;
+    return -1;
 }

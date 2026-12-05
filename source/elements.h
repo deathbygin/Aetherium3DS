@@ -33,7 +33,16 @@ typedef struct {
     uint8_t flags;     // ELEMENT_*
     uint16_t cost;     // Aether to take it from the palette (0: base elements); see ECONOMY.md
     uint16_t payback;  // Aether its discovery pays: its cost, or its cheapest ingredients' if more
+    uint32_t traits;   // its hidden types: bit TRAIT_* (data/traits.csv)
 } ElementInfo;
+
+// A hidden type (hot, edible, ...). Visitors ask by type; the player never sees an element's
+// types, only those they give their own woven elements.
+typedef struct {
+    const char* id;       // stable string id (saves and share codes use it)
+    const char* name;     // "Hot", for the weaving screen's picker
+    const char* missing;  // a visitor's near miss: "Close, but <missing>."
+} TraitInfo;
 
 typedef struct {
     const char* id;
@@ -53,6 +62,7 @@ typedef struct {
     ElementId a, b;    // the pair it is woven from (ELEMENT_NONE if lost from a damaged save)
     int16_t after;     // built-in discoveries made before it (places it in "found" order)
     char by[TEXT_BUF(WOVEN_BY_MAX)];  // who wove it: their 3DS username ("" = not known)
+    uint32_t traits;   // the types its weaver chose (bit TRAIT_*)
 } WovenDef;
 
 static inline bool element_is_woven(ElementId e) { return e >= ELEMENT_COUNT && e < ELEMENT_TOTAL; }
@@ -61,6 +71,11 @@ static inline ElementId woven_id(int i) { return (ElementId)(ELEMENT_COUNT + i);
 
 extern const ElementInfo g_elements[ELEMENT_COUNT];
 extern const CategoryInfo g_categories[CATEGORY_COUNT];
+extern const TraitInfo g_traits[TRAIT_COUNT];
+#define TRAITS_ALL ((uint32_t)(TRAIT_COUNT >= 32 ? 0xFFFFFFFFu : (1u << TRAIT_COUNT) - 1))
+
+// The type with string id `id`, or -1.
+int trait_find(const char* id);
 extern const RecipeEntry g_recipes[RECIPE_COUNT];
 
 // True for a built-in element id.

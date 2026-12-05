@@ -39,17 +39,18 @@ Game content lives in `data/`:
 | File | Columns |
 |---|---|
 | `categories.csv` | `id,name,color` (`#RRGGBB`, also used for placeholder icons) |
-| `elements.csv` | `id,name,category,base,description` (row order = element id = icon index) |
+| `traits.csv` | `id,name,missing` (the hidden types visitors ask for; `missing` finishes a near miss: "Close, but it isn't warm.") |
+| `elements.csv` | `id,name,category,base,description,traits` (row order = element id = icon index; `traits`: type ids, space-separated) |
 | `recipes.csv` | `a,b,result` (unordered pair; `a` may equal `b`) |
 | `visitors.csv` | `id,name,job,scarf` (`job` = the element that brings them, empty for the Wanderer; `scarf` = `#RRGGBB`) |
-| `requests.csv` | `id,visitor,chain,step,text,answers,best,thanks` (answers: element ids, `@category` or `@woven`, space-separated) |
+| `requests.csv` | `id,visitor,chain,step,text,answers,best,thanks` (answers: element ids, `@category`, `@woven`, `#type` or `#type+#type` for all of them, space-separated) |
 
 `make` runs `tools/gen_elements.py`, which validates the data and generates `source/elements_ids.h`,
 `source/elements_data.c` and `gfx/element_icons.t3s`. The build fails on errors such as unknown ids, a pair defined twice,
 a recipe that yields one of its own ingredients, an element with no recipe or one that can't be reached from the base
 elements, a name over 14 characters, a description over 64 characters, or a missing icon. Dead-end elements produce a warning.
 It also generates `source/visitors_data.c` from the visitor CSVs and checks them: every answer is a real element,
-category or `@woven`, the best answer is one of the answers, storyline steps run 1..n for one visitor, and every
+category, type or `@woven`, the best answer is one of the answers (or has their types), storyline steps run 1..n for one visitor, and every
 visitor has at least 6 requests of their own outside storylines. `tools/gen_visitor.py` (also run by `make`) writes
 the visitors' pixel art, `source/visitor_art.c`: one hooded sprite in 12 poses and a hat per visitor;
 `python tools/gen_visitor.py --preview out.png` (Windows Python, Pillow) draws them all for review.
@@ -151,7 +152,7 @@ The **Palette page** lists every discovered element:
 Every element has a price, shown on a small tag in the toolbar and on the Palette page (Fire, Water, Earth
 and Air are free). It is paid when the element lands on the workspace from the toolbar or the page; dropping
 it on a slot or on Clear is free. A new discovery pays back its full price, remaking a known element pays
-nothing, and a failed combination costs 2. A new game starts with 3 free hints; after that each costs 100.
+nothing, and a failed combination costs 1. A new game starts with 3 free hints; after that each costs 100.
 
 **Info and the tutorial.** START → Info explains the whole game in six tabs (Basics, Palette, Aether, Hints,
 Visitors, Weaving) of short topics: L/R or tap a tab, Up/Down or tap a topic. A new game opens with a short
@@ -162,7 +163,8 @@ and the first weave). Placing and combining are notes you follow; the rest are d
 
 **Weaving.** When two elements make nothing and you have 100 Aether, the game offers to weave something new
 from them (turn this off with START → Weave prompt). Name it and describe it (the 3DS keyboard opens when you
-tap a field), pick a category, then draw its 32x32 picture:
+tap a field) and pick a category. Next, choose its types (Hot, Food, Metal... any that fit, or none): visitors
+ask by type, and this is the only place the game shows them. Then draw its 32x32 picture:
 
 | Editor control | Action |
 |---|---|
@@ -171,7 +173,7 @@ tap a field), pick a category, then draw its 32x32 picture:
 | Square buttons | Brush size 1, 2 or 3 |
 | Colour swatches | Pick a colour (the eyedropper picks one from the drawing) |
 | Undo / redo buttons, or L / R | Undo or redo a stroke |
-| Back, or B | Back to the form |
+| Back, or B | Back to the types |
 | Weave! | Spend the 100 Aether and weave it |
 
 The new element takes the place of the pair on the workspace, fills an empty toolbar slot and joins the
@@ -186,9 +188,11 @@ doesn't have show as "?": it has plain English letters and the common accented l
 of the workspace, one at a time, and stand on the toolbar's edge. Each asks for something in a speech bubble
 (tap them to hear it again). Most come because you discovered their job (the Farmer after Farmer, the Sailor
 after Sailor; the Wanderer comes from the start). A request has several right answers and one they like best,
-and is always one you can answer with something you have or can make next. Drag an element onto them: a right
-answer pays 1.2 times its cost, their favourite twice its cost. A wrong one costs nothing; they just shake their
-head. Some visitors have a storyline, a few requests in a row that tell a small story. Send a visitor away by
+and is always one you can answer with something you have or can make next (the Wanderer only asks for something you have already discovered). Every element has hidden types
+(hot, food, sharp, shelter and so on, 20 in all), and many requests ask by type: "Something hot to eat" takes
+anything both hot and food. The game never shows an element's types; a near miss gets a clue instead ("Close,
+but I can't eat it."). Drag an element onto them: a right answer pays twice its cost, their favourite five
+times its cost. A wrong one costs nothing; they just shake their head. Some visitors have a storyline, a few requests in a row that tell a small story. Send a visitor away by
 dropping them on Clear. The more you play, the sooner the next one comes. START → Guestbook shows everyone you
 have met, how often you helped them and how far their story has got. START → Visitors turns them off.
 

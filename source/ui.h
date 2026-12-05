@@ -21,7 +21,7 @@ typedef enum {
     UI_ID_MENU0,                     // menu rows: UI_ID_MENU0 + row
     UI_ID_SLOT0 = UI_ID_MENU0 + 10,  // toolbar: UI_ID_SLOT0 + slot (the Palette button is slot 5)
     UI_ID_WEAVE0 = UI_ID_SLOT0 + 6,  // weaving screens: UI_ID_WEAVE0 + control
-    UI_ID_SHARE0 = UI_ID_WEAVE0 + 32,  // Share Elements screens: UI_ID_SHARE0 + control
+    UI_ID_SHARE0 = UI_ID_WEAVE0 + 48,  // Share Elements screens: UI_ID_SHARE0 + control
     UI_ID_GUEST0 = UI_ID_SHARE0 + 16,  // Guestbook: UI_ID_GUEST0 + control (Close, then a well per visitor)
     UI_ID_INFO0 = UI_ID_GUEST0 + 24,   // Info page: UI_ID_INFO0 + control (Close, tabs, topics)
     UI_ID_TIP0 = UI_ID_INFO0 + 16,     // tutorial tips: UI_ID_TIP0 + control
@@ -36,6 +36,7 @@ typedef enum {
 #define UI_TARGET   0x10  // a drop target under a dragged element
 #define UI_ON_FELT  0x20  // cards: drawn on the felt mat rather than the desk
 #define UI_MARKER   0x40  // wells: a small brass dot (element is on the toolbar)
+#define UI_ON       0x80  // buttons: a toggle that is on (brass face, dark ink)
 
 void ui_init(void);
 // Call every frame, before drawing.

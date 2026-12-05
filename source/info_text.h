@@ -3,7 +3,7 @@
 // Plain data, so tests/test_text.c can check every topic fits its card on the top screen.
 
 #define INFO_TABS       6
-#define INFO_TOPICS_MAX 5
+#define INFO_TOPICS_MAX 6
 
 typedef struct {
     const char* title;

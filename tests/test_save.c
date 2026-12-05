@@ -286,14 +286,15 @@ static void test_woven(void)
     ElementId w1 = game_weave(&a.game, w0, EL_WATER, "Blaze Brook", "Bubbles, warmly.", 2);
     CHECK(w0 != ELEMENT_NONE && w1 != ELEMENT_NONE, "woven two");
     game_set_woven_by(&a.game, w0, "Matt");  // w1: creator not known
+    game_set_woven_traits(&a.game, w0, (1u << TRAIT_HOT) | (1u << TRAIT_BRIGHT));  // w1: no types
     ws_add(&a.ws, w1, 100, 60);
     palette_assign(&a.palette, 4, w0);
     a.settings.weave_prompt = 0;
 
     size_t n = save_serialize(&a, s_buf, sizeof(s_buf));
     CHECK(n > 0 && strstr(s_buf, "\nwoven=fire,fire,") != NULL, "woven line:\n%s", s_buf);
-    CHECK(strstr(s_buf, "|Blaze|Fire, but more.|Matt\n") != NULL, "name, description and creator");
-    CHECK(strstr(s_buf, "|Blaze Brook|Bubbles, warmly.|\n") != NULL, "creator not known: empty");
+    CHECK(strstr(s_buf, "|Blaze|Fire, but more.|Matt|hot bright\n") != NULL, "name, description, creator, types");
+    CHECK(strstr(s_buf, "|Blaze Brook|Bubbles, warmly.||\n") != NULL, "creator not known, no types: empty");
     CHECK(strstr(s_buf, "\nwoven=~0,water,") != NULL || strstr(s_buf, "\nwoven=water,~0,") != NULL,
           "woven ingredient by ~id:\n%s", s_buf);
     CHECK(strstr(s_buf, "~1@100,60") != NULL, "workspace keeps woven items:\n%s", s_buf);
@@ -306,6 +307,8 @@ static void test_woven(void)
     CHECK(b.game.woven[0].category == 1 && b.game.woven[1].category == 2, "categories");
     CHECK(b.game.woven[0].after == a.game.woven[0].after, "after");
     CHECK(strcmp(b.game.woven[0].by, "Matt") == 0 && b.game.woven[1].by[0] == '\0', "creators");
+    CHECK(b.game.woven[0].traits == ((1u << TRAIT_HOT) | (1u << TRAIT_BRIGHT)) && b.game.woven[1].traits == 0,
+          "types round trip");
     ElementId r;
     CHECK(game_combine(&b.game, EL_WATER, w0, &r) == COMBINE_WOVEN && r == w1, "recipe survives");
     bool on_ws = false;
@@ -323,12 +326,14 @@ static void test_woven(void)
     n = make_save("discovered=fire,water,earth,air\n"
                   "woven=fire,fire,weather,2|Gust|Wind.\n"
                   "woven=water,water,water,2|Pool|Still water.|\n"
-                  "woven=air,air,weather,2|Puff|A little wind.|Sam|extra\n",
+                  "woven=air,air,weather,2|Puff|A little wind.|Sam|cold nope  wet|extra\n",
                   text, sizeof(text));
     CHECK(save_parse(text, n, &b) && b.game.woven_count == 3, "creator lines parse");
     CHECK(strcmp(b.game.woven[0].by, "Owner") == 0, "older line: the owner's ('%s')", b.game.woven[0].by);
     CHECK(b.game.woven[1].by[0] == '\0', "empty: not known");
-    CHECK(strcmp(b.game.woven[2].by, "Samextra") == 0, "a stray | is dropped ('%s')", b.game.woven[2].by);
+    CHECK(strcmp(b.game.woven[2].by, "Sam") == 0, "creator ('%s')", b.game.woven[2].by);
+    CHECK(b.game.woven[2].traits == ((1u << TRAIT_COLD) | (1u << TRAIT_WET)) && b.game.woven[0].traits == 0,
+          "types: unknown ones, extra spaces and a stray | are dropped (%lx)", (unsigned long)b.game.woven[2].traits);
     CHECK(strcmp(b.game.woven[0].desc, "Wind.") == 0 && strcmp(b.game.woven[1].desc, "Still water.") == 0,
           "descriptions intact");
     save_set_owner("");

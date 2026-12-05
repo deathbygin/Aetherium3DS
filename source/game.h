@@ -8,7 +8,7 @@
 // element out of it costs its price (the four base elements are free), a discovery pays its
 // price back, a combination that makes nothing costs a little, and visitors pay for what
 // they're given. It buys weaving and hints too.
-#define AETHER_FIZZLE      2     // a combination that makes nothing
+#define AETHER_FIZZLE      1     // a combination that makes nothing
 #define AETHER_WEAVE_COST  100
 #define AETHER_HINT_COST   100
 #define AETHER_WOVEN_EXTRA 20    // a woven element costs its two ingredients plus this
@@ -84,6 +84,9 @@ int game_order_index(const GameState* g, ElementId e);
 // Name and category of a built-in or woven element of this game ("?" / 0 if unknown).
 const char* game_element_name(const GameState* g, ElementId e);
 int game_element_category(const GameState* g, ElementId e);
+// Its hidden types (bit TRAIT_*): a built-in element's from the data, a woven one's as its
+// weaver chose; 0 if unknown.
+uint32_t game_element_traits(const GameState* g, ElementId e);
 
 // Sort key for "found" order, built-in and woven elements together; -1 if not known.
 long game_found_rank(const GameState* g, ElementId e);
@@ -113,6 +116,8 @@ WeaveCheck game_import_check(const GameState* g, ElementId a, ElementId b, const
                              int category);
 ElementId game_import(GameState* g, ElementId a, ElementId b, const char* name, const char* desc, int category);
 
+// Sets woven element `e`'s types (bits past TRAIT_COUNT are dropped).
+void game_set_woven_traits(GameState* g, ElementId e, uint32_t traits);
 // Records who wove woven element `e` (a 3DS username; cleaned like other text, "" = not known).
 void game_set_woven_by(GameState* g, ElementId e, const char* by);
 // "Woven by ..." for a woven element: its creator, or "a friend" when not known. NULL if `e`

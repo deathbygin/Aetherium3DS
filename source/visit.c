@@ -1,5 +1,6 @@
 #include "visit.h"
 
+#include <stdio.h>
 #include <string.h>
 
 static uint32_t next_rand(VisitState* v)
@@ -63,11 +64,22 @@ bool visit_unlocked(const GameState* g, int visitor)
     return job == ELEMENT_NONE || game_has(g, job);
 }
 
-// True if the player owns an element that answer `a` accepts, or can make one next.
-static bool answer_open(const GameState* g, uint16_t a)
+// True if the player owns an element that answer `a` accepts, or (unless `owned`) can make
+// one next.
+static bool answer_open(const GameState* g, uint16_t a, bool owned)
 {
     if (a == VISITOR_ANSWER_WOVEN)
         return g->woven_count > 0;
+    if ((a & VISITOR_ANSWER_CAT) == 0 && (a & VISITOR_ANSWER_TRAITS)) {
+        uint32_t m = g_request_traits[a & 0x3FFF];
+        for (int i = 0; i < g->woven_count; i++)
+            if ((g->woven[i].traits & m) == m)
+                return true;
+        for (ElementId e = 0; e < ELEMENT_COUNT; e++)
+            if ((g_elements[e].traits & m) == m && answer_open(g, e, owned))
+                return true;
+        return false;
+    }
     if (a & VISITOR_ANSWER_CAT) {
         int cat = a & 0xFF;
         for (int i = 0; i < g->count; i++)
@@ -80,6 +92,8 @@ static bool answer_open(const GameState* g, uint16_t a)
     }
     if (game_has(g, a))
         return true;
+    if (owned)
+        return false;
     int cursor = 0;
     ElementId x, y;
     while (element_next_recipe_for(a, &cursor, &x, &y))
@@ -95,8 +109,11 @@ bool visit_request_open(const VisitState* v, const GameState* g, int r)
         return false;
     if (q->chain >= 0 && v->chain_done[q->chain] + 1 != q->step)
         return false;
+    // The Wanderer (no job) comes from the start, before the player knows much: they only ask
+    // for something the player already has. Others may ask for something one combination away.
+    bool owned = g_visitors[q->visitor].job == ELEMENT_NONE;
     for (int i = 0; i < q->count; i++)
-        if (answer_open(g, g_request_answers[q->first + i]))
+        if (answer_open(g, g_request_answers[q->first + i], owned))
             return true;
     return false;
 }
@@ -197,6 +214,10 @@ bool visit_accepts(const GameState* g, int r, ElementId e)
         } else if (a & VISITOR_ANSWER_CAT) {
             if (game_element_category(g, e) == (a & 0xFF))
                 return true;
+        } else if (a & VISITOR_ANSWER_TRAITS) {
+            uint32_t m = g_request_traits[a & 0x3FFF];
+            if ((game_element_traits(g, e) & m) == m)
+                return true;
         } else if (a == e) {
             return true;
         }
@@ -253,10 +274,38 @@ const char* visit_thanks_line(VisitState* v, int r, VisitAnswer a)
     return right[rand_below(v, sizeof(right) / sizeof(right[0]))];
 }
 
-const char* visit_wrong_line(VisitState* v)
+// A type the request wants together with others (an "#a+#b" answer) that `e` lacks, though it
+// has some of them; -1 if `e` is no near miss.
+int visit_near_miss(const GameState* g, int r, ElementId e)
+{
+    if (r < 0)
+        return -1;
+    const RequestInfo* q = &g_requests[r];
+    uint32_t have = game_element_traits(g, e);
+    for (int i = 0; i < q->count; i++) {
+        uint16_t a = g_request_answers[q->first + i];
+        if (a == VISITOR_ANSWER_WOVEN || (a & VISITOR_ANSWER_CAT) || !(a & VISITOR_ANSWER_TRAITS))
+            continue;
+        uint32_t m = g_request_traits[a & 0x3FFF];
+        if ((m & (m - 1)) == 0 || !(have & m) || (have & m) == m)
+            continue;  // one type only, none of them, or all of them
+        for (int t = 0; t < TRAIT_COUNT; t++)
+            if ((m >> t) & 1 && !((have >> t) & 1))
+                return t;
+    }
+    return -1;
+}
+
+const char* visit_wrong_line(VisitState* v, const GameState* g, ElementId e)
 {
     static const char* const wrong[] = { "Hmm, that's not quite it...", "I'm not sure that'll help...",
                                          "That's not what I meant...", "Oh... not that, I'm afraid." };
+    static char line[VISIT_LINE_MAX];
+    int t = visit_near_miss(g, v->request, e);
+    if (t >= 0) {
+        snprintf(line, sizeof(line), "Close, but %s.", g_traits[t].missing);
+        return line;
+    }
     return wrong[rand_below(v, sizeof(wrong) / sizeof(wrong[0]))];
 }
 

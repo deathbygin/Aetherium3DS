@@ -62,8 +62,8 @@ const InfoTab g_info_tabs[INFO_TABS] = {
           "nothing.\n\n"
           "Visitors pay well for what they ask for: see the Visitors tab." },
         { "Failed combinations",
-          "Dropping two elements together that make nothing costs 2 Aether (or what you have "
-          "left).\n\n"
+          "Dropping two elements together that make nothing costs 1 Aether "
+          "(nothing if you have none).\n\n"
           "If you have 100 Aether, the game may offer to weave something new from the pair "
           "instead: see the Weaving tab." },
         { "Make or buy",
@@ -83,7 +83,7 @@ const InfoTab g_info_tabs[INFO_TABS] = {
           "After that, each hint costs 100 Aether: the button shows the price, and pressing it "
           "buys one and uses it straight away." },
     } },
-    { "Visitors", 5, {
+    { "Visitors", 6, {
         { "Who they are",
           "Once you have made 15 discoveries, small hooded visitors start to drop by, one at a "
           "time. They walk in from the bottom right and stand on the toolbar's edge.\n\n"
@@ -93,8 +93,14 @@ const InfoTab g_info_tabs[INFO_TABS] = {
           "Each visitor asks for something in a speech bubble. Tap them to hear it again.\n\n"
           "Drag an element onto them to answer. A request has several right answers and one "
           "they like best. A wrong answer costs nothing: they just shake their head." },
+        { "Hidden types",
+          "Every element has hidden types: hot, food, sharp, a shelter and so on. Many requests "
+          "ask for a type, or two at once: something hot to eat takes anything hot that is "
+          "also food.\n\n"
+          "The game never shows types. Think about what a thing is like, and listen when they "
+          "say you were close." },
         { "Payment",
-          "A right answer pays 1.2 times the element's price, and their favourite pays twice "
+          "A right answer pays twice the element's price, and their favourite pays five times "
           "its price (at least 5 and 10 Aether).\n\n"
           "Giving an element straight from the Palette only charges its price if they take it." },
         { "Stories and the Guestbook",
@@ -112,8 +118,8 @@ const InfoTab g_info_tabs[INFO_TABS] = {
           "something new from them. That pair makes your element from then on.\n\n"
           "START -> Weave prompt turns the offer off. Backing out before the end spends nothing." },
         { "Making one",
-          "Give it a name and a description (tap a field for the keyboard), pick a category, "
-          "then draw its 32x32 picture.\n\n"
+          "Give it a name and a description (tap a field for the keyboard), pick a category "
+          "and choose its types, then draw its 32x32 picture. Visitors ask by type.\n\n"
           "Tools: pencil, eraser, fill and eyedropper, three brush sizes and a set of colours. "
           "L and R undo and redo. Weave! spends the 100 Aether." },
         { "Woven elements",

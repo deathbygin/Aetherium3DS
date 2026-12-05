@@ -1,6 +1,6 @@
 """Element data pipeline: validates data/*.csv and generates C tables + the icon sprite-sheet list.
 
-Inputs:   data/categories.csv, data/elements.csv, data/recipes.csv,
+Inputs:   data/categories.csv, data/traits.csv, data/elements.csv, data/recipes.csv,
           data/visitors.csv, data/requests.csv, data/costs.csv
 Outputs:  source/elements_ids.h   (enums: element + category ids, visitor counts)
           source/elements_data.c  (element, category and recipe tables)
@@ -35,6 +35,9 @@ MAX_ELEMENTS = 1024    # element ids are uint16_t; keep well clear of ELEMENT_NO
 # cheapest recipe tree uses up, unless data/costs.csv sets it by hand.
 COST_X = 2
 MAX_COST = 9999        # fits the cost label on a palette slot
+MAX_TRAITS = 32        # types are bits of a uint32_t
+MAX_TRAIT_NAME = 9     # fits a chip in the weaving screen's type picker
+MAX_TRAIT_MISSING = 40  # "Close, but <missing>." must fit a speech bubble
 
 
 class Problems:
@@ -67,7 +70,8 @@ def read_csv(name, columns, probs):
 
 def load(probs):
     cats = read_csv("categories.csv", ["id", "name", "color"], probs)
-    elems = read_csv("elements.csv", ["id", "name", "category", "base", "description"], probs)
+    traits = read_csv("traits.csv", ["id", "name", "missing"], probs)
+    elems = read_csv("elements.csv", ["id", "name", "category", "base", "description", "traits"], probs)
     recipes = read_csv("recipes.csv", ["a", "b", "result"], probs)
 
     cat_ids = {}
@@ -80,6 +84,19 @@ def load(probs):
         if not COLOR_RE.match(c["color"]):
             probs.error(f"{w}: colour must be #RRGGBB (got '{c['color']}')")
         cat_ids[c["id"]] = len(cat_ids)
+
+    trait_ids = {}
+    for t in traits:
+        w = t["_where"]
+        if not ID_RE.match(t["id"]) or t["id"] in trait_ids:
+            probs.error(f"{w}: bad or duplicate type '{t['id']}'")
+        if not t["name"] or len(t["name"]) > MAX_TRAIT_NAME:
+            probs.error(f"{w}: type name must be 1-{MAX_TRAIT_NAME} characters")
+        if not t["missing"] or len(t["missing"]) > MAX_TRAIT_MISSING:
+            probs.error(f"{w}: 'missing' must be 1-{MAX_TRAIT_MISSING} characters")
+        trait_ids[t["id"]] = len(trait_ids)
+    if len(traits) > MAX_TRAITS:
+        probs.error(f"traits.csv: at most {MAX_TRAITS} types (got {len(traits)})")
 
     elem_ids = {}
     names = {}
@@ -104,6 +121,15 @@ def load(probs):
             probs.error(f"{w}: '{e['id']}' has no description")
         elif len(e["description"]) > MAX_DESC:
             probs.error(f"{w}: description of '{e['id']}' is {len(e['description'])} chars (max {MAX_DESC})")
+        e["_traits"] = 0
+        tl = e["traits"].split()
+        if len(tl) != len(set(tl)):
+            probs.error(f"{w}: '{e['id']}' lists a type twice")
+        for t in tl:
+            if t not in trait_ids:
+                probs.error(f"{w}: unknown type '{t}'")
+            else:
+                e["_traits"] |= 1 << trait_ids[t]
         elem_ids[e["id"]] = len(elem_ids)
 
     if len(elems) > MAX_ELEMENTS:
@@ -133,7 +159,7 @@ def load(probs):
         if elems[elem_ids[r["result"]]]["base"] == "1":
             probs.error(f"{w}: base element '{r['result']}' must not be a recipe result")
 
-    return cats, cat_ids, elems, elem_ids, pairs
+    return cats, cat_ids, traits, trait_ids, elems, elem_ids, pairs
 
 
 def load_costs(elems, elem_ids, probs):
@@ -192,13 +218,15 @@ MAX_SPEECH = 90        # a request or thank-you line (it must also wrap to two b
                        # tests/test_visitors.c checks that with the pixel font's widths)
 ANSWER_CAT = 0x8000    # answer: any element in category (low bits)
 ANSWER_WOVEN = 0xFFFE  # answer: any woven element
+ANSWER_TRAITS = 0x4000  # answer: any element with every type in g_request_traits[low bits]
 
 
-def load_visitors(cat_ids, elem_ids, probs):
+def load_visitors(cat_ids, trait_ids, elems, elem_ids, probs):
     """data/visitors.csv and data/requests.csv: who visits, and what they ask for."""
     visitors = read_csv("visitors.csv", ["id", "name", "job", "scarf"], probs)
     requests = read_csv("requests.csv", ["id", "visitor", "chain", "step", "text", "answers", "best", "thanks"],
                         probs)
+    trait_sets = []  # the type masks "#a+#b" answers ask for (shared)
     vis_ids = {}
     for v in visitors:
         w = v["_where"]
@@ -239,6 +267,19 @@ def load_visitors(cat_ids, elem_ids, probs):
         for a in answers:
             if a == "@woven":
                 r["_answers"].append(ANSWER_WOVEN)
+            elif a.startswith("#"):
+                mask = 0
+                for part in a.split("+"):
+                    if not part.startswith("#") or part[1:] not in trait_ids:
+                        probs.error(f"{w}: unknown type '{part}' in '{a}'")
+                        mask = 0
+                        break
+                    mask |= 1 << trait_ids[part[1:]]
+                if mask:
+                    if mask not in trait_sets:
+                        trait_sets.append(mask)
+                    r["_answers"].append(ANSWER_TRAITS | trait_sets.index(mask))
+                    r.setdefault("_masks", []).append(mask)
             elif a.startswith("@"):
                 if a[1:] not in cat_ids:
                     probs.error(f"{w}: unknown category '{a}'")
@@ -253,7 +294,9 @@ def load_visitors(cat_ids, elem_ids, probs):
         if r["best"] and r["best"] not in elem_ids:
             probs.error(f"{w}: unknown best answer '{r['best']}'")
         elif r["best"] and r["best"] not in answers and not any(a.startswith("@") for a in answers):
-            probs.error(f"{w}: best answer '{r['best']}' is not one of the answers")
+            bt = elems[elem_ids[r["best"]]]["_traits"]
+            if not any(bt & m == m for m in r.get("_masks", [])):
+                probs.error(f"{w}: best answer '{r['best']}' is not one of the answers")
         if bool(r["chain"]) != bool(r["step"]):
             probs.error(f"{w}: give both chain and step, or neither")
         elif r["chain"]:
@@ -274,7 +317,7 @@ def load_visitors(cat_ids, elem_ids, probs):
     for cid, ch in chains.items():
         if sorted(ch["steps"]) != list(range(1, len(ch["steps"]) + 1)) or len(ch["steps"]) < 2:
             probs.error(f"{ch['_where']}: chain '{cid}' needs steps 1, 2, ... (at least 2)")
-    return visitors, vis_ids, requests, chains
+    return visitors, vis_ids, requests, chains, trait_sets
 
 
 def check_tree(elems, elem_ids, pairs, probs):
@@ -335,7 +378,7 @@ def write_if_changed(path, text):
 HEADER = "// GENERATED by tools/gen_elements.py from data/*.csv -- do not edit.\n"
 
 
-def generate(cats, cat_ids, elems, elem_ids, pairs, terminal, vis, costs):
+def generate(cats, cat_ids, traits, elems, elem_ids, pairs, terminal, vis, costs):
     # --- ids header -----------------------------------------------------------
     h = [HEADER, "#pragma once\n\n", "enum {\n"]
     for e in elems:
@@ -345,6 +388,10 @@ def generate(cats, cat_ids, elems, elem_ids, pairs, terminal, vis, costs):
     for c in cats:
         h.append(f"    CAT_{c_ident(c['id'])} = {cat_ids[c['id']]},\n")
     h.append(f"    CATEGORY_COUNT = {len(cats)}\n}};\n\n")
+    h.append("enum {\n")
+    for i, t in enumerate(traits):
+        h.append(f"    TRAIT_{c_ident(t['id'])} = {i},\n")
+    h.append(f"    TRAIT_COUNT = {len(traits)}\n}};\n\n")
     h.append(f"#define RECIPE_COUNT {len(pairs)}\n")
     h.append(f"#define BASE_ELEMENT_COUNT {sum(1 for e in elems if e['base'] == '1')}\n")
 
@@ -355,6 +402,10 @@ def generate(cats, cat_ids, elems, elem_ids, pairs, terminal, vis, costs):
         col = cat["color"].lstrip("#")
         c.append(f"    {{ {c_str(cat['id'])}, {c_str(cat['name'])}, 0x{col.upper()} }},\n")
     c.append("};\n\n")
+    c.append("const TraitInfo g_traits[TRAIT_COUNT] = {\n")
+    for t in traits:
+        c.append(f"    {{ {c_str(t['id'])}, {c_str(t['name'])}, {c_str(t['missing'])} }},\n")
+    c.append("};\n\n")
     c.append("const ElementInfo g_elements[ELEMENT_COUNT] = {\n")
     for e in elems:
         flags = []
@@ -364,7 +415,7 @@ def generate(cats, cat_ids, elems, elem_ids, pairs, terminal, vis, costs):
             flags.append("ELEMENT_TERMINAL")
         c.append(f"    {{ {c_str(e['id'])}, {c_str(e['name'])}, {c_str(e['description'])}, "
                  f"CAT_{c_ident(e['category'])}, {' | '.join(flags) or '0'}, "
-                 f"{costs[0][e['id']]}, {costs[1][e['id']]} }},\n")
+                 f"{costs[0][e['id']]}, {costs[1][e['id']]}, 0x{e['_traits']:08X}u }},\n")
     c.append("};\n\n")
     c.append("// Sorted by key = (min(a,b) << 16) | max(a,b) for binary search.\n")
     c.append("const RecipeEntry g_recipes[RECIPE_COUNT] = {\n")
@@ -381,7 +432,7 @@ def generate(cats, cat_ids, elems, elem_ids, pairs, terminal, vis, costs):
         t.append(icon_path(e["id"]) + "\n")
 
     # --- visitors -------------------------------------------------------------
-    visitors, vis_ids, requests, chains = vis
+    visitors, vis_ids, requests, chains, trait_sets = vis
     chain_order = list(chains)
     # Requests: standalone ones in file order, then each chain's steps in order.
     ordered = [r for r in requests if not r["chain"]]
@@ -413,6 +464,9 @@ def generate(cats, cat_ids, elems, elem_ids, pairs, terminal, vis, costs):
     for i in range(0, len(answers), 12):
         v.append("    " + ", ".join(f"0x{a:04X}" for a in answers[i:i + 12]) + ",\n")
     v.append("};\n\n")
+    v.append(f"const uint32_t g_request_traits[{max(1, len(trait_sets))}] = {{\n")
+    v.append("    " + ", ".join(f"0x{m:08X}u" for m in trait_sets or [0]) + ",\n")
+    v.append("};\n\n")
     v.append("const RequestInfo g_requests[REQUEST_COUNT] = {\n")
     v += rows
     v.append("};\n\n")
@@ -440,8 +494,8 @@ def main():
         DATA = os.path.abspath(args[args.index("--data") + 1])
         check_only = True
     probs = Problems()
-    cats, cat_ids, elems, elem_ids, pairs = load(probs)
-    vis = load_visitors(cat_ids, elem_ids, probs)
+    cats, cat_ids, traits, trait_ids, elems, elem_ids, pairs = load(probs)
+    vis = load_visitors(cat_ids, trait_ids, elems, elem_ids, probs)
     fixed = load_costs(elems, elem_ids, probs)
     terminal = set()
     costs = None
@@ -469,12 +523,12 @@ def main():
         print(f"gen_elements: {len(probs.errors)} error(s)")
         return 1
 
-    summary = (f"{len(elems)} elements, {len(pairs)} recipes, {len(cats)} categories, "
+    summary = (f"{len(elems)} elements, {len(pairs)} recipes, {len(cats)} categories, {len(traits)} types, "
                f"{len(vis[0])} visitors, {len(vis[2])} requests")
     if check_only:
         print("gen_elements: OK -", summary)
         return 0
-    changed = generate(cats, cat_ids, elems, elem_ids, pairs, terminal, vis, costs)
+    changed = generate(cats, cat_ids, traits, elems, elem_ids, pairs, terminal, vis, costs)
     print("gen_elements:", summary, "- updated:", ", ".join(changed) if changed else "nothing")
     return 0
 

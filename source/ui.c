@@ -331,7 +331,12 @@ void ui_button(int id, float x, float y, float w, float h, const char* label, fl
         gfx_rrect_line(x - 2, y - 2 + dy, w + 4, h + 4, r + 2, 1, with_alpha(T_BRASS_LIGHT, 0.45f * f));
     u32 rim = disabled ? T_LEATHER_DARK : danger ? T_DANGER : (flags & UI_ACCENT) ? T_BRASS_LIGHT : T_BRASS;
     rim = lerp_color(rim, T_BRASS_LIGHT, danger ? 0 : f);
-    u32 fill = disabled ? T_LEATHER_DIM : lerp_color(T_LEATHER, T_LEATHER_DARK, p);
+    bool on = (flags & UI_ON) && !disabled;
+    u32 fill = disabled ? T_LEATHER_DIM
+               : on     ? lerp_color(T_TOGGLE_ON, T_TOGGLE_ON_DN, p)
+                        : lerp_color(T_LEATHER, T_LEATHER_DARK, p);
+    if (on)
+        rim = lerp_color(T_BRASS_LIGHT, T_CREAM, f);
     gfx_rrect(x, y + dy, w, h, r, rim);
     float t = f > 0.5f && !danger ? 2 : 1;
     gfx_rrect(x + t, y + dy + t, w - 2 * t, h - 2 * t, r - t, fill);
@@ -343,7 +348,7 @@ void ui_button(int id, float x, float y, float w, float h, const char* label, fl
         if (focus)
             glint(x + r, y + dy + t + 1, w - 2 * r);
     }
-    u32 tc = disabled ? T_CREAM_FAINT : danger ? T_DANGER_INK : (flags & UI_ACCENT) ? T_GLOW : T_CREAM;
+    u32 tc = disabled ? T_CREAM_FAINT : on ? T_TOGGLE_ON_INK : danger ? T_DANGER_INK : (flags & UI_ACCENT) ? T_GLOW : T_CREAM;
     float ty = y + dy + (h - text_size) / 2;
     gfx_text(x + w / 2, ty, text_size, tc, TEXT_CENTER, "%s", label);
 }

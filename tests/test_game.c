@@ -63,9 +63,11 @@ static void test_aether(void)
     CHECK(g.aether == 0, "a fizzle with no Aether is free: %d", g.aether);
     game_add_aether(&g, AETHER_FIZZLE + 1);
     game_combine(&g, EL_FIRE, EL_FIRE, &r);
-    CHECK(g.aether == 1, "a fizzle costs %d: %d", AETHER_FIZZLE, g.aether);
+    CHECK(AETHER_FIZZLE == 1 && g.aether == 1, "a fizzle costs %d: %d", AETHER_FIZZLE, g.aether);
     game_combine(&g, EL_FIRE, EL_FIRE, &r);
-    CHECK(g.aether == 0, "a fizzle takes what's left: %d", g.aether);
+    CHECK(g.aether == 0, "a fizzle takes the last one: %d", g.aether);
+    game_combine(&g, EL_FIRE, EL_FIRE, &r);
+    CHECK(g.aether == 0, "and never goes below 0: %d", g.aether);
     game_combine(&g, EL_WATER, EL_FIRE, &r);
     CHECK(g.aether == g_elements[EL_STEAM].payback && g.aether == 4, "a discovery pays its price: %d", g.aether);
     game_combine(&g, EL_FIRE, EL_WATER, &r);

@@ -34,7 +34,7 @@ game; what's new is deciding when to buy, when to make, and what to give away.
    uses both up and leaves the result on the workbench; that result cost nothing extra.
    Removing an item (Clear, or dragging it back to the bar) gives **no refund**: a refund would
    turn free combines into Aether (make Steam from Fire and Water, "return" it, repeat).
-5. **A combination that makes nothing costs 2 Aether** (the spark fizzles); both items stay.
+5. **A combination that makes nothing costs 1 Aether** (the spark fizzles); both items stay.
    With less than 2 it takes what's left, and at 0 it's free, so a player is never stopped from
    experimenting (visitors can be switched off in settings).
 6. **An element's cost** is twice the number of base elements its cheapest recipe tree uses up
@@ -51,12 +51,12 @@ game; what's new is deciding when to buy, when to make, and what to give away.
    them yourself makes it all profit. Remaking
    something you know pays nothing.
 8. **Visitors keep what they're given and pay for it:**
-   - a right answer pays **1.2 × its cost** (at least 5);
-   - their favourite pays **2 × its cost** (at least 10).
+   - a right answer pays **2 × its cost** (at least 5);
+   - their favourite pays **5 × its cost** (at least 10).
 
    So helping a visitor always pays more than the element cost: given from the workbench it's
    all profit, and given straight from the palette (charged only if they accept it) it still
-   gains 20% on a right answer and doubles on the favourite. The minimums cover the free base
+   doubles on a right answer and pays five times over on the favourite. The minimums cover the free base
    elements, which would otherwise pay nothing.
 9. **Weaving** still costs 100 Aether, and uses up the two workbench items woven together. A
    woven element costs its two ingredients' costs added up, plus 20 (shown in the catalog like
@@ -90,12 +90,12 @@ Sample visitor requests (pay for a right answer / the favourite):
 
 | Request | Cheapest right answer | The favourite |
 |---|---|---|
-| Brr! I'm frozen to the bone out here. | Fire (cost 0): pays 5 | Campfire (cost 18): pays 36 |
-| My fields are bone dry. | Water (cost 0): pays 5 | Rain (cost 8): pays 16 |
-| It's too dark to find the harbour. | Fire (cost 0): pays 5 | Lighthouse (cost 24): pays 48 |
-| Something sweet for the festival? | Candy (cost 22): pays 26 | Cake (cost 36): pays 72 |
-| How am I meant to get to space? | Rocket (cost 200): pays 240 | Rocket (cost 200): pays 400 |
-| The king needs a new castle. | Brick (cost 6): pays 7 | Castle (cost 32): pays 64 |
+| Brr! I'm frozen to the bone out here. | Fire (cost 0): pays 5 | Campfire (cost 18): pays 90 |
+| My fields are bone dry. | Water (cost 0): pays 5 | Rain (cost 8): pays 40 |
+| It's too dark to find the harbour. | Fire (cost 0): pays 5 | Lighthouse (cost 24): pays 120 |
+| Something sweet for the festival? | Apple (cost 20): pays 40 | Cake (cost 36): pays 180 |
+| How am I meant to get to space? | Rocket (cost 200): pays 400 | Rocket (cost 200): pays 1000 |
+| The king needs a new castle. | Brick (cost 6): pays 12 | Castle (cost 32): pays 160 |
 
 Every element's cost, by category:
 
@@ -130,7 +130,7 @@ Most expensive, and the recipe that sets the cost:
   and a refusal ("Not enough Aether") when short. Bar slots, Clear and the page stay free.
 - Giving from the palette to a visitor charges the cost only on a right answer.
 - Combine results: no +1 for known pairs. A discovery pays its full cost; a failed combination
-  costs 2.
+  costs 1.
 - Visitors: payment from the cost as above. The answer lists stay as they are.
 - Hints: no more earning. A new game banks 3; when the bank is empty the hint button reads
   "Hint ◆100" and buys one on press. Saves keep just the bank (`hints=N`).

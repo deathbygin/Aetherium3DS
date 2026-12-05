@@ -17,8 +17,8 @@
 #define TOPIC_X   40
 #define TOPIC_W   (BOTTOM_W - 2 * TOPIC_X)
 #define TOPIC_Y0  42
-#define TOPIC_H   24
-#define TOPIC_DY  28
+#define TOPIC_H   22
+#define TOPIC_DY  26
 #define CLOSE_W   120
 #define CLOSE_H   24
 #define CLOSE_X   ((BOTTOM_W - CLOSE_W) / 2)

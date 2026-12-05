@@ -621,9 +621,13 @@ def hurricane():
 @icon
 def sandstorm():
     return [
-        L("#D8A860", Ln(gust(3, 22, 8), 3.2), Ln(gust(6, 25, 15.5, up=False), 3.2), Ln(gust(3, 21, 23), 3.2)),
-        L("#C08A48", C(7, 28, 1.6), C(26, 27, 1.8), C(27, 6, 1.4), C(13, 19, 1.2)),
-        L(SAND, mound(3, 29, 27, 30), shade="flat"),
+        # a rolling wall of sand: round at the front (right), trailing off low at the back
+        L("#DDB070", C(20, 13, 8.5), C(12, 16, 6.5), C(26, 19, 4.5), C(6, 20, 4), C(16, 21, 5)),
+        # its swirls, dark enough to read at 1x (flat: inside the outline)
+        L("#A87638", Ln(spiral(20, 13, 0.8, 5.2, 1.15, a0=200), 1.6), Ln(spiral(10.5, 18, 0.6, 3.6, 1.1, a0=200), 1.5),
+          shade="flat"),
+        # the dune it blows over
+        L(SAND, P((1, 30), (1, 27), (8, 24.5), (15, 24.5), (22, 26), (31, 27.5), (31, 30))),
     ]
 
 
