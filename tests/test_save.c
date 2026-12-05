@@ -96,6 +96,33 @@ static void test_settings(void)
     CHECK(settings_clamp_volume(-15) == 0 && settings_clamp_volume(150) == 100, "clamp range");
 }
 
+// places=shared,scryed,coins: written only when something happened, read back, bad values as 0.
+static void test_places(void)
+{
+    SaveData a, b;
+    sample(&a);
+    size_t n = save_serialize(&a, s_buf, sizeof(s_buf));
+    CHECK(!strstr(s_buf, "places="), "no places line while all 0");
+    CHECK(save_parse(s_buf, n, &b) && b.game.places.shared == 0 && b.game.places.coins == 0, "all 0");
+
+    a.game.places = (PlaceStats){ 3, 2, 140 };
+    n = save_serialize(&a, s_buf, sizeof(s_buf));
+    CHECK(strstr(s_buf, "places=3,2,140\n"), "places line:\n%s", s_buf);
+    CHECK(save_parse(s_buf, n, &b) && b.game.places.shared == 3 && b.game.places.scryed == 2 &&
+              b.game.places.coins == 140, "read back");
+
+    const char* bodies[] = { "places=x,-4,7\n", "places=5\n", "places=\n" };
+    const int want[][3] = { { 0, 0, 7 }, { 5, 0, 0 }, { 0, 0, 0 } };
+    for (int i = 0; i < 3; i++) {
+        char txt[512];
+        int len = snprintf(txt, sizeof(txt), "AETHERIUM 1\ndiscovered=fire,water,earth,air\n%s", bodies[i]);
+        len += snprintf(txt + len, sizeof(txt) - len, "crc=%08lx\n", (unsigned long)save_crc32(txt, (size_t)len));
+        CHECK(save_parse(txt, (size_t)len, &b) && b.game.places.shared == want[i][0] &&
+                  b.game.places.scryed == want[i][1] && b.game.places.coins == want[i][2],
+              "lenient places %d", i);
+    }
+}
+
 static void test_crc(void)
 {
     CHECK(save_crc32("123456789", 9) == 0xCBF43926u, "crc check value");
@@ -390,6 +417,7 @@ int main(void)
 {
     test_crc();
     test_roundtrip();
+    test_places();
     test_rejects_damage();
     test_lenient_content();
     test_files();

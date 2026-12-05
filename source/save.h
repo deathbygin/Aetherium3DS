@@ -10,6 +10,8 @@
 //   hint=lava,1        (active hint target and level; omitted when none)
 //   tutorial=1f        (the tutorial tips already shown, as bits in hex)
 //   aether=35          (the weaving currency)
+//   places=2,1,40      (elements shared and scryed at the Scrying Pool, Play Coins given to the
+//                       Mystic; omitted when all 0)
 //   woven=fire,water,fire,6|Ember|A spark that never goes out.|Matt
 //                      (a woven element: its pair, category, built-in discoveries before it,
 //                       name, description and creator (empty: not known); the Nth line is

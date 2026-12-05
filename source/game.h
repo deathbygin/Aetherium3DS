@@ -14,6 +14,13 @@
 #define AETHER_WOVEN_EXTRA 20    // a woven element costs its two ingredients plus this
 #define AETHER_MAX         999999
 
+// What has happened at the Map's places (map.c), for their stats.
+typedef struct {
+    int shared;  // woven elements sent from the Scrying Pool
+    int scryed;  // friends' elements received there
+    int coins;   // Play Coins given to the Mystic
+} PlaceStats;
+
 typedef struct {
     bool discovered[ELEMENT_COUNT];
     ElementId order[ELEMENT_COUNT];  // discovery order (the tray shows this)
@@ -23,6 +30,7 @@ typedef struct {
     int aether;
     WovenDef woven[WOVEN_MAX];       // elements the player wove, by woven index
     int woven_count;
+    PlaceStats places;
 } GameState;
 
 // Why a weave can't be made (game_weave_check).

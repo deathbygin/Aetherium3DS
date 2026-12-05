@@ -11,21 +11,23 @@
 #include "theme.h"
 
 // Order of the images in ui_art.t3x (tools/gen_ui_art.py)
-enum { UI_ART_WOOD, UI_ART_FELT, UI_ART_SHELF };
+enum { UI_ART_WOOD, UI_ART_FELT, UI_ART_SHELF, UI_ART_MYSTIC, UI_ART_MAP };
 
 typedef enum {
     UI_ID_NONE = -1,
-    UI_ID_HINT, UI_ID_CLEAR,
+    UI_ID_HINT, UI_ID_CLEAR, UI_ID_MAP,  // the workbench's buttons
     UI_ID_PAL_SEARCH, UI_ID_PAL_SORT, UI_ID_PAL_CLOSE,
     UI_ID_TITLE_GO,
     UI_ID_MENU0,                     // menu rows: UI_ID_MENU0 + row
-    UI_ID_SLOT0 = UI_ID_MENU0 + 10,  // toolbar: UI_ID_SLOT0 + slot (the Palette button is slot 5)
+    UI_ID_SLOT0 = UI_ID_MENU0 + 12,  // toolbar: UI_ID_SLOT0 + slot (the Palette button is slot 5)
     UI_ID_WEAVE0 = UI_ID_SLOT0 + 6,  // weaving screens: UI_ID_WEAVE0 + control
-    UI_ID_SHARE0 = UI_ID_WEAVE0 + 48,  // Share Elements screens: UI_ID_SHARE0 + control
+    UI_ID_SHARE0 = UI_ID_WEAVE0 + 48,  // the Scrying Pool: UI_ID_SHARE0 + control
     UI_ID_GUEST0 = UI_ID_SHARE0 + 16,  // Guestbook: UI_ID_GUEST0 + control (Close, then a well per visitor)
     UI_ID_INFO0 = UI_ID_GUEST0 + 24,   // Info page: UI_ID_INFO0 + control (Close, tabs, topics)
     UI_ID_TIP0 = UI_ID_INFO0 + 16,     // tutorial tips: UI_ID_TIP0 + control
-    UI_ID_COUNT = UI_ID_TIP0 + 4,
+    UI_ID_SHACK0 = UI_ID_TIP0 + 4,     // the Mystic's Shack: UI_ID_SHACK0 + control
+    UI_ID_MAP0 = UI_ID_SHACK0 + 8,     // the Map: UI_ID_MAP0 + control
+    UI_ID_COUNT = UI_ID_MAP0 + 4,
 } UiId;
 
 // Control flags
@@ -109,3 +111,7 @@ void ui_glyph(int glyph, float x, float y, bool dim);
 void ui_swatch(int id, float x, float y, float size, u32 color, bool selected);
 // Checkerboard showing transparency.
 void ui_checker(float x, float y, float w, float h, float cell);
+// A small brass padlock (a locked place on the Map) centred on (cx, cy): 10 x 13.
+void ui_padlock(float cx, float cy);
+// A folded map (the workbench's Map button), 16 x 12, top left at (x, y).
+void ui_map_picture(float x, float y);

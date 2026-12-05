@@ -246,6 +246,11 @@ static void pointer_down(float px, float py)
             drag_begin(e, px, py, px - ICON_SIZE / 2, py - ICON_SIZE / 2, false);
         return;
     }
+    if (in_rect(px, py, MAP_BTN_X, BTN_ROW_Y, MAP_BTN_W, BTN_ROW_H)) {
+        ui_press(UI_ID_MAP);
+        s_action = PLAY_OPEN_MAP;
+        return;
+    }
     if (in_rect(px, py, HINT_X, BTN_ROW_Y, HINT_W, BTN_ROW_H)) {
         ui_press(UI_ID_HINT);
         s_action = PLAY_USE_HINT;
@@ -593,6 +598,8 @@ void play_draw(void)
     ui_button(UI_ID_CLEAR, CLEAR_X, BTN_ROW_Y, CLEAR_W, BTN_ROW_H, "Clear", 12,
               (s_ws.count > 0 || dragging || visitor_on_clear ? UI_DANGER : UI_DISABLED) |
               (on_clear || visitor_on_clear ? UI_FOCUS : 0));
+    ui_button(UI_ID_MAP, MAP_BTN_X, BTN_ROW_Y, MAP_BTN_W, BTN_ROW_H, "", 12, 0);
+    ui_map_picture(MAP_BTN_X + (MAP_BTN_W - 16) / 2, BTN_ROW_Y + (BTN_ROW_H - 12) / 2 + ui_well_offset(UI_ID_MAP));
 
     // Drop target highlight: the visitor, or an item to combine with
     bool on_visitor = dragging && !on_clear && on_slot < 0 && visitor_ui_takes(dpx, dpy);

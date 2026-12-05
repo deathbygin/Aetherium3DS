@@ -11,6 +11,7 @@ typedef enum {
     PLAY_NONE,
     PLAY_USE_HINT,   // Hint button
     PLAY_OPEN_PALETTE,  // Palette button (6th toolbar slot)
+    PLAY_OPEN_MAP,   // the Map button (top right)
 } PlayAction;
 
 // A pair dropped together that made nothing: dropped element a (now at ax, ay)

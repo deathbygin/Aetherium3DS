@@ -121,6 +121,9 @@ static bool target_of(TipId tip, float* x, float* y, float* w, float* h)
     case TIP_CLEAR:
         *x = CLEAR_X, *y = BTN_ROW_Y, *w = CLEAR_W, *h = BTN_ROW_H;
         return true;
+    case TIP_MAP:
+        *x = MAP_BTN_X, *y = BTN_ROW_Y, *w = MAP_BTN_W, *h = BTN_ROW_H;
+        return true;
     default:
         return false;
     }

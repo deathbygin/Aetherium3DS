@@ -599,3 +599,36 @@ void ui_checker(float x, float y, float w, float h, float cell)
             gfx_rect(x + c * cell, y + r * cell, cw, ch, (r + c) & 1 ? T_CHECK_DARK : T_CHECK_LIGHT);
         }
 }
+
+void ui_padlock(float cx, float cy)
+{
+    float x = (int)cx - 5, y = (int)cy - 6;
+    gfx_rrect_line(x + 2, y, 6, 8, 3, 2, T_LOCK_DARK);  // shackle
+    gfx_rrect(x, y + 5, 10, 8, 2, T_LOCK_DARK);         // body
+    gfx_rrect(x + 1, y + 6, 8, 6, 1, T_LOCK);
+    gfx_rect(x + 1, y + 6, 8, 1, T_LOCK_LIGHT);
+    gfx_rect(x + 4, y + 8, 2, 3, T_LOCK_DARK);          // keyhole
+}
+
+void ui_map_picture(float x, float y)
+{
+    x = (int)x, y = (int)y;
+    // three folded panels, the middle one in shade, with an inked outline
+    gfx_rect(x, y + 1, 16, 11, T_INK);
+    gfx_rect(x + 1, y + 2, 4, 9, T_PARCH);
+    gfx_rect(x + 5, y + 1, 1, 11, T_INK);
+    gfx_rect(x + 6, y + 1, 4, 9, T_PARCH_EDGE);
+    gfx_rect(x + 10, y + 1, 1, 11, T_INK);
+    gfx_rect(x + 11, y + 2, 4, 9, T_PARCH);
+    gfx_rect(x + 5, y, 6, 1, T_INK);  // the middle panel stands up a little
+    // a dotted route to a red mark
+    gfx_rect(x + 2, y + 8, 1, 1, T_INK_RED);
+    gfx_rect(x + 4, y + 7, 1, 1, T_INK_RED);
+    gfx_rect(x + 7, y + 6, 1, 1, T_INK_RED);
+    gfx_rect(x + 9, y + 7, 1, 1, T_INK_RED);
+    gfx_rect(x + 12, y + 4, 1, 1, T_INK_RED);
+    gfx_rect(x + 14, y + 4, 1, 1, T_INK_RED);
+    gfx_rect(x + 13, y + 5, 1, 1, T_INK_RED);
+    gfx_rect(x + 12, y + 6, 1, 1, T_INK_RED);
+    gfx_rect(x + 14, y + 6, 1, 1, T_INK_RED);
+}

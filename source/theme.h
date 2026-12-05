@@ -32,6 +32,7 @@
 #define T_INK           RGB(58, 42, 28)
 #define T_INK_DIM       RGB(122, 99, 74)
 #define T_INK_RED       RGB(142, 47, 34)    // headings, recipes, emphasis
+#define T_INK_FAINT     RGB(156, 134, 106)  // lore quotes: faded ink
 // On wood, felt and leather:
 #define T_CREAM         RGB(246, 231, 198)
 #define T_CREAM_DIM     RGB(205, 187, 152)
@@ -81,6 +82,23 @@
 // (Their own pixel colours are in tools/gen_visitor.py; the scarf comes from data/visitors.csv.)
 #define T_BUBBLE_SHADOW RGB(18, 30, 24)       // under the speech bubble, on the felt
 #define T_SILHOUETTE    RGB(36, 54, 46)       // a visitor not met yet (Guestbook, on the felt)
+
+// --- The Mystic's Shack (shack.c) -----------------------------------------------------------
+#define T_RGB_COIN_BURST   0xF2C94C   // the coins' sparks as they turn to Aether
+#define T_RGB_CRYSTAL      0x78C8FF   // and the staff crystal's
+#define T_CRYSTAL_GLOW_A(a) RGBA(120, 200, 255, (a))  // the crystal on the Mystic's staff
+#define T_CRYSTAL_CORE_A(a) RGBA(226, 246, 255, (a))
+#define T_MYSTIC_EYES_A(a)  RGBA(255, 224, 122, (a))  // his eyes, kindling in the hood
+
+// --- The Map (map.c) ------------------------------------------------------------------------
+#define T_MAP_VEIL      RGBA(22, 14, 8, 140)      // over a locked place's building
+#define T_MAP_RING_A(a) RGBA(255, 226, 140, (a))  // round the highlighted place
+#define T_LOCK          RGB(196, 154, 64)         // a padlock (brass)
+#define T_LOCK_DARK     RGB(92, 62, 24)
+#define T_LOCK_LIGHT    RGB(240, 210, 130)
+#define T_COIN          RGB(232, 186, 64)     // a Play Coin
+#define T_COIN_LIGHT    RGB(255, 228, 140)
+#define T_COIN_DARK     RGB(150, 104, 28)
 #define T_CHECK_LIGHT   RGB(226, 216, 196)    // sprite editor: transparent pixels
 #define T_CHECK_DARK    RGB(204, 192, 170)
 #define T_TOOL_YELLOW   RGB(248, 176, 48)     // tool pictures

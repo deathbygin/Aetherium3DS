@@ -232,7 +232,7 @@ Small hooded figures who walk onto the workspace and ask for things, so discover
 | 7 | **Content complete** ✅ | All ~100 elements, recipes, descriptions and icons; tree validated and play-tested for pacing |
 | 8 | **Polish & release** ✅ | Title screen, particles and animations, SMDH icon/banner, README, optional `.cia` build |
 
-## Content (500 elements, 837 recipes)
+## Content (500 elements, 1105 recipes)
 
 The first 100 elements and 130 recipes were built in Milestone 7 (the natural world, up to villages and cities).
 The expansion to 500 adds 400 elements built on them, kept to things people would agree are "made of" their

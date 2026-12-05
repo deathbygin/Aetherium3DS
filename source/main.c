@@ -2,8 +2,8 @@
 // Starts on the title screen (title.c), then fades into the game.
 // Top screen: progress, discoveries and hints (ui_top.c).
 // Bottom screen: workspace + tray, played by touch (play.c).
-// Palette page: both screens (palpage.c). START menu: menu.c. Share Elements: share_ui.c.
-// Guestbook: guestbook.c. Info page: info.c. First-game tutorial tips: tutorial.c, tutorial_ui.c.
+// Palette page: both screens (palpage.c). START menu: menu.c. The Scrying Pool (sharing): share_ui.c.
+// Guestbook: guestbook.c. Info page: info.c. Mystic's Shack: shack.c, playcoin*.c. First-game tutorial tips: tutorial.c, tutorial_ui.c.
 // Progress is saved to the SD card (save.c) on every new discovery or recipe,
 // when a hint is used, WS_SAVE_DELAY seconds after the workspace changes, and
 // when the app is suspended or closed. Settings changes are saved when the menu closes.
@@ -26,6 +26,9 @@
 #include "player.h"
 #include "share_ui.h"
 #include "guestbook.h"
+#include "map.h"
+#include "places.h"
+#include "shack.h"
 #include "hwtest_glue.h"
 #include "info.h"
 #include "sprite.h"
@@ -73,6 +76,8 @@ static bool s_had_save;
 static Scene s_scene = SCENE_TITLE;
 static TutorialState s_tut;
 static bool s_tut_dirty;
+static bool s_from_map;         // the place open now was entered from the Map: Close goes back there
+static int s_places_seen = -1;  // places open on the Map, as bits (-1: not counted yet)
 static int s_fizzles;            // failed combinations since the game was started or loaded
 static float s_visitor_t = -1;   // seconds since a visitor arrived (for the tutorial), or -1
 static WeaveRequest s_weave_held; // a weave prompt waiting for its tutorial tip
@@ -156,6 +161,7 @@ static void init_screens(const Workspace* ws)
     s_fizzles = 0;
     s_visitor_t = -1;
     s_weave_waiting = false;
+    s_places_seen = -1;  // places open now are not news
 }
 
 static void start_game(void)
@@ -288,8 +294,10 @@ static void update_tutorial(void)
         .fizzles = s_fizzles,
         .visitor_here = s_visitor_t >= VISITOR_TIP_DELAY,
         .weave_offer = s_weave_waiting,
+        .places = places_unlocked(&s_game),
     };
     bool covered = weave_is_open() || share_is_open() || guestbook_is_open() || info_is_open() ||
+                   shack_is_open() || map_is_open() ||
                    menu_is_open() || palpage_is_open() || s_fade_dir != 0;
     s_tut_dirty |= tutorial_ui_update(FRAME_DT, &f, covered, play_busy());
     release_weave();
@@ -319,9 +327,15 @@ static void on_weave_event(WeaveEvent ev)
     }
 }
 
-// --- Share Elements ----------------------------------------------------------------------------
+// --- The Scrying Pool (sharing) ----------------------------------------------------------------
 static void on_share_event(ShareEvent ev)
 {
+    if (ev == SHARE_CLOSED && s_from_map) {  // back to the Map, where the Pool was entered
+        s_from_map = false;
+        map_open(&s_game, &s_visit, PLACE_POOL);
+    }
+    if (ev == SHARE_SENT)
+        save_now();  // places.shared counted one more
     if (ev != SHARE_IMPORTED)
         return;
     // a friend's element joined the game: keep its picture and save
@@ -334,6 +348,39 @@ static void on_share_event(ShareEvent ev)
     s_palette_dirty = true;
     save_now();
     ui_top_show_latest(e);
+}
+
+// --- The Map ------------------------------------------------------------------------------------
+static void open_map(void)
+{
+    play_cancel();
+    audio_play(SFX_CLICK);
+    map_open(&s_game, &s_visit, PLACE_AETHERIUM);
+}
+
+static void on_map_action(MapAction a)
+{
+    if (a != MAP_ENTER)
+        return;
+    switch (map_target()) {
+    case PLACE_SHACK: s_from_map = true; shack_open(&s_game); break;
+    case PLACE_POOL:  s_from_map = true; share_open(&s_game, SAVE_PATH); break;
+    default:          break;
+    }
+}
+
+// A place that has just opened on the Map: say so (not for places open when the game loaded).
+static void check_new_places(void)
+{
+    int bits = 0;
+    for (int p = 0; p < PLACE_COUNT; p++)
+        if (place_unlocked(&s_game, (PlaceId)p))
+            bits |= 1 << p;
+    if (s_places_seen >= 0)
+        for (int p = 0; p < PLACE_COUNT; p++)
+            if ((bits & ~s_places_seen) & (1 << p))
+                ui_top_toast("A new place on your map: %s!", g_places[p].name);
+    s_places_seen = bits;
 }
 
 // --- Visitors ----------------------------------------------------------------------------------
@@ -369,8 +416,8 @@ static void on_visitor_event(VisitorEvent ev)
 // What the PC sees in a test build's status
 static void hwtest_fields(char* out, size_t n)
 {
-    snprintf(out, n, "scene=%s\ndiscovered=%d\naether=%d\nwoven=%d\n", s_scene == SCENE_TITLE ? "title" : "game",
-             s_game.count, s_game.aether, s_game.woven_count);
+    snprintf(out, n, "scene=%s\ndiscovered=%d\naether=%d\nwoven=%d\nmap=%d\n", s_scene == SCENE_TITLE ? "title" : "game",
+             s_game.count, s_game.aether, s_game.woven_count, map_is_open());
 }
 #endif
 
@@ -449,12 +496,22 @@ int main(void)
                 } else if (info_is_open()) {
                     paused = true;
                     info_input(down);
+                } else if (shack_is_open()) {
+                    paused = true;
+                    if (shack_input(down, held, up))
+                        save_now();  // the Play Coins are already spent: keep the Aether
+                    if (!shack_is_open() && s_from_map) {  // back to the Map
+                        s_from_map = false;
+                        map_open(&s_game, &s_visit, PLACE_SHACK);
+                    }
+                } else if (map_is_open()) {
+                    paused = true;
+                    on_map_action(map_input(down));
                 } else if (menu_is_open()) {
                     paused = true;
                     switch (menu_input(down)) {
                     case MENU_NEW_GAME: new_game(); break;
                     case MENU_QUIT:     quit = true; break;
-                    case MENU_SHARE:    share_open(&s_game, SAVE_PATH); break;
                     case MENU_GUESTBOOK: guestbook_open(&s_visit, &s_game); break;
                     case MENU_INFO:     info_open(); break;
                     case MENU_SETTINGS:
@@ -489,14 +546,19 @@ int main(void)
                     menu_open(&s_settings);
                 } else if (down & KEY_Y) {
                     use_hint();
+                } else if (down & KEY_X) {
+                    ui_press(UI_ID_MAP);
+                    open_map();
                 } else {
                     switch (play_input(down, held, up)) {
                     case PLAY_USE_HINT:  use_hint(); break;
+                    case PLAY_OPEN_MAP:  open_map(); break;
                     case PLAY_OPEN_PALETTE: play_cancel(); palpage_open(); break;
                     default:             break;
                     }
                 }
 
+                check_new_places();
                 offer_weave();
                 on_weave_event(weave_update(FRAME_DT));
                 on_share_event(share_update(FRAME_DT));
@@ -555,6 +617,10 @@ int main(void)
                 guestbook_draw_top();
             else if (info_is_open())
                 info_draw_top();
+            else if (map_is_open())
+                map_draw_top();
+            else if (shack_is_open())
+                shack_draw_top();
             else if (palpage_is_open())
                 palpage_draw_top();
             else
@@ -572,6 +638,10 @@ int main(void)
                 guestbook_draw_bottom();
             } else if (info_is_open()) {
                 info_draw_bottom();
+            } else if (map_is_open()) {
+                map_draw_bottom();
+            } else if (shack_is_open()) {
+                shack_draw_bottom();
             } else {
                 if (palpage_is_open() && !weave_full_bottom())
                     palpage_draw_bottom();

@@ -262,7 +262,8 @@ static void qr_texture(void)
     set_sub(&s_qr_sub, side, side, 256, 256);
 }
 
-static void send_selected(void)
+// True once the QR code is made (and counted).
+static bool send_selected(void)
 {
     int index = s_list[s_sel];
     const WovenDef* d = &s_game->woven[index];
@@ -274,13 +275,13 @@ static void send_selected(void)
         message("Its picture has too many colours to share.");
         audio_play(SFX_FIZZLE);
         s_stage = ST_PICK;
-        return;
+        return false;
     }
     if (p != SHARE_PACK_OK || !share_qr_make(code, len, &s_qr)) {
         message("%s can't be shared.", d->name);
         audio_play(SFX_FIZZLE);
         s_stage = ST_PICK;
-        return;
+        return false;
     }
     qr_texture();
 
@@ -299,6 +300,8 @@ static void send_selected(void)
     }
     s_sent = index;
     s_stage = ST_SENT;
+    s_game->places.shared++;
+    return true;
 }
 
 // --- Receive: camera and QR reader ------------------------------------------------------------
@@ -576,6 +579,7 @@ static ShareEvent add_received(void)
         return SHARE_NONE;
     }
     s_imported = e;
+    s_game->places.scryed++;
     memcpy(s_px, s_in.px, sizeof(s_px));
     message("%s joined your collection!", s_in.name);
     go_home(1);
@@ -716,9 +720,9 @@ ShareEvent share_input(u32 down, u32 held, u32 up)
         return pick_input(down);
     case ST_SEND_CONFIRM: {
         int c = question_input(down);
-        if (c == 1)
-            send_selected();
-        else if (c == 0)
+        if (c == 1 && send_selected())
+            return SHARE_SENT;
+        if (c == 0)
             s_stage = ST_PICK;
         break;
     }
@@ -857,8 +861,12 @@ void share_draw_top(void)
     default:
         break;
     }
+    // The Scrying Pool is a place of its own: its name on the ribbon, as the Mystic's Shack has.
     ui_desk();
-    ui_top_draw_header();
+    char note[32];
+    snprintf(note, sizeof(note), "%d woven", s_game->woven_count);
+    ui_header("SCRYING POOL", note, (float)s_game->woven_count / WOVEN_MAX);
+    ui_aether(LAYOUT_AETHER_X, LAYOUT_RIBBON_Y + 2, s_game->aether, 0, 0, 0);
     if ((s_stage == ST_PICK || s_stage == ST_SEND_CONFIRM) && s_list_n > 0) {
         int i = s_list[s_sel];
         const WovenDef* d = &s_game->woven[i];
@@ -870,7 +878,7 @@ void share_draw_top(void)
                      s_in.b, s_in.desc, s_in.by);
     } else {
         ui_card(TOP_CARD_X, TOP_CARD_Y, TOP_CARD_W, TOP_CARD_H, 0);
-        gfx_text(200, 46, 13, T_AETHER_INK, TEXT_CENTER, "SHARE ELEMENTS");
+        gfx_text(200, 46, 13, T_AETHER_INK, TEXT_CENTER, "THE SCRYING POOL");
         gfx_text_wrap(40, 74, 13, T_INK, 320,
                       "Send: turn one of your woven elements into a QR code. It is saved to the SD card "
                       "and shown on this screen.");
@@ -896,7 +904,7 @@ static void draw_home(void)
     ui_mat();
     ui_dialog(D_X, D_Y, D_W, D_H);
     float cx = D_X + D_W / 2;
-    gfx_text(cx, D_Y + 20, 13, T_INK_RED, TEXT_CENTER, "SHARE ELEMENTS");
+    gfx_text(cx, D_Y + 20, 13, T_INK_RED, TEXT_CENTER, "THE SCRYING POOL");
     gfx_text(cx, D_Y + 44, 12, T_INK, TEXT_CENTER, "Trade woven elements by QR code.");
     static const char* labels[3] = { "Send an element", "Receive an element", "Back" };
     for (int i = 0; i < 3; i++)

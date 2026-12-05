@@ -1,5 +1,5 @@
 #pragma once
-// Share Elements screens, opened from the START menu (both screens):
+// The Scrying Pool, where woven elements are shared, opened from the START menu (both screens):
 //   home      Send or Receive
 //   send      pick one of the player's first-generation woven elements, confirm; its QR
 //             code is saved as a PNG in <save folder>/Shared/ and shown on the top screen,
@@ -15,6 +15,7 @@ typedef enum {
     SHARE_NONE,
     SHARE_CLOSED,    // back to the game
     SHARE_IMPORTED,  // an element was added (share_imported): save its sprite and the game
+    SHARE_SENT,      // an element's QR code was made (counted in places.shared): save
 } ShareEvent;
 
 // save_path: the save file; QR codes go in a Shared folder beside it.

@@ -22,6 +22,7 @@ typedef enum {
     TIP_MENU,       // ten discoveries
     TIP_VISITOR,    // the first visitor
     TIP_WEAVE,      // the first weave prompt (shown before it)
+    TIP_MAP,        // a second place has opened on the Map
     TIP_COUNT
 } TipId;
 
@@ -58,6 +59,7 @@ typedef struct {
     int fizzles;        // failed combinations since the game was started or loaded
     bool visitor_here;  // a visitor is on the workspace
     bool weave_offer;   // a weave prompt is waiting to open
+    int places;         // places open on the Map (places_unlocked)
 } TutorialFacts;
 
 void tutorial_new(TutorialState* t);

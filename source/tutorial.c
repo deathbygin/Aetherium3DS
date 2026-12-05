@@ -37,9 +37,13 @@ const TipInfo g_tips[TIP_COUNT] = {
                     "Clear to take everything off. Tidying up is free.",
                     false },
     [TIP_MENU] = { "The menu",
-                   "Press START for the menu: settings, the Guestbook, Share elements, and Info, which "
+                   "Press START for the menu: settings, the Guestbook, and Info, which "
                    "explains everything in more detail.",
                    false },
+    [TIP_MAP] = { "A new place!",
+                  "A path has opened on your map. Tap the map in the top-right corner (or press X) "
+                  "to see where it leads.",
+                  false },
     [TIP_VISITOR] = { "A visitor!",
                       "They're looking for something. Tap them to hear it again, then drag an element "
                       "onto them; they pay more than it costs. Drop them on Clear to send them away.",
@@ -99,6 +103,7 @@ static bool wanted(const TutorialState* t, TipId tip, const TutorialFacts* f)
     case TIP_MENU:      return f->discoveries >= TUTORIAL_MENU_COUNT;
     case TIP_VISITOR:   return f->visitor_here;
     case TIP_WEAVE:     return f->weave_offer;
+    case TIP_MAP:       return f->places >= 2;
     default:            return false;
     }
 }

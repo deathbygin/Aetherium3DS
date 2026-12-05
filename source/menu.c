@@ -11,7 +11,7 @@
 #define BTN_W   180
 #define BTN_H   18
 #define BTN_Y0  40
-#define BTN_DY  19  // ten rows, the last ending 7 px inside the panel
+#define BTN_DY  19  // nine rows
 
 typedef enum { ITEM_ACTION, ITEM_MUSIC, ITEM_SOUNDS, ITEM_WEAVE, ITEM_VISITORS } ItemKind;
 
@@ -25,7 +25,6 @@ static const MenuItem MAIN_ITEMS[] = {
     { "Resume", ITEM_ACTION, MENU_RESUME },
     { "Info", ITEM_ACTION, MENU_INFO },
     { "Guestbook", ITEM_ACTION, MENU_GUESTBOOK },
-    { "Share elements", ITEM_ACTION, MENU_SHARE },
     { "Music", ITEM_MUSIC, MENU_NONE },
     { "Sounds", ITEM_SOUNDS, MENU_NONE },
     { "Weave prompt", ITEM_WEAVE, MENU_NONE },
@@ -39,7 +38,7 @@ static const MenuItem CONFIRM_ITEMS[] = {
 };
 #define MAIN_COUNT    ((int)(sizeof(MAIN_ITEMS) / sizeof(MAIN_ITEMS[0])))
 #define CONFIRM_COUNT ((int)(sizeof(CONFIRM_ITEMS) / sizeof(CONFIRM_ITEMS[0])))
-#define START_OVER    8  // index of "Start over" in MAIN_ITEMS
+#define START_OVER    7  // index of "Start over" in MAIN_ITEMS
 
 static bool s_open;
 static bool s_confirm;

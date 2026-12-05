@@ -1,0 +1,64 @@
+// Places on the Map: see places.h.
+#include "places.h"
+
+// Boxes and name spots match BUILDINGS in tools/make_map_art.py.
+const PlaceInfo g_places[PLACE_COUNT] = {
+    [PLACE_AETHERIUM] = {
+        "The Aetherium",
+        "Your tower and home: the workbench where elements are combined, the Palette, the "
+        "Guestbook and Info.",
+        "\"Every wonder began as two small things that touched.\"",
+        "",
+        25, 54, 57, 91, 53, 152,
+    },
+    [PLACE_SHACK] = {
+        "The Mystic's Shack",
+        "A hooded Mystic trades the Play Coins your 3DS earns as you walk for Aether: 5 Aether "
+        "for each coin.",
+        "\"Every step leaves a little magic behind. I only gather it.\"",
+        "Make 10 discoveries to find the path to the Shack.",
+        213, 43, 40, 37, 233, 88,
+    },
+    [PLACE_POOL] = {
+        "The Scrying Pool",
+        "Still water that shows far-off things. Send your woven elements to friends as QR codes, "
+        "and scry theirs with the camera.",
+        "\"Look long enough, and the water looks back.\"",
+        "Weave an element, or make 30 discoveries, to find the Pool.",
+        236, 124, 68, 50, 270, 182,
+    },
+};
+
+bool place_unlocked(const GameState* g, PlaceId p)
+{
+    switch (p) {
+    case PLACE_AETHERIUM: return true;
+    case PLACE_SHACK:     return g->count >= PLACE_SHACK_DISCOVERIES;
+    case PLACE_POOL:      return g->woven_count > 0 || g->count >= PLACE_POOL_DISCOVERIES;
+    default:              return false;
+    }
+}
+
+int places_unlocked(const GameState* g)
+{
+    int n = 0;
+    for (int p = 0; p < PLACE_COUNT; p++)
+        n += place_unlocked(g, (PlaceId)p);
+    return n;
+}
+
+void place_progress(const GameState* g, PlaceId p, int* have, int* need)
+{
+    *need = p == PLACE_SHACK ? PLACE_SHACK_DISCOVERIES : p == PLACE_POOL ? PLACE_POOL_DISCOVERIES : 0;
+    *have = g->count < *need ? g->count : *need;
+}
+
+PlaceId place_at(float px, float py)
+{
+    for (int p = 0; p < PLACE_COUNT; p++) {
+        const PlaceInfo* i = &g_places[p];
+        if (px >= i->x && px < i->x + i->w && py >= i->y && py < i->y + i->h + 12)  // the name too
+            return (PlaceId)p;
+    }
+    return PLACE_NONE;
+}

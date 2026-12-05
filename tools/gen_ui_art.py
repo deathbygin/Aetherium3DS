@@ -3,7 +3,9 @@
   gfx/ui/wood.png    400x240  top-screen desk: walnut planks, grain, knots, candle-light vignette
   gfx/ui/felt.png    320x240  bottom-screen work mat: green felt with a brass stitched border
   gfx/ui/shelf.png   320x48   the toolbar shelf: a wooden ledge with a lit lip
-  gfx/ui_art.t3s     tex3ds atlas script (RGB565, order = UI_ART_* in source/ui.h)
+  gfx/ui_art.t3s     tex3ds atlas script (RGB565, order = UI_ART_* in source/ui.h); it also lists
+                     gfx/ui/mystic.png, the Mystic's portrait (tools/make_mystic_portrait.py), and
+                     gfx/ui/map.png, the Map (tools/make_map_art.py)
 
 Drawing them once here keeps each one a single sprite at run time instead of
 hundreds of rectangles a frame. Colours come from the same values as source/theme.h.
@@ -135,7 +137,7 @@ def main():
     felt().save(os.path.join(OUT, "felt.png"))
     shelf().save(os.path.join(OUT, "shelf.png"))
     with open(os.path.join(ROOT, "gfx", "ui_art.t3s"), "w", newline="\n") as f:
-        f.write("--atlas -f rgb565 -z auto\nui/wood.png\nui/felt.png\nui/shelf.png\n")
+        f.write("--atlas -f rgb565 -z auto\nui/wood.png\nui/felt.png\nui/shelf.png\nui/mystic.png\nui/map.png\n")
     print("ok")
 
 

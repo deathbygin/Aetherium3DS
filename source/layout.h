@@ -57,5 +57,7 @@
 #define BTN_ROW_H 20
 #define HINT_X    4
 #define HINT_W    64
-#define CLEAR_X   264
+#define CLEAR_X   238
 #define CLEAR_W   52
+#define MAP_BTN_X 294   // the Map button, in the top-right corner
+#define MAP_BTN_W 22

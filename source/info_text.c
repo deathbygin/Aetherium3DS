@@ -2,7 +2,7 @@
 
 // Each topic must fit INFO_TEXT_LINES lines of INFO_TEXT_W pixels (tests/test_text.c).
 const InfoTab g_info_tabs[INFO_TABS] = {
-    { "Basics", 5, {
+    { "Basics", 6, {
         { "Combining",
           "Drop one element onto another on the workspace to combine them. If the two make "
           "something, it takes their place.\n\n"
@@ -21,6 +21,11 @@ const InfoTab g_info_tabs[INFO_TABS] = {
           "The top screen shows the last element you touched: its picture, category, recipe "
           "and description. A new discovery stays there until you touch something else.\n\n"
           "Messages appear along the bottom, and your Aether sits in the middle of the ribbon." },
+        { "The Map",
+          "Tap the map in the top-right corner (or press X) to see the land around the "
+          "Aetherium, your home: the workbench, the Palette, the Guestbook and Info.\n\n"
+          "Tap a place to read about it, and tap it again to go there. Locked places open up as "
+          "you discover more." },
         { "Saving and settings",
           "The game saves by itself: after every discovery, a little after the workspace "
           "changes, and when you close it.\n\n"
@@ -46,7 +51,7 @@ const InfoTab g_info_tabs[INFO_TABS] = {
           "Tap the search box (or press SELECT) to find an element by name. Tap the x in the "
           "box to clear the search. Drag the right edge to scroll." },
     } },
-    { "Aether", 5, {
+    { "Aether", 6, {
         { "What it is",
           "Aether is the game's money: the gem in the middle of the top screen's ribbon. It buys "
           "elements, hints and weaving.\n\n"
@@ -71,6 +76,11 @@ const InfoTab g_info_tabs[INFO_TABS] = {
           "elements. Or buy it ready-made to save time.\n\n"
           "Buying the ingredients for a discovery never loses money, because the discovery pays "
           "its price back." },
+        { "The Mystic's Shack",
+          "The Mystic's Shack, on the Map, trades your 3DS's Play Coins for Aether: 5 Aether "
+          "for each coin. Your 3DS earns a coin for every 100 steps you walk with it, up to 300.\n\n"
+          "Choose how many to give, then confirm. Play Coins are shared with every game, and "
+          "coins you give can't be taken back." },
     } },
     { "Hints", 2, {
         { "Using a hint",
@@ -128,11 +138,11 @@ const InfoTab g_info_tabs[INFO_TABS] = {
           "Woven elements don't count toward the 500 and earn no Aether. You can weave up to "
           "200. Each is signed with your 3DS name." },
         { "Sending",
-          "START -> Share elements -> Send turns one of your woven elements into a QR code on "
+          "Map -> Scrying Pool -> Send turns one of your woven elements into a QR code on "
           "the top screen. It is also saved as a picture in the Shared folder on the SD card.\n\n"
           "Only elements woven from two of the game's own elements can be shared." },
         { "Receiving",
-          "START -> Share elements -> Receive opens the outer camera: point it at a friend's "
+          "Map -> Scrying Pool -> Receive opens the outer camera: point it at a friend's "
           "code. The game checks the code, then asks to add the element.\n\n"
           "It joins your collection for free and keeps its creator's name." },
     } },

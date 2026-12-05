@@ -543,7 +543,7 @@ enum {
     TRAIT_COUNT = 20
 };
 
-#define RECIPE_COUNT 837
+#define RECIPE_COUNT 1105
 #define BASE_ELEMENT_COUNT 4
 
 #define VISITOR_COUNT 19

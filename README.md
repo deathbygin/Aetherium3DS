@@ -131,7 +131,8 @@ versions so that a new CIA installs over the old one.
 | Touch: drag onto the visitor | Give it to them |
 | Touch: tap the visitor | They say their request again |
 | Touch: drag the visitor | Pick them up: drop them on Clear to send them away; anywhere else they fall and walk back |
-| START | Menu: Resume, Info, Guestbook, Share elements, Music and Sounds volume (Left/Right or tap either half), Weave prompt, Visitors, Start over, Save & quit |
+| X, or tap the map (top right) | Open the Map (see below) |
+| START | Menu: Resume, Info, Guestbook, Music and Sounds volume (Left/Right or tap either half), Weave prompt, Visitors, Start over, Save & quit |
 
 The top screen shows the last element you touched; a new discovery stays there until you touch a different element.
 The toolbar at the bottom has 5 element slots and the Palette button. New discoveries fill empty slots.
@@ -153,6 +154,24 @@ Every element has a price, shown on a small tag in the toolbar and on the Palett
 and Air are free). It is paid when the element lands on the workspace from the toolbar or the page; dropping
 it on a slot or on Clear is free. A new discovery pays back its full price, remaking a known element pays
 nothing, and a failed combination costs 1. A new game starts with 3 free hints; after that each costs 100.
+
+**The Map.** The map button in the workbench's top-right corner (or X) opens the land around the
+Aetherium, your home (the workbench, Palette, Guestbook and Info). Each place is a building on the map:
+tap it (or D-pad to it) to read its description, a line of lore and its stats on the top screen; tap it
+again (or A) to go there. Leaving a place brings you back to the map. Locked places show padlocked, with
+how to open them: the Mystic's Shack at 10 discoveries, the Scrying Pool with the first woven element or
+30 discoveries. A toast and a tutorial tip announce a newly opened place. The map picture is traced from
+`art/map_source.jpg` by `tools/make_map_art.py` (320x240, one art pixel per screen pixel); the buildings'
+boxes there must match `source/places.c`.
+
+**The Mystic's Shack.** Map → Mystic's Shack trades the 3DS's own Play Coins (one for every 100 steps
+walked, up to 300) for Aether: 5 Aether per coin. Pick how many (D-pad: ±1 left/right, ±10 up/down, Y or
+All for every coin), then Exchange and confirm. The coins are taken from the system first, then the Aether
+is added and the game saves; coins spent here are gone from every game. The count is read from
+`/gamecoin.dat` in the shared extdata archive 0xF000000B. Test builds use a stand-in
+`sdmc:/3ds/hwtest/aetherium/gamecoin.dat` (120 coins when first made), so a test never spends real coins.
+The Mystic's portrait (`gfx/ui/mystic.png`, 72x75 pixels drawn 2x) is traced from `art/mystic_source.jpg` by
+`tools/make_mystic_portrait.py`; his glowing crystal and kindling eyes are drawn over it in `shack.c`.
 
 **Info and the tutorial.** START → Info explains the whole game in six tabs (Basics, Palette, Aether, Hints,
 Visitors, Weaving) of short topics: L/R or tap a tab, Up/Down or tap a topic. A new game opens with a short
@@ -196,7 +215,7 @@ times its cost. A wrong one costs nothing; they just shake their head. Some visi
 dropping them on Clear. The more you play, the sooner the next one comes. START → Guestbook shows everyone you
 have met, how often you helped them and how far their story has got. START → Visitors turns them off.
 
-**Share elements** (START → Share elements) trades woven elements by QR code. Only elements woven from
+**The Scrying Pool** (Map → Scrying Pool) trades woven elements by QR code. Only elements woven from
 two of the game's own elements can be shared, so an imported one never needs other woven elements.
 
 - **Send an element:** pick one of your woven elements and confirm. Its name, description, category, recipe,
@@ -233,10 +252,14 @@ Progress is saved automatically to `sdmc:/3ds/Aetherium3DS/save.dat` (woven elem
 | `share.c` | Share codes: packing a woven element (recipe, text, palette-compressed sprite, CRC) and the import checks (plain C, tested) |
 | `share_qr.c` | QR codes (qrcodegen), the exported PNG card, and the camera QR reader (quirc) (plain C, tested) |
 | `player.c` | The console owner's 3DS username (cfg service), which signs woven elements |
-| `share_ui.c` | Share elements screens: picking, the QR display, the camera and the import dialog |
+| `share_ui.c` | The Scrying Pool (sharing): picking, the QR display, the camera and the import dialog |
 | `visit.c` + generated `visitors_data.c` | Visitors: who comes and when, which requests are open, answers, storylines (plain C, tested) |
 | `visitor_ui.c` + generated `visitor_art.c` | The visitor on the workspace: walking, the speech bubble, picking up, falling, reactions |
 | `guestbook.c` | Guestbook: every visitor, how often they were helped, their storyline |
+| `map.c` | The Map: the places as buildings on a map, their lore and stats |
+| `places.c` | The places: names, lore, buildings' boxes on the map, when each opens (plain C, tested) |
+| `shack.c` | The Mystic's Shack: Play Coins into Aether, with the Mystic on the top screen |
+| `playcoin.c`, `playcoin_fs.c` | Play Coins: the `gamecoin.dat` layout and exchange limits (plain C, tested), and reading and spending them on the console |
 | `info.c`, `info_text.c` | Info page: tabs of topics on how the game works (the text is plain data, tested to fit) |
 | `tutorial.c`, `tutorial_ui.c` | First-game tutorial: which tip is due (plain C, tested) and the notes and dialogs |
 | `palpage.c` | Palette page: all discovered elements, sort, search, picking an element up to drag on the workspace |

@@ -6,6 +6,8 @@
 #include <string.h>
 
 #include "info_text.h"
+#include "layout.h"
+#include "places.h"
 #include "pxfont_glyphs.h"
 #include "tutorial.h"
 
@@ -163,6 +165,8 @@ static void test_tutorial_order(void)
     CHECK(show_and_close(&t, &f) == TIP_HINT, "hint");
     f.discoveries = TUTORIAL_MENU_COUNT;
     CHECK(show_and_close(&t, &f) == TIP_MENU, "menu");
+    f.places = 2;  // ten discoveries also open the Mystic's Shack
+    CHECK(show_and_close(&t, &f) == TIP_MAP, "the map tip when a second place opens");
     f.visitor_here = true;
     f.weave_offer = true;
     CHECK(show_and_close(&t, &f) == TIP_WEAVE, "a waiting weave prompt goes first");
@@ -204,10 +208,30 @@ static void test_tutorial_new_game_quick_player(void)
     CHECK(!tutorial_seen(&t, TIP_DISCOVERY), "nothing else marked");
 }
 
+static void test_places_fit(void)
+{
+    for (int p = 0; p < PLACE_COUNT; p++) {
+        const PlaceInfo* pi = &g_places[p];
+        int widest;
+        CHECK(all_in_font(pi->name) && all_in_font(pi->desc) && all_in_font(pi->quote) && all_in_font(pi->unlock),
+              "%s: character not in the font", pi->name);
+        CHECK(wrap_lines(pi->desc, PLACE_TEXT_W, &widest) <= PLACE_DESC_LINES, "%s: description too long", pi->name);
+        CHECK(wrap_lines(pi->unlock, PLACE_TEXT_W, &widest) <= PLACE_DESC_LINES, "%s: unlock text too long", pi->name);
+        CHECK(wrap_lines(pi->quote, PLACE_TEXT_W, &widest) <= PLACE_QUOTE_LINES, "%s: quote too long", pi->name);
+        // the name at 16 px (1x) beside "You are here" / the padlock; on the map, its label (the
+        // name plus 5 px each side, centred on name_x) stays on the screen
+        int w = width_n(pi->name, pi->name + strlen(pi->name));
+        CHECK(w <= PLACE_TEXT_W - 100, "%s: name too wide", pi->name);
+        CHECK(pi->name_x - (w + 10) / 2 >= 2 && pi->name_x + (w + 10) / 2 <= BOTTOM_W - 2,
+              "%s: map label (%d px) off the screen", pi->name, w + 10);
+    }
+}
+
 int main(void)
 {
     test_info_fits();
     test_tips_fit();
+    test_places_fit();
     test_tutorial_order();
     test_tutorial_hint_by_fizzles();
     test_tutorial_new_game_quick_player();

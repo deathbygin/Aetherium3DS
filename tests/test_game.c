@@ -3,6 +3,9 @@
 #include <string.h>
 
 #include "game.h"
+#include "layout.h"
+#include "places.h"
+#include "playcoin.h"
 #include "workspace.h"
 
 static int s_failures = 0;
@@ -108,13 +111,13 @@ static void test_clean_text(void)
     CHECK(strcmp(out, "Blue Fire") == 0, "trim and collapse: '%s'", out);
     game_clean_text(out, ELEMENT_NAME_MAX, "a|b\tc\x01\xc3\xa9");
     CHECK(strcmp(out, "ab c\xc3\xa9") == 0, "drops | and controls, keeps accents: '%s'", out);
-    // Crème Brûlée, a CJK character (3 bytes), an emoji (4), a stray continuation byte, a C1 control
+    // CrÃ¨me BrÃ»lÃ©e, a CJK character (3 bytes), an emoji (4), a stray continuation byte, a C1 control
     game_clean_text(out, ELEMENT_NAME_MAX, "Cr\xc3\xa8me\xe6\x97\xa5 Br\xc3\xbbl\xc3\xa9" "e\xf0\x9f\x98\x80\x80\xc2\x85!");
     CHECK(strcmp(out, "Cr\xc3\xa8me Br\xc3\xbbl\xc3\xa9" "e!") == 0, "keeps Latin accents only: '%s'", out);
     game_clean_text(out, 5, "\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9");
     CHECK(strcmp(out, "\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9") == 0 && strlen(out) == 10,
           "limit counts characters, not bytes: '%s'", out);
-    game_clean_text(out, ELEMENT_NAME_MAX, "\xc5\x93uvre \xc5\xbf\xc6\x80");  // œuvre, ſ (U+017F), ƀ (U+0180)
+    game_clean_text(out, ELEMENT_NAME_MAX, "\xc5\x93uvre \xc5\xbf\xc6\x80");  // Å“uvre, Å¿ (U+017F), Æ€ (U+0180)
     CHECK(strcmp(out, "\xc5\x93uvre \xc5\xbf") == 0, "U+017F is the last kept: '%s'", out);
     game_clean_text(out, 5, "abcdefgh");
     CHECK(strcmp(out, "abcde") == 0, "length limit: '%s'", out);
@@ -130,7 +133,7 @@ static void test_player_name(void)
     const uint16_t matt[] = { 'M', 'a', 't', 't', 0, 'x' };
     game_name_from_utf16(out, matt, 6);
     CHECK(strcmp(out, "Matt") == 0, "plain: '%s'", out);
-    const uint16_t accent[] = { 'Z', 'o', 0x00EB, 0 };  // Zoë
+    const uint16_t accent[] = { 'Z', 'o', 0x00EB, 0 };  // ZoÃ«
     game_name_from_utf16(out, accent, 4);
     CHECK(strcmp(out, "Zo\xc3\xab") == 0, "accented letter kept: '%s'", out);
     const uint16_t accents[] = { 0x00C9, 0x00E9, 0x00E9, 0x00E9, 0x00E9, 0x00E9, 0x00E9, 0x00E9, 0x00E9, 0x00E9 };
@@ -309,6 +312,89 @@ static void test_workspace_anim(void)
     CHECK(ws.items[i].shake == 0 && ws.items[i].pop == 0, "animations finish");
 }
 
+// Play Coins: the gamecoin.dat layout and how many can be exchanged.
+static void test_playcoins(void)
+{
+    uint8_t buf[PLAYCOIN_FILE_SIZE];
+    for (int i = 0; i < PLAYCOIN_FILE_SIZE; i++)
+        buf[i] = (uint8_t)(0xA0 + i);
+    buf[4] = 0x2C;  // 300
+    buf[5] = 0x01;
+    CHECK(playcoin_parse(buf, sizeof(buf)) == 300, "300 coins");
+    CHECK(playcoin_parse(buf, PLAYCOIN_FILE_SIZE - 1) == -1, "short file");
+    CHECK(playcoin_parse(NULL, 0) == -1, "no file");
+    playcoin_store(buf, 37);
+    CHECK(playcoin_parse(buf, sizeof(buf)) == 37, "stored 37");
+    CHECK(buf[4] == 37 && buf[5] == 0, "little-endian");
+    bool others = true;
+    for (int i = 0; i < PLAYCOIN_FILE_SIZE; i++)
+        if (i != 4 && i != 5 && buf[i] != (uint8_t)(0xA0 + i))
+            others = false;
+    CHECK(others, "other bytes untouched");
+    playcoin_store(buf, 999);
+    CHECK(playcoin_parse(buf, sizeof(buf)) == PLAYCOIN_MAX, "store caps at 300");
+    playcoin_store(buf, -4);
+    CHECK(playcoin_parse(buf, sizeof(buf)) == 0, "store floors at 0");
+    buf[4] = 0xFF;
+    buf[5] = 0xFF;
+    CHECK(playcoin_parse(buf, sizeof(buf)) == PLAYCOIN_MAX, "an odd count reads as 300");
+
+    CHECK(playcoin_exchangeable(10, 0) == 10, "all coins");
+    CHECK(playcoin_exchangeable(0, 0) == 0 && playcoin_exchangeable(-3, 0) == 0, "no coins");
+    CHECK(playcoin_exchangeable(300, AETHER_MAX) == 0, "purse full");
+    CHECK(playcoin_exchangeable(300, AETHER_MAX - 12) == 2, "room for 2 (12 / 5)");
+    CHECK(playcoin_exchangeable(300, AETHER_MAX - 1500) == 300, "room for all");
+
+    GameState g;
+    game_new(&g);
+    g.aether = 40;
+    int n = playcoin_exchangeable(7, g.aether);
+    game_add_aether(&g, n * PLAYCOIN_AETHER);
+    CHECK(g.aether == 75, "7 coins make 35 Aether (got %d)", g.aether);
+}
+
+// Places on the Map: when each opens, and which building a tap lands on.
+static void test_places(void)
+{
+    GameState g;
+    game_new(&g);
+    CHECK(place_unlocked(&g, PLACE_AETHERIUM), "home is always open");
+    CHECK(!place_unlocked(&g, PLACE_SHACK) && !place_unlocked(&g, PLACE_POOL), "a new game: only home");
+    CHECK(places_unlocked(&g) == 1, "1 place");
+    int have, need;
+    place_progress(&g, PLACE_SHACK, &have, &need);
+    CHECK(have == g.count && need == PLACE_SHACK_DISCOVERIES, "progress %d / %d", have, need);
+
+    g.count = PLACE_SHACK_DISCOVERIES - 1;
+    CHECK(!place_unlocked(&g, PLACE_SHACK), "one short");
+    g.count = PLACE_SHACK_DISCOVERIES;
+    CHECK(place_unlocked(&g, PLACE_SHACK) && !place_unlocked(&g, PLACE_POOL), "the Shack opens first");
+    g.woven_count = 1;
+    CHECK(place_unlocked(&g, PLACE_POOL), "a woven element opens the Pool");
+    g.woven_count = 0;
+    g.count = PLACE_POOL_DISCOVERIES;
+    CHECK(place_unlocked(&g, PLACE_POOL), "so do enough discoveries");
+    CHECK(places_unlocked(&g) == PLACE_COUNT, "all open");
+    place_progress(&g, PLACE_POOL, &have, &need);
+    CHECK(have == need, "progress caps at the goal");
+    CHECK(!place_unlocked(&g, PLACE_NONE) && !place_unlocked(&g, PLACE_COUNT), "no such place");
+
+    for (int p = 0; p < PLACE_COUNT; p++) {
+        const PlaceInfo* pi = &g_places[p];
+        CHECK(pi->name && pi->desc && pi->quote && pi->unlock, "place %d has its text", p);
+        CHECK(place_at(pi->x + pi->w / 2, pi->y + pi->h / 2) == p, "%s: its building", pi->name);
+        CHECK(place_at(pi->name_x, pi->name_y) == p, "%s: its name", pi->name);
+        CHECK(pi->x >= 0 && pi->y >= 0 && pi->x + pi->w <= BOTTOM_W && pi->name_y + 7 <= SCREEN_H,
+              "%s: on screen", pi->name);
+        for (int q = p + 1; q < PLACE_COUNT; q++) {
+            const PlaceInfo* o = &g_places[q];
+            CHECK(pi->x + pi->w <= o->x || o->x + o->w <= pi->x || pi->y + pi->h <= o->y || o->y + o->h <= pi->y,
+                  "%s and %s overlap", pi->name, o->name);
+        }
+    }
+    CHECK(place_at(5, 5) == PLACE_NONE && place_at(BOTTOM_W / 2, 222) == PLACE_NONE, "open land and Close: no place");
+}
+
 int main(void)
 {
     test_new_game();
@@ -323,6 +409,8 @@ int main(void)
     test_workspace_clamp_and_hit();
     test_workspace_spawn();
     test_workspace_anim();
+    test_playcoins();
+    test_places();
     printf("%s: %d checks, %d failed (game + workspace)\n", s_failures ? "FAILED" : "OK", s_checks, s_failures);
     return s_failures ? 1 : 0;
 }
