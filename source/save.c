@@ -89,11 +89,13 @@ size_t save_serialize(const SaveData* d, char* buf, size_t cap)
     }
 
     const HintState* h = &d->hints;
-    if (!appendf(buf, cap, &n, "\nhints=%d,%d,%d\n", h->banked, h->disc_progress, (int)h->time_progress))
+    if (!appendf(buf, cap, &n, "\nhints=%d\n", h->banked))
         return 0;
     if (h->target != ELEMENT_NONE && !appendf(buf, cap, &n, "hint=%s,%d\n", g_elements[h->target].id, h->level))
         return 0;
 
+    if (!appendf(buf, cap, &n, "tutorial=%lx\n", (unsigned long)d->tutorial.seen))
+        return 0;
     if (!appendf(buf, cap, &n, "aether=%d\n", d->game.aether))
         return 0;
     const VisitState* v = &d->visit;
@@ -161,7 +163,7 @@ static int find_category(const char* id)
     return -1;
 }
 
-static char s_owner[WOVEN_BY_MAX + 1];
+static char s_owner[TEXT_BUF(WOVEN_BY_MAX)];
 
 void save_set_owner(const char* name)
 {
@@ -268,19 +270,14 @@ static void parse_recipes(char* list, GameState* g)
     }
 }
 
+// "hints=N". hints_validate clamps N after loading.
 static void parse_hints(char* value, HintState* h)
 {
     char* end;
     long banked = strtol(value, &end, 10);
-    if (*end != ',')
+    if (end == value || *end != '\0')
         return;
-    long disc = strtol(end + 1, &end, 10);
-    if (*end != ',')
-        return;
-    long secs = strtol(end + 1, &end, 10);
-    h->banked = (int)banked;
-    h->disc_progress = (int)disc;
-    h->time_progress = (float)secs;
+    h->banked = banked < -1000 ? -1000 : banked > 1000 ? 1000 : (int)banked;
 }
 
 static void parse_hint_target(char* value, HintState* h)
@@ -383,6 +380,7 @@ static void reset_data(SaveData* d)
     settings_default(&d->settings);
     palette_default(&d->palette, &d->game);
     visit_new(&d->visit);
+    tutorial_new(&d->tutorial);
 }
 
 bool save_parse(const char* text, size_t len, SaveData* out)
@@ -452,6 +450,8 @@ bool save_parse(const char* text, size_t len, SaveData* out)
                 parse_hints(value, &out->hints);
             else if (strcmp(key, "hint") == 0)
                 parse_hint_target(value, &out->hints);
+            else if (strcmp(key, "tutorial") == 0)
+                out->tutorial.seen = (uint32_t)strtoul(value, NULL, 16);
             else if (strcmp(key, "woven") == 0) {
                 if (woven_lines < WOVEN_MAX)
                     woven[woven_lines++] = value;
@@ -558,7 +558,7 @@ bool save_write_file(const char* path, const SaveData* d)
 
     size_t cap = (size_t)ELEMENT_COUNT * (MAX_TOKEN + 1) + (size_t)RECIPE_COUNT * (2 * MAX_TOKEN + 2) +
                  (size_t)WS_MAX_ITEMS * (MAX_TOKEN + 24) +
-                 (size_t)WOVEN_MAX * (2 * MAX_TOKEN + ELEMENT_NAME_MAX + ELEMENT_DESC_MAX + 40) + 512;
+                 (size_t)WOVEN_MAX * (2 * MAX_TOKEN + TEXT_BUF(ELEMENT_NAME_MAX) + TEXT_BUF(ELEMENT_DESC_MAX) + 2 * WOVEN_BY_MAX + 40) + 512;
     char* buf = malloc(cap);
     if (!buf)
         return false;

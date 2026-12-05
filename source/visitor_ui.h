@@ -12,7 +12,7 @@ typedef enum {
     VISITOR_EV_NONE,
     VISITOR_EV_ARRIVED,    // someone came (the visit state changed: save it)
     VISITOR_EV_HELPED,     // a right answer: Aether earned (visitor_ui_last_aether)
-    VISITOR_EV_HELPED_BEST,  // their favourite: Aether, and main adds a hint if there's room
+    VISITOR_EV_HELPED_BEST,  // their favourite: twice the Aether (visitor_ui_last_aether)
     VISITOR_EV_DISMISSED,  // sent away
 } VisitorEvent;
 
@@ -38,6 +38,8 @@ const char* visitor_ui_name(void);
 
 // An element dragged over (px, py): would they take it?
 bool visitor_ui_takes(float px, float py);
+// True if they'd accept `e` (a right answer).
+bool visitor_ui_would_take(ElementId e);
 // Gives them `e`. VISIT_WRONG: they shake their head and it goes back.
 VisitAnswer visitor_ui_give(ElementId e);
 

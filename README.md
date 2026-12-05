@@ -90,6 +90,20 @@ switch.
 
 The game opens on a title screen; tap or press A to continue, START to quit.
 
+## Testing on a real 3DS
+
+[ctr-hwtest](https://codeberg.org/NattensMadrigal/ctr-hwtest) (AGPL) drives a test build on a console over Wi-Fi:
+installing, scripted button and touch input, screenshots, status and crash reports. `hwtest.json` describes this
+project; its `build` runs `make HWTEST=1 HWLINK=<ctr-hwtest checkout>`, which makes `Aetherium3DS-hwtest.3dsx` in
+`build-hwtest/`. A release never contains any of it: `source/hwtest_glue.c` is empty without `HWTEST`, and the
+`HWT(...)` hooks in `main.c` are nothing. A test build:
+
+- keeps its save under `sdmc:/3ds/hwtest/aetherium/`, apart from the player's;
+- reports `scene`, `discovered`, `aether` and `woven` in its status;
+- takes scripted input through wrapped `hidScanInput`, `hidKeys*` and `hidTouchRead` calls.
+
+Test builds embed ctr-hwtest's private `token.local`: never share them.
+
 ## Release
 
 1. Bump `APP_VERSION` in the `Makefile` (it is shown on the title screen and stored in the CIA).
@@ -116,7 +130,7 @@ versions so that a new CIA installs over the old one.
 | Touch: drag onto the visitor | Give it to them |
 | Touch: tap the visitor | They say their request again |
 | Touch: drag the visitor | Pick them up: drop them on Clear to send them away; anywhere else they fall and walk back |
-| START | Menu: Resume, Guestbook, Share elements, Music and Sounds volume (Left/Right or tap either half), Weave prompt, Visitors, Start over, Save & quit |
+| START | Menu: Resume, Info, Guestbook, Share elements, Music and Sounds volume (Left/Right or tap either half), Weave prompt, Visitors, Start over, Save & quit |
 
 The top screen shows the last element you touched; a new discovery stays there until you touch a different element.
 The toolbar at the bottom has 5 element slots and the Palette button. New discoveries fill empty slots.
@@ -133,8 +147,18 @@ The **Palette page** lists every discovered element:
 | Tap the search box, or SELECT | Search by name (tap × to clear) |
 | Tap Close or Palette, or B / R / START | Back to the workspace |
 
-**Aether** (the gem on the header ribbon) is earned by combining: 10 for a new discovery, 1 for an element
-you already know.
+**Aether** (the gem on the header ribbon) is the game's money; [ECONOMY.md](ECONOMY.md) has the full rules.
+Every element has a price, shown on a small tag in the toolbar and on the Palette page (Fire, Water, Earth
+and Air are free). It is paid when the element lands on the workspace from the toolbar or the page; dropping
+it on a slot or on Clear is free. A new discovery pays back its full price, remaking a known element pays
+nothing, and a failed combination costs 2. A new game starts with 3 free hints; after that each costs 100.
+
+**Info and the tutorial.** START → Info explains the whole game in six tabs (Basics, Palette, Aether, Hints,
+Visitors, Weaving) of short topics: L/R or tap a tab, Up/Down or tap a topic. A new game opens with a short
+tutorial: tips that introduce each part of the game the first time it shows up (placing and combining, the
+first discovery and Aether, a failed combination, hints, the Palette, Clear, the menu, the first visitor
+and the first weave). Placing and combining are notes you follow; the rest are dialogs closed with Got it
+(A). Each tip shows once; the save remembers which (`tutorial=` line).
 
 **Weaving.** When two elements make nothing and you have 100 Aether, the game offers to weave something new
 from them (turn this off with START → Weave prompt). Name it and describe it (the 3DS keyboard opens when you
@@ -155,14 +179,15 @@ Palette page. That pair makes it from then on, and it can be woven with other el
 before Weave! spends nothing. Woven elements earn no Aether and don't count toward "x / 500". Up to 200.
 Each woven element is signed with the console's 3DS username (System Settings → Other Settings → Profile;
 in Azahar, the emulator's profile name), shown as "Woven by <name>" on its card. Characters the game's font
-doesn't have show as "?".
+doesn't have show as "?": it has plain English letters and the common accented letters (À–ÿ, ß, Æ, Ø, Œ,
+¡, ¿). Names, descriptions and creators keep Latin accented letters (U+00A1–U+017F) and drop anything else.
 
 **Visitors.** Once you have made 15 discoveries, small hooded visitors start walking in from the bottom right
 of the workspace, one at a time, and stand on the toolbar's edge. Each asks for something in a speech bubble
 (tap them to hear it again). Most come because you discovered their job (the Farmer after Farmer, the Sailor
 after Sailor; the Wanderer comes from the start). A request has several right answers and one they like best,
 and is always one you can answer with something you have or can make next. Drag an element onto them: a right
-answer earns 10 Aether, their favourite 20 Aether and a hint. A wrong one costs nothing; they just shake their
+answer pays 1.2 times its cost, their favourite twice its cost. A wrong one costs nothing; they just shake their
 head. Some visitors have a storyline, a few requests in a row that tell a small story. Send a visitor away by
 dropping them on Clear. The more you play, the sooner the next one comes. START → Guestbook shows everyone you
 have met, how often you helped them and how far their story has got. START → Visitors turns them off.
@@ -193,7 +218,7 @@ Progress is saved automatically to `sdmc:/3ds/Aetherium3DS/save.dat` (woven elem
 | `workspace.c` | Items on the workspace: add, remove, hit-test, spawn spots (plain C, tested) |
 | `elements.c` + generated `elements_*` | Element database and recipe lookup (plain C, tested) |
 | `save.c` | Save file format, CRC, atomic writes, corruption recovery (plain C, tested) |
-| `hints.c` | Hint earning, targets and levels (plain C, tested) |
+| `hints.c` | Hint bank, targets and levels (plain C, tested) |
 | `codex.c` | Palette page ordering and found-recipe queries (plain C, tested) |
 | `palette.c` | Toolbar slots and name search (plain C, tested) |
 | `wav.c` | WAV parser (plain C, tested) |
@@ -208,6 +233,8 @@ Progress is saved automatically to `sdmc:/3ds/Aetherium3DS/save.dat` (woven elem
 | `visit.c` + generated `visitors_data.c` | Visitors: who comes and when, which requests are open, answers, storylines (plain C, tested) |
 | `visitor_ui.c` + generated `visitor_art.c` | The visitor on the workspace: walking, the speech bubble, picking up, falling, reactions |
 | `guestbook.c` | Guestbook: every visitor, how often they were helped, their storyline |
+| `info.c`, `info_text.c` | Info page: tabs of topics on how the game works (the text is plain data, tested to fit) |
+| `tutorial.c`, `tutorial_ui.c` | First-game tutorial: which tip is due (plain C, tested) and the notes and dialogs |
 | `palpage.c` | Palette page: all discovered elements, sort, search, picking an element up to drag on the workspace |
 | `title.c` | Title screen: the script logo and the orbiting base elements |
 | `menu.c` | START menu with volume, weave prompt and visitors settings |
@@ -215,7 +242,7 @@ Progress is saved automatically to `sdmc:/3ds/Aetherium3DS/save.dat` (woven elem
 | `ui_top.c` | Top screen: progress, the card for the last touched element or new discovery, hints, messages |
 | `theme.h`, `ui.c` | Design tokens and the shared UI components (press and focus animations) |
 | `fx.c` | Particle bursts |
-| `gfx.c`, `layout.h` | Drawing helpers (rounded shapes, art sheet), pixel-font and system-font text, layout constants |
+| `gfx.c`, `layout.h` | Drawing helpers (rounded shapes, art sheet), pixel-font text (1x, 2x above size 16, 3x above 28; the system font only if the font sheet fails), layout constants |
 
 ## Layout
 

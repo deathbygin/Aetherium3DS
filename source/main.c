@@ -3,7 +3,7 @@
 // Top screen: progress, discoveries and hints (ui_top.c).
 // Bottom screen: workspace + tray, played by touch (play.c).
 // Palette page: both screens (palpage.c). START menu: menu.c. Share Elements: share_ui.c.
-// Guestbook: guestbook.c.
+// Guestbook: guestbook.c. Info page: info.c. First-game tutorial tips: tutorial.c, tutorial_ui.c.
 // Progress is saved to the SD card (save.c) on every new discovery or recipe,
 // when a hint is used, WS_SAVE_DELAY seconds after the workspace changes, and
 // when the app is suspended or closed. Settings changes are saved when the menu closes.
@@ -26,9 +26,13 @@
 #include "player.h"
 #include "share_ui.h"
 #include "guestbook.h"
+#include "hwtest_glue.h"
+#include "info.h"
 #include "sprite.h"
 #include "theme.h"
 #include "title.h"
+#include "tutorial.h"
+#include "tutorial_ui.h"
 #include "ui.h"
 #include "ui_top.h"
 #include "visit.h"
@@ -37,8 +41,13 @@
 
 #define FRAME_DT      (1.0f / 60.0f)
 #define WS_SAVE_DELAY 20.0f
+#ifdef HWTEST
+#define SAVE_PATH     HWT_SAVE_DIR "/save.dat"  // test builds keep their own save
+#else
 #define SAVE_PATH     "sdmc:/3ds/Aetherium3DS/save.dat"
+#endif
 #define FADE_TIME     0.35f
+#define VISITOR_TIP_DELAY 3.0f  // the visitor tip waits for them to walk in
 
 typedef enum { SCENE_TITLE, SCENE_GAME } Scene;
 
@@ -53,7 +62,7 @@ static SaveData s_save;          // scratch for loading/saving (too big for the 
 static int s_saved_count = -1;   // discoveries in the last successful save
 static int s_saved_recipes = -1; // found recipes in the last successful save
 static int s_saved_woven = -1;   // woven elements in the last successful save
-static int s_seen_count;         // discoveries already credited to the hint system
+static int s_seen_count;         // discoveries the hint system has seen
 static bool s_ws_dirty;
 static bool s_hints_dirty;
 static bool s_settings_dirty;
@@ -62,6 +71,12 @@ static bool s_save_warned;
 static aptHookCookie s_apt_hook;
 static bool s_had_save;
 static Scene s_scene = SCENE_TITLE;
+static TutorialState s_tut;
+static bool s_tut_dirty;
+static int s_fizzles;            // failed combinations since the game was started or loaded
+static float s_visitor_t = -1;   // seconds since a visitor arrived (for the tutorial), or -1
+static WeaveRequest s_weave_held; // a weave prompt waiting for its tutorial tip
+static bool s_weave_waiting;
 static float s_fade;        // 0 = clear .. 1 = black
 static int s_fade_dir;      // +1 fading out to the game, -1 fading in, 0 idle
 
@@ -73,6 +88,7 @@ static void save_now(void)
     s_save.settings = s_settings;
     s_save.palette = s_palette;
     s_save.visit = s_visit;
+    s_save.tutorial = s_tut;
     play_snapshot_workspace(&s_save.ws);
     if (save_write_file(SAVE_PATH, &s_save)) {
         s_saved_count = s_game.count;
@@ -83,6 +99,7 @@ static void save_now(void)
         s_settings_dirty = false;
         s_palette_dirty = false;
         s_visit_dirty = false;
+        s_tut_dirty = false;
         s_save_warned = false;
     } else if (!s_save_warned) {
         ui_top_toast("Could not save to the SD card.");
@@ -94,7 +111,7 @@ static void save_now(void)
 static bool progress_unsaved(void)
 {
     return s_game.count != s_saved_count || s_game.recipes_found != s_saved_recipes ||
-           s_game.woven_count != s_saved_woven || s_hints_dirty || s_visit_dirty ||
+           s_game.woven_count != s_saved_woven || s_hints_dirty || s_visit_dirty || s_tut_dirty ||
            (s_palette_dirty && !palpage_is_open()) ||
            (s_settings_dirty && !menu_is_open());
 }
@@ -111,6 +128,8 @@ static void on_apt_event(APT_HookType hook, void* param)
     (void)param;
     if (hook == APTHOOK_ONSUSPEND || hook == APTHOOK_ONSLEEP || hook == APTHOOK_ONEXIT)
         save_if_needed();
+    HWT(if (hook == APTHOOK_ONSUSPEND || hook == APTHOOK_ONSLEEP) hwtSuspend(true);)
+    HWT(if (hook == APTHOOK_ONRESTORE || hook == APTHOOK_ONWAKEUP) hwtSuspend(false);)
 }
 
 // --- Game lifecycle ---------------------------------------------------------------------
@@ -132,7 +151,11 @@ static void init_screens(const Workspace* ws)
     visitor_ui_init(&s_visit, &s_game);
     palpage_init(&s_game, &s_palette);
     ui_top_init(&s_game, &s_hints);
+    tutorial_ui_init(&s_tut);
     s_seen_count = s_game.count;
+    s_fizzles = 0;
+    s_visitor_t = -1;
+    s_weave_waiting = false;
 }
 
 static void start_game(void)
@@ -147,6 +170,8 @@ static void start_game(void)
         s_palette = s_save.palette;
         s_visit = s_save.visit;
         s_visit.rng = (u32)osGetTime() | 1;
+        s_tut = s_save.tutorial;
+        tutorial_loaded(&s_tut, s_game.count);
         init_screens(&s_save.ws);
         ui_top_show_latest(s_game.order[s_game.count - 1]);
         ui_top_toast("Welcome back! %d of %d elements discovered.", s_game.count, ELEMENT_COUNT);
@@ -160,6 +185,7 @@ static void start_game(void)
     palette_default(&s_palette, &s_game);
     s_visit.rng = (u32)osGetTime() | 1;
     visit_new(&s_visit);
+    tutorial_new(&s_tut);
     init_screens(NULL);
     s_saved_count = -1;  // write the first save straight away
     if (status == SAVE_CORRUPT)
@@ -172,6 +198,7 @@ static void new_game(void)
     hints_new(&s_hints);
     palette_default(&s_palette, &s_game);
     visit_new(&s_visit);
+    tutorial_new(&s_tut);
     init_screens(NULL);
     save_now();
     ui_top_toast("A fresh start. Good luck!");
@@ -180,6 +207,12 @@ static void new_game(void)
 // --- Hints -------------------------------------------------------------------------------
 static void use_hint(void)
 {
+    bool bought = false;
+    if (hints_for_sale(&s_hints, &s_game) && s_game.aether >= AETHER_HINT_COST) {
+        game_add_aether(&s_game, -AETHER_HINT_COST);
+        s_hints.banked++;
+        bought = true;
+    }
     HintResult r = hints_use(&s_hints, &s_game);
     ElementId a, b;
     switch (r) {
@@ -190,14 +223,15 @@ static void use_hint(void)
         if (hints_recipe(&s_hints, &s_game, &a, &b))
             ui_top_show_hint(s_hints.target, a, s_hints.level >= 2 ? b : ELEMENT_NONE);
         if (r == HINT_REPEAT && s_hints.level == 1)
-            ui_top_toast("No hints left to show the rest. More come with discoveries.");
+            ui_top_toast("To see the rest, buy a hint for %d Aether.", AETHER_HINT_COST);
+        if (bought)
+            ui_top_toast("Bought a hint for %d Aether.", AETHER_HINT_COST);
         if (r != HINT_REPEAT)
             s_hints_dirty = true;
         break;
     case HINT_EMPTY:
         audio_play(SFX_FIZZLE);
-        ui_top_toast("No hints left. You earn one every %d discoveries or %d minutes.",
-                     HINT_PER_DISCOVERIES, (int)(HINT_PLAY_SECONDS / 60));
+        ui_top_toast("No hints left. A hint costs %d Aether.", AETHER_HINT_COST);
         break;
     case HINT_ALL_FOUND:
         audio_play(SFX_FIZZLE);
@@ -206,19 +240,13 @@ static void use_hint(void)
     }
 }
 
-static void track_hint_progress(float dt)
+// After a discovery: drop the active hint if that was its target.
+static void track_discoveries(void)
 {
-    int earned = 0;
-    if (s_game.count != s_seen_count) {
-        earned += hints_on_discoveries(&s_hints, &s_game, s_game.count - s_seen_count);
-        s_seen_count = s_game.count;
-    }
-    earned += hints_update(&s_hints, dt);
-    if (earned > 0) {
-        audio_play(SFX_EARN);
-        ui_top_toast("You earned a hint! Press Y (or tap Hint) to use it.");
-        s_hints_dirty = true;
-    }
+    if (s_game.count == s_seen_count)
+        return;
+    s_seen_count = s_game.count;
+    hints_validate(&s_hints, &s_game);
 }
 
 // --- Weaving --------------------------------------------------------------------------------
@@ -226,10 +254,45 @@ static void track_hint_progress(float dt)
 static void offer_weave(void)
 {
     WeaveRequest r;
-    if (!play_take_weave_request(&r) || weave_is_open())
+    if (!play_take_weave_request(&r) || weave_is_open() || s_weave_waiting)
         return;
-    if (s_settings.weave_prompt && game_can_weave(&s_game, r.a, r.b))
-        weave_open(&s_game, &r);
+    if (!s_settings.weave_prompt || !game_can_weave(&s_game, r.a, r.b))
+        return;
+    if (!tutorial_seen(&s_tut, TIP_WEAVE)) {  // the tutorial explains weaving first
+        s_weave_held = r;
+        s_weave_waiting = true;
+        return;
+    }
+    weave_open(&s_game, &r);
+}
+
+// The weaving tip was read: open the prompt it was holding.
+static void release_weave(void)
+{
+    if (!s_weave_waiting || !tutorial_seen(&s_tut, TIP_WEAVE) || tutorial_ui_showing() != TIP_NONE)
+        return;
+    s_weave_waiting = false;
+    if (game_can_weave(&s_game, s_weave_held.a, s_weave_held.b))
+        weave_open(&s_game, &s_weave_held);
+}
+
+// The tutorial: what the game looks like now, and whether a dialog may open.
+static void update_tutorial(void)
+{
+    s_fizzles += play_take_fizzles();
+    if (s_visitor_t >= 0)
+        s_visitor_t += FRAME_DT;
+    TutorialFacts f = {
+        .discoveries = s_game.count,
+        .ws_items = play_ws_count(),
+        .fizzles = s_fizzles,
+        .visitor_here = s_visitor_t >= VISITOR_TIP_DELAY,
+        .weave_offer = s_weave_waiting,
+    };
+    bool covered = weave_is_open() || share_is_open() || guestbook_is_open() || info_is_open() ||
+                   menu_is_open() || palpage_is_open() || s_fade_dir != 0;
+    s_tut_dirty |= tutorial_ui_update(FRAME_DT, &f, covered, play_busy());
+    release_weave();
 }
 
 static void on_weave_event(WeaveEvent ev)
@@ -280,11 +343,8 @@ static void on_visitor_event(VisitorEvent ev)
     case VISITOR_EV_HELPED:
     case VISITOR_EV_HELPED_BEST: {
         int aether = visitor_ui_last_aether();
-        ui_top_on_visit(aether);
-        if (ev == VISITOR_EV_HELPED_BEST && s_hints.banked < HINT_MAX_BANK) {
-            s_hints.banked++;
-            s_hints_dirty = true;
-            ui_top_toast("Just what they wanted! +%d Aether and a hint.", aether);
+        if (ev == VISITOR_EV_HELPED_BEST) {
+            ui_top_toast("Just what they wanted! +%d Aether.", aether);
         } else {
             ui_top_toast("The %s thanks you! +%d Aether.", visitor_ui_name(), aether);
         }
@@ -292,6 +352,10 @@ static void on_visitor_event(VisitorEvent ev)
         break;
     }
     case VISITOR_EV_ARRIVED:
+        if (s_visitor_t < 0)
+            s_visitor_t = 0;
+        s_visit_dirty = true;
+        break;
     case VISITOR_EV_DISMISSED:
         s_visit_dirty = true;
         break;
@@ -301,6 +365,15 @@ static void on_visitor_event(VisitorEvent ev)
 }
 
 // --- Main ----------------------------------------------------------------------------------
+#ifdef HWTEST
+// What the PC sees in a test build's status
+static void hwtest_fields(char* out, size_t n)
+{
+    snprintf(out, n, "scene=%s\ndiscovered=%d\naether=%d\nwoven=%d\n", s_scene == SCENE_TITLE ? "title" : "game",
+             s_game.count, s_game.aether, s_game.woven_count);
+}
+#endif
+
 static int fatal(const char* msg)
 {
     consoleInit(GFX_TOP, NULL);
@@ -316,12 +389,14 @@ static int fatal(const char* msg)
 
 int main(void)
 {
+    HWT(hwtest_init(hwtest_fields);)
     romfsInit();
     gfxInitDefault();
     C3D_Init(C3D_DEFAULT_CMDBUF_SIZE);
     C2D_Init(8192);  // the themed screens draw many small shapes
     C2D_Prepare();
 
+    HWT(hwtStart();)
     C3D_RenderTarget* top = C2D_CreateScreenTarget(GFX_TOP, GFX_LEFT);
     C3D_RenderTarget* bottom = C2D_CreateScreenTarget(GFX_BOTTOM, GFX_LEFT);
 
@@ -341,6 +416,7 @@ int main(void)
 
         bool quit = false;
         while (!quit && aptMainLoop()) {
+            HWT(if (!hwtFrame()) break;)
             hidScanInput();
             u32 down = hidKeysDown(), held = hidKeysHeld(), up = hidKeysUp();
             bool paused = false;
@@ -358,7 +434,10 @@ int main(void)
                 }
                 title_update(FRAME_DT);
             } else {
-                if (weave_is_open()) {
+                if (tutorial_ui_blocking()) {
+                    paused = true;
+                    s_tut_dirty |= tutorial_ui_input(down);
+                } else if (weave_is_open()) {
                     paused = true;
                     on_weave_event(weave_input(down, held, up));
                 } else if (share_is_open()) {
@@ -367,6 +446,9 @@ int main(void)
                 } else if (guestbook_is_open()) {
                     paused = true;
                     guestbook_input(down, held, up);
+                } else if (info_is_open()) {
+                    paused = true;
+                    info_input(down);
                 } else if (menu_is_open()) {
                     paused = true;
                     switch (menu_input(down)) {
@@ -374,6 +456,7 @@ int main(void)
                     case MENU_QUIT:     quit = true; break;
                     case MENU_SHARE:    share_open(&s_game, SAVE_PATH); break;
                     case MENU_GUESTBOOK: guestbook_open(&s_visit, &s_game); break;
+                    case MENU_INFO:     info_open(); break;
                     case MENU_SETTINGS:
                         audio_set_volumes(s_settings.music_vol, s_settings.sfx_vol);
                         audio_play(SFX_CLICK);  // a sample of the new sound volume
@@ -386,11 +469,9 @@ int main(void)
                     switch (palpage_input(down, held, up, &added)) {
                     case PALPAGE_ADD: {  // A: put it on the workspace, stay on the page
                         char msg[64];
-                        if (play_place_element(added)) {
+                        if (play_place_element(added)) {  // else it has said why not
                             snprintf(msg, sizeof(msg), "Added %s to the workspace.", element_name(added));
                             palpage_message(msg);
-                        } else {
-                            palpage_message("The workspace is full.");
                         }
                         break;
                     }
@@ -433,7 +514,8 @@ int main(void)
                 play_update(FRAME_DT);
                 ui_top_update(FRAME_DT);
                 palpage_update(FRAME_DT);
-                track_hint_progress(paused ? 0 : FRAME_DT);
+                track_discoveries();
+                update_tutorial();
 
                 // Autosave
                 s_since_save += FRAME_DT;
@@ -458,6 +540,7 @@ int main(void)
             ui_update(FRAME_DT);
 
             C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
+            HWT(hwtShotPoint();)
             gfx_begin_frame();
 
             C2D_TargetClear(top, T_WOOD_DARK);
@@ -470,6 +553,8 @@ int main(void)
                 share_draw_top();
             else if (guestbook_is_open())
                 guestbook_draw_top();
+            else if (info_is_open())
+                info_draw_top();
             else if (palpage_is_open())
                 palpage_draw_top();
             else
@@ -485,6 +570,8 @@ int main(void)
                 share_draw_bottom();
             } else if (guestbook_is_open()) {
                 guestbook_draw_bottom();
+            } else if (info_is_open()) {
+                info_draw_bottom();
             } else {
                 if (palpage_is_open() && !weave_full_bottom())
                     palpage_draw_bottom();
@@ -492,13 +579,16 @@ int main(void)
                     play_draw();
                 weave_draw_bottom();
                 menu_draw();
+                tutorial_ui_draw();
             }
             if (s_fade > 0)
                 gfx_rect(0, 0, BOTTOM_W, SCREEN_H, veil);
 
             C3D_FrameEnd(0);
+            HWT(hwtFrameDone();)
         }
 
+        HWT(hwtLeaving();)
         share_close();  // stops the camera
         save_if_needed();
         aptUnhook(&s_apt_hook);
@@ -510,5 +600,6 @@ int main(void)
     C3D_Fini();
     gfxExit();
     romfsExit();
+    HWT(hwtExit();)
     return rc;
 }

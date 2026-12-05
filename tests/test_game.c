@@ -60,11 +60,16 @@ static void test_aether(void)
     ElementId r;
     CHECK(g.aether == 0, "new game starts with %d", g.aether);
     game_combine(&g, EL_FIRE, EL_FIRE, &r);
-    CHECK(g.aether == 0, "nothing for no result: %d", g.aether);
+    CHECK(g.aether == 0, "a fizzle with no Aether is free: %d", g.aether);
+    game_add_aether(&g, AETHER_FIZZLE + 1);
+    game_combine(&g, EL_FIRE, EL_FIRE, &r);
+    CHECK(g.aether == 1, "a fizzle costs %d: %d", AETHER_FIZZLE, g.aether);
+    game_combine(&g, EL_FIRE, EL_FIRE, &r);
+    CHECK(g.aether == 0, "a fizzle takes what's left: %d", g.aether);
     game_combine(&g, EL_WATER, EL_FIRE, &r);
-    CHECK(g.aether == AETHER_NEW, "new discovery: %d", g.aether);
+    CHECK(g.aether == g_elements[EL_STEAM].payback && g.aether == 4, "a discovery pays its price: %d", g.aether);
     game_combine(&g, EL_FIRE, EL_WATER, &r);
-    CHECK(g.aether == AETHER_NEW + AETHER_KNOWN, "known result: %d", g.aether);
+    CHECK(g.aether == 4, "remaking a known element pays nothing: %d", g.aether);
     game_add_aether(&g, -AETHER_WEAVE_COST);
     CHECK(g.aether == 0, "spending stops at 0: %d", g.aether);
     game_add_aether(&g, AETHER_MAX);
@@ -74,13 +79,41 @@ static void test_aether(void)
     CHECK(g.aether == 0, "cleared");
 }
 
+static void test_costs(void)
+{
+    GameState g;
+    game_new(&g);
+    CHECK(game_element_cost(&g, EL_FIRE) == 0 && game_element_cost(&g, EL_AIR) == 0, "base elements are free");
+    CHECK(game_element_cost(&g, EL_STEAM) == 4, "steam: 2 base elements, 2 each: %d", game_element_cost(&g, EL_STEAM));
+    CHECK(game_element_cost(&g, EL_WOOD) == 16, "wood is set by hand (data/costs.csv)");
+    CHECK(g_elements[EL_WOOD].payback > 16, "its discovery pays back its dearer ingredients");
+    for (int e = 0; e < ELEMENT_COUNT; e++) {
+        const ElementInfo* in = &g_elements[e];
+        bool base = in->flags & ELEMENT_BASE;
+        CHECK(base ? in->cost == 0 && in->payback == 0 : in->cost > 0 && in->payback >= in->cost,
+              "%s: cost %d, payback %d", in->id, in->cost, in->payback);
+    }
+    CHECK(game_can_afford(&g, EL_FIRE) && game_buy(&g, EL_FIRE) && g.aether == 0, "free with no Aether");
+    CHECK(!game_can_afford(&g, EL_STEAM) && !game_buy(&g, EL_STEAM) && g.aether == 0, "can't buy steam with 0");
+    game_add_aether(&g, 5);
+    CHECK(game_buy(&g, EL_STEAM) && g.aether == 1, "bought steam: %d left", g.aether);
+}
+
 static void test_clean_text(void)
 {
     char out[ELEMENT_DESC_MAX + 1];
     game_clean_text(out, ELEMENT_NAME_MAX, "  Blue   Fire  ");
     CHECK(strcmp(out, "Blue Fire") == 0, "trim and collapse: '%s'", out);
     game_clean_text(out, ELEMENT_NAME_MAX, "a|b\tc\x01\xc3\xa9");
-    CHECK(strcmp(out, "ab c") == 0, "drops | and non-ASCII: '%s'", out);
+    CHECK(strcmp(out, "ab c\xc3\xa9") == 0, "drops | and controls, keeps accents: '%s'", out);
+    // Crème Brûlée, a CJK character (3 bytes), an emoji (4), a stray continuation byte, a C1 control
+    game_clean_text(out, ELEMENT_NAME_MAX, "Cr\xc3\xa8me\xe6\x97\xa5 Br\xc3\xbbl\xc3\xa9" "e\xf0\x9f\x98\x80\x80\xc2\x85!");
+    CHECK(strcmp(out, "Cr\xc3\xa8me Br\xc3\xbbl\xc3\xa9" "e!") == 0, "keeps Latin accents only: '%s'", out);
+    game_clean_text(out, 5, "\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9");
+    CHECK(strcmp(out, "\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9\xc3\xa9") == 0 && strlen(out) == 10,
+          "limit counts characters, not bytes: '%s'", out);
+    game_clean_text(out, ELEMENT_NAME_MAX, "\xc5\x93uvre \xc5\xbf\xc6\x80");  // œuvre, ſ (U+017F), ƀ (U+0180)
+    CHECK(strcmp(out, "\xc5\x93uvre \xc5\xbf") == 0, "U+017F is the last kept: '%s'", out);
     game_clean_text(out, 5, "abcdefgh");
     CHECK(strcmp(out, "abcde") == 0, "length limit: '%s'", out);
     game_clean_text(out, 5, "abcd efgh");
@@ -91,13 +124,17 @@ static void test_clean_text(void)
 
 static void test_player_name(void)
 {
-    char out[WOVEN_BY_MAX + 1];
+    char out[TEXT_BUF(WOVEN_BY_MAX)];
     const uint16_t matt[] = { 'M', 'a', 't', 't', 0, 'x' };
     game_name_from_utf16(out, matt, 6);
     CHECK(strcmp(out, "Matt") == 0, "plain: '%s'", out);
     const uint16_t accent[] = { 'Z', 'o', 0x00EB, 0 };  // Zoë
     game_name_from_utf16(out, accent, 4);
-    CHECK(strcmp(out, "Zo?") == 0, "no glyph: '%s'", out);
+    CHECK(strcmp(out, "Zo\xc3\xab") == 0, "accented letter kept: '%s'", out);
+    const uint16_t accents[] = { 0x00C9, 0x00E9, 0x00E9, 0x00E9, 0x00E9, 0x00E9, 0x00E9, 0x00E9, 0x00E9, 0x00E9 };
+    game_name_from_utf16(out, accents, 10);  // ten accented letters, twenty bytes
+    CHECK(strlen(out) == 20 && (unsigned char)out[0] == 0xC3 && (unsigned char)out[1] == 0x89,
+          "ten accented letters fit: '%s'", out);
     const uint16_t kana[] = { 0x30DE, 0x30C3, 0x30C8, 0 };
     game_name_from_utf16(out, kana, 4);
     CHECK(strcmp(out, "Unknown") == 0, "nothing usable: '%s'", out);
@@ -162,12 +199,16 @@ static void test_weave(void)
     int aether = g.aether;
     CHECK(game_combine(&g, EL_FIRE, EL_FIRE, &r) == COMBINE_WOVEN && r == w, "combine makes the woven element");
     CHECK(g.aether == aether, "no Aether for woven results");
+    CHECK(game_element_cost(&g, w) == AETHER_WOVEN_EXTRA, "woven from two free elements: %d",
+          game_element_cost(&g, w));
     CHECK(game_woven_for(&g, EL_FIRE, EL_FIRE) == w, "lookup");
 
     // a woven element is an ingredient like any other
     CHECK(game_can_weave(&g, w, EL_WATER), "can weave from a woven element");
     ElementId w2 = game_weave(&g, EL_WATER, w, "Blaze Brook", "Bubbles.", 2);
     CHECK(w2 == woven_id(1) && game_combine(&g, w, EL_WATER, &r) == COMBINE_WOVEN && r == w2, "second weave");
+    CHECK(game_element_cost(&g, w2) == 2 * AETHER_WOVEN_EXTRA, "woven from a woven one: %d",
+          game_element_cost(&g, w2));
     CHECK(g.aether == 0 && !game_can_weave(&g, EL_EARTH, EL_EARTH), "out of Aether");
 
     // found order: woven elements sit where they were made
@@ -271,6 +312,7 @@ int main(void)
     test_new_game();
     test_combine();
     test_aether();
+    test_costs();
     test_clean_text();
     test_weave();
     test_player_name();

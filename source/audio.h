@@ -13,7 +13,7 @@ typedef enum {
     SFX_FIZZLE,    // no reaction
     SFX_REMOVE,    // removed from the workspace / cleared
     SFX_HINT,      // used a hint
-    SFX_EARN,      // earned a hint
+    SFX_EARN,      // a reward chime (an element received by Share)
     SFX_COUNT
 } Sfx;
 

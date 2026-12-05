@@ -9,7 +9,7 @@
 #define CFG_BLK_USERNAME 0x000A0000  // 0x1C bytes: the name in UTF-16, then padding
 #define USERNAME_UNITS   (0x1C / 2)
 
-static char s_name[WOVEN_BY_MAX + 1] = "Unknown";
+static char s_name[TEXT_BUF(WOVEN_BY_MAX)] = "Unknown";
 
 void player_init(void)
 {

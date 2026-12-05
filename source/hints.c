@@ -3,8 +3,6 @@
 void hints_new(HintState* h)
 {
     h->banked = HINT_START;
-    h->disc_progress = 0;
-    h->time_progress = 0;
     h->target = ELEMENT_NONE;
     h->level = 0;
 }
@@ -41,8 +39,6 @@ void hints_validate(HintState* h, const GameState* g)
 {
     if (h->banked < 0) h->banked = 0;
     if (h->banked > HINT_MAX_BANK) h->banked = HINT_MAX_BANK;
-    if (h->disc_progress < 0 || h->disc_progress >= HINT_PER_DISCOVERIES) h->disc_progress = 0;
-    if (!(h->time_progress >= 0 && h->time_progress < HINT_PLAY_SECONDS)) h->time_progress = 0;
     if (h->target != ELEMENT_NONE &&
         (!element_valid(h->target) || game_has(g, h->target) || recipe_ready_for(g, h->target) < 0)) {
         h->target = ELEMENT_NONE;
@@ -51,41 +47,6 @@ void hints_validate(HintState* h, const GameState* g)
         h->level = 0;
     else if (h->level < 1 || h->level > 2)
         h->level = 1;
-}
-
-static int earn(HintState* h, int n)
-{
-    int before = h->banked;
-    h->banked += n;
-    if (h->banked > HINT_MAX_BANK)
-        h->banked = HINT_MAX_BANK;
-    return h->banked - before;
-}
-
-int hints_on_discoveries(HintState* h, const GameState* g, int n)
-{
-    int earned = 0;
-    for (int i = 0; i < n; i++) {
-        if (++h->disc_progress >= HINT_PER_DISCOVERIES) {
-            h->disc_progress = 0;
-            earned += earn(h, 1);
-        }
-    }
-    hints_validate(h, g);
-    return earned;
-}
-
-int hints_update(HintState* h, float dt)
-{
-    if (h->banked >= HINT_MAX_BANK) {  // full: time does not count towards more
-        h->time_progress = 0;
-        return 0;
-    }
-    h->time_progress += dt;
-    if (h->time_progress < HINT_PLAY_SECONDS)
-        return 0;
-    h->time_progress -= HINT_PLAY_SECONDS;
-    return earn(h, 1);
 }
 
 HintResult hints_use(HintState* h, const GameState* g)
@@ -108,4 +69,13 @@ HintResult hints_use(HintState* h, const GameState* g)
     h->target = t;
     h->level = 1;
     return HINT_NEW;
+}
+
+bool hints_for_sale(const HintState* h, const GameState* g)
+{
+    if (h->banked > 0)
+        return false;
+    if (h->target != ELEMENT_NONE)
+        return h->level < 2;
+    return hints_pick_target(g) != ELEMENT_NONE;
 }

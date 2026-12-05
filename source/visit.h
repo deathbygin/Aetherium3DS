@@ -20,8 +20,12 @@
 #define VISIT_COMBO_SECONDS   12.0f   // each combination brings the next one this much sooner
 #define VISIT_DISMISS_EXTRA   60.0f   // sending one away makes the next take longer
 #define VISIT_RETRY           30.0f   // nobody has anything to ask yet: look again after this
-#define VISIT_AETHER          10      // a right answer
-#define VISIT_AETHER_BEST     20      // their favourite answer (also a hint, if there's room)
+// What they pay, from what the element costs (see ECONOMY.md): a right answer pays 1.2 times
+// its cost, their favourite twice; never less than the minimum.
+#define VISIT_PAY_TENTHS      12
+#define VISIT_PAY_BEST_TENTHS 20
+#define VISIT_PAY_MIN         5
+#define VISIT_PAY_BEST_MIN    10
 #define VISIT_CHAIN_PERCENT   50      // chance a visitor with a storyline asks its next step
 #define VISIT_RECENT          6       // requests remembered, so they don't repeat soon
 
@@ -59,6 +63,8 @@ int visit_choose(VisitState* v, const GameState* g);
 
 // True if `e` answers request `r`.
 bool visit_accepts(const GameState* g, int r, ElementId e);
+// What the current visitor would pay for `e`: 0 if it's not an answer.
+int visit_payment(const VisitState* v, const GameState* g, ElementId e);
 // Gives `e` to the current visitor. A right answer earns Aether (into *aether), counts as
 // help, moves their storyline on and sends them away (the clock restarts).
 VisitAnswer visit_answer(VisitState* v, GameState* g, ElementId e, int* aether);

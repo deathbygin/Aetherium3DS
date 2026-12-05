@@ -28,9 +28,9 @@
 typedef struct {
     ElementId a, b;  // built-in ingredients
     int category;    // CAT_*
-    char name[ELEMENT_NAME_MAX + 1];
-    char desc[ELEMENT_DESC_MAX + 1];
-    char by[WOVEN_BY_MAX + 1];   // who wove it ("" = not known)
+    char name[TEXT_BUF(ELEMENT_NAME_MAX)];
+    char desc[TEXT_BUF(ELEMENT_DESC_MAX)];
+    char by[TEXT_BUF(WOVEN_BY_MAX)];   // who wove it ("" = not known)
     uint32_t px[SPRITE_PIXELS];  // 0xRRGGBBAA, 0 = clear
 } SharedElement;
 

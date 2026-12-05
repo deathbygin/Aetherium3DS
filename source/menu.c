@@ -9,9 +9,9 @@
 #define PANEL_H 224
 #define BTN_X   70
 #define BTN_W   180
-#define BTN_H   20
-#define BTN_Y0  42
-#define BTN_DY  21
+#define BTN_H   18
+#define BTN_Y0  40
+#define BTN_DY  19  // ten rows, the last ending 7 px inside the panel
 
 typedef enum { ITEM_ACTION, ITEM_MUSIC, ITEM_SOUNDS, ITEM_WEAVE, ITEM_VISITORS } ItemKind;
 
@@ -23,6 +23,7 @@ typedef struct {
 
 static const MenuItem MAIN_ITEMS[] = {
     { "Resume", ITEM_ACTION, MENU_RESUME },
+    { "Info", ITEM_ACTION, MENU_INFO },
     { "Guestbook", ITEM_ACTION, MENU_GUESTBOOK },
     { "Share elements", ITEM_ACTION, MENU_SHARE },
     { "Music", ITEM_MUSIC, MENU_NONE },
@@ -38,7 +39,7 @@ static const MenuItem CONFIRM_ITEMS[] = {
 };
 #define MAIN_COUNT    ((int)(sizeof(MAIN_ITEMS) / sizeof(MAIN_ITEMS[0])))
 #define CONFIRM_COUNT ((int)(sizeof(CONFIRM_ITEMS) / sizeof(CONFIRM_ITEMS[0])))
-#define START_OVER    7  // index of "Start over" in MAIN_ITEMS
+#define START_OVER    8  // index of "Start over" in MAIN_ITEMS
 
 static bool s_open;
 static bool s_confirm;
@@ -188,23 +189,23 @@ static void draw_row(float y, bool sel)
 static void draw_volume(float y, bool sel, const char* label, int vol)
 {
     draw_row(y, sel);
-    gfx_text(BTN_X + 10, y + 4, 13, sel ? T_INK : T_INK_DIM, TEXT_LEFT, "%s", label);
+    gfx_text(BTN_X + 10, y + 3, 13, sel ? T_INK : T_INK_DIM, TEXT_LEFT, "%s", label);
     u32 arrow = sel ? T_INK_RED : T_INK_DIM;
-    gfx_text(BTN_X + 66, y + 4, 13, arrow, TEXT_LEFT, "\u2039");
-    gfx_text(BTN_X + BTN_W - 8, y + 4, 13, arrow, TEXT_RIGHT, "\u203a");
-    ui_slider(BTN_X + 78, y + 8, BTN_W - 98, (float)vol / VOLUME_MAX, sel);
+    gfx_text(BTN_X + 66, y + 3, 13, arrow, TEXT_LEFT, "\u2039");
+    gfx_text(BTN_X + BTN_W - 8, y + 3, 13, arrow, TEXT_RIGHT, "\u203a");
+    ui_slider(BTN_X + 78, y + 7, BTN_W - 98, (float)vol / VOLUME_MAX, sel);
 }
 
 static void draw_toggle(float y, bool sel, const char* label, bool on)
 {
     draw_row(y, sel);
-    gfx_text(BTN_X + 10, y + 4, 13, sel ? T_INK : T_INK_DIM, TEXT_LEFT, "%s", label);
+    gfx_text(BTN_X + 10, y + 3, 13, sel ? T_INK : T_INK_DIM, TEXT_LEFT, "%s", label);
     // A small brass switch: the knob sits right when on.
-    float sx = BTN_X + BTN_W - 42, sy = y + 4;
+    float sx = BTN_X + BTN_W - 42, sy = y + 3;
     gfx_rrect(sx, sy, 30, 12, 6, on ? T_BRASS_DARK : T_WELL_LIP);
     gfx_rrect(sx + 1, sy + 1, 28, 10, 5, on ? T_BRASS : T_WELL);
     gfx_circle(on ? sx + 23 : sx + 7, sy + 6, 5, sel ? T_BRASS_LIGHT : T_PARCH);
-    gfx_text(sx - 6, y + 4, 12, sel ? T_INK_RED : T_INK_DIM, TEXT_RIGHT, on ? "On" : "Off");
+    gfx_text(sx - 6, y + 3, 12, sel ? T_INK_RED : T_INK_DIM, TEXT_RIGHT, on ? "On" : "Off");
 }
 
 void menu_draw(void)
@@ -217,7 +218,7 @@ void menu_draw(void)
         gfx_text(160, PANEL_Y + 30, 13, T_INK_RED, TEXT_CENTER, "Start over?");
         gfx_text(160, PANEL_Y + 52, 12, T_INK, TEXT_CENTER, "All your discoveries will be lost.");
     } else {
-        gfx_text(160, PANEL_Y + 16, 13, T_INK_RED, TEXT_CENTER, "PAUSED");
+        gfx_text(160, PANEL_Y + 14, 13, T_INK_RED, TEXT_CENTER, "PAUSED");
     }
     for (int i = 0; i < item_count(); i++) {
         const MenuItem* it = &items()[i];

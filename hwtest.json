@@ -1,0 +1,9 @@
+{
+  "name": "aetherium",
+  "description": "Aetherium test build: combine elements on the workspace; its save is under sdmc:/3ds/hwtest/aetherium/. Status fields: scene, discovered, aether, woven.",
+  "build": "make HWTEST=1 HWLINK={hwlink}",
+  "output": "Aetherium3DS-hwtest.3dsx",
+  "elf": "Aetherium3DS-hwtest.elf",
+  "source_paths": ["source", "data", "gfx", "romfs", "Makefile", "icon.png"],
+  "script_help": "<frames> <keys> (A+RIGHT, - for none); touch <frames> <x> <y> (bottom screen, 320x240); START opens the menu; on the title screen A continues"
+}

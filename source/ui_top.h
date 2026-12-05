@@ -16,7 +16,6 @@ void ui_top_on_combine(CombineOutcome outcome, ElementId a, ElementId b, Element
 void ui_top_on_touch(ElementId e);
 
 // A visitor was helped: shows the Aether earned beside the counter.
-void ui_top_on_visit(int aether);
 
 // Celebrates `e`, an element the player has just woven from a and b.
 void ui_top_on_woven(ElementId e, ElementId a, ElementId b);

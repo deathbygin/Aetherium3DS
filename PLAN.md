@@ -113,7 +113,7 @@ Aetherium3DS/
 ### Hint system
 - Each hint shows one element you can make right now (both ingredients already discovered).
   The first use shows the result's name and one ingredient; a second use on the same hint shows the full recipe.
-- Hints are earned: 1 per 5 new discoveries, plus 1 per 5 minutes of play time (capped at 3 banked).
+- A new game starts with 3 free hints; after that each hint is bought for 100 Aether (see ECONOMY.md).
   A new game starts with 1. The numbers can be tuned in `source/hints.h`.
 - The hint target is the lowest-id element that can be made right now, so hints follow the content's tier order.
   Once it is discovered the hint clears. A level-2 hint can be viewed again for free.
@@ -194,7 +194,7 @@ Small hooded figures who walk onto the workspace and ask for things, so discover
   (checked by the generator), so no one repeats too often; the one asked is picked at random. A request is only
   asked if the player owns an answer or can make one in a single step. Half the time a visitor with an
   unfinished storyline asks its next step instead (6 storylines of 3 steps).
-- **Answers:** right: +10 Aether; best: +20 Aether and a hint (if there is room). Wrong answers and sending a
+- **Answers:** right: 1.2 × the element's cost; best: 2 × (see ECONOMY.md). Wrong answers and sending a
   visitor away cost nothing. A right answer is kept; a wrong one goes back where it came from.
 - **On screen:** they walk in from the bottom right and stand on the toolbar's top edge (their floor) in the
   corner. The request shows in a speech bubble along the bottom of the workspace, beside them, no taller than

@@ -7,6 +7,7 @@
 #include "share.h"
 #include "share_qr.h"
 #include "sprite.h"
+#include "pxfont_glyphs.h"
 
 static int s_failures = 0;
 static int s_checks = 0;
@@ -289,8 +290,69 @@ static void test_qr(void)
     share_reader_free(r);
 }
 
+// Accented text survives a share, and the longest possible text with the busiest sprite still
+// makes a QR code.
+static void test_accented_share(void)
+{
+    static uint32_t px[SPRITE_PIXELS];
+    static ShareQr qr;
+    game_new(&s_g);
+    int i = weave_one(&s_g, "Cr\xc3\xa8me Br\xc3\xbbl\xc3\xa9" "e", 0);
+    CHECK(i == 0, "woven with an accented name");
+    if (i != 0)
+        return;
+    game_set_woven_by(&s_g, woven_id(i), "Zo\xc3\xab");
+    sample_sprite(px);
+    size_t len;
+    CHECK(share_pack(&s_g, i, px, s_code, sizeof(s_code), &len) == SHARE_PACK_OK, "packed");
+    CHECK(share_unpack(s_code, len, &s_se) == SHARE_READ_OK, "read back");
+    CHECK(strcmp(s_se.name, "Cr\xc3\xa8me Br\xc3\xbbl\xc3\xa9" "e") == 0 && strcmp(s_se.by, "Zo\xc3\xab") == 0,
+          "accents kept: %s by %s", s_se.name, s_se.by);
+
+    // Every character two bytes: a 14-letter name, a 64-letter description, a 10-letter creator
+    char name[TEXT_BUF(ELEMENT_NAME_MAX)] = "", desc[TEXT_BUF(ELEMENT_DESC_MAX)] = "", by[TEXT_BUF(WOVEN_BY_MAX)] = "";
+    for (int k = 0; k < ELEMENT_NAME_MAX; k++)
+        strcat(name, k == 0 ? "\xc3\x89" : "\xc3\xa9");
+    for (int k = 0; k < ELEMENT_DESC_MAX; k++)
+        strcat(desc, "\xc3\xbc");
+    for (int k = 0; k < WOVEN_BY_MAX; k++)
+        strcat(by, "\xc3\xb1");
+    WovenDef* d = &s_g.woven[i];
+    strcpy(d->name, name);
+    strcpy(d->desc, desc);
+    strcpy(d->by, by);
+    busy_sprite(px);
+    CHECK(share_pack(&s_g, i, px, s_code, sizeof(s_code), &len) == SHARE_PACK_OK, "longest packed");
+    CHECK(share_qr_make(s_code, len, &qr), "longest still makes a QR code (%zu bytes)", len);
+    CHECK(share_unpack(s_code, len, &s_se) == SHARE_READ_OK && strcmp(s_se.desc, desc) == 0, "longest back");
+
+    // A code whose text has something game_clean_text would drop is refused
+    strcpy(d->name, "Bad\x01Name");
+    sample_sprite(px);
+    CHECK(share_pack(&s_g, i, px, s_code, sizeof(s_code), &len) == SHARE_PACK_OK, "packed a bad name");
+    CHECK(share_unpack(s_code, len, &s_se) != SHARE_READ_OK, "bad text refused");
+}
+
+// The pixel font decodes UTF-8: accented letters have glyphs; anything else is '?'.
+static void test_font_accents(void)
+{
+    const char* names[] = { "é", "Ñ", "ü", "ß", "Æ", "¿", "Å", "ç" };
+    for (int i = 0; i < (int)(sizeof(names) / sizeof(names[0])); i++) {
+        const char* s = names[i];
+        int g = font_px_next(&s);
+        CHECK(g >= 95 && *s == 0 && FONT_PX_W[g] > 0, "%s has a glyph (%d)", names[i], g);
+    }
+    const char* s = "a日b\xF0\x9F\x98\x80" "c";  // a CJK character, then an emoji (4 bytes)
+    int a = font_px_next(&s), cjk = font_px_next(&s), b = font_px_next(&s), emoji = font_px_next(&s);
+    int c = font_px_next(&s);
+    CHECK(a == 'a' - 32 && b == 'b' - 32 && c == 'c' - 32 && *s == 0, "steps over multi-byte characters");
+    CHECK(cjk == '?' - 32 && emoji == '?' - 32, "missing characters become ?");
+}
+
 int main(void)
 {
+    test_font_accents();
+    test_accented_share();
     test_round_trip();
     test_first_generation();
     test_bad_codes();

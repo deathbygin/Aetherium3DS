@@ -64,6 +64,9 @@
 #define T_AETHER_DARK   RGB(54, 32, 108)      // its outline and shaded facet
 #define T_AETHER_INK    RGB(86, 54, 152)      // the amount, on paper
 #define T_AETHER_GLOW_A(a) RGBA(196, 176, 255, (a))  // the gem's flash when Aether is earned
+#define T_PRICE_BG      RGBA(18, 11, 6, 220)  // the tag behind an element's price on the palette
+#define T_PRICE_INK     RGB(246, 231, 198)    // the price
+#define T_PRICE_SHORT   RGB(240, 118, 96)     // a price the player can't pay yet
 
 // Weaving
 #define T_WEAVE_THREAD_A(a) RGBA(170, 130, 255, (a))  // threads and the rune circle

@@ -69,6 +69,17 @@ LDFLAGS	=	-specs=3dsx.specs -g $(ARCH) -Wl,-Map,$(notdir $*.map)
 
 LIBS	:= -lcitro2d -lcitro3d -lctru -lm
 
+# Test build for a real console through ctr-hwtest (make HWTEST=1 HWLINK=<ctr-hwtest checkout>;
+# its `build` command does this, from hwtest.json). It has its own name and build folder, so it
+# never mixes with a release. Scripted input reaches the game through the wrapped hid calls.
+ifeq ($(HWTEST),1)
+TARGET		:=	Aetherium3DS-hwtest
+BUILD		:=	build-hwtest
+CFLAGS		+=	-DHWTEST
+include $(HWLINK)/console/target.mk
+LDFLAGS		+=	-Wl,--wrap=hidScanInput,--wrap=hidKeysHeld,--wrap=hidKeysDown,--wrap=hidKeysUp,--wrap=hidTouchRead
+endif
+
 #---------------------------------------------------------------------------------
 # list of directories containing libraries, this must be the top level containing
 # include and lib
@@ -192,10 +203,11 @@ check-data:
 	@$(PYTHON) tools/gen_elements.py --check
 
 # Host-side unit tests for the plain-C logic modules (no 3DS hardware needed).
-TESTS		:=	elements game save progress wav palette sprite share visitors
+TESTS		:=	elements game save progress wav palette sprite share visitors text
 TEST_SRCS	:=	source/elements.c source/elements_data.c source/game.c source/workspace.c source/save.c \
 				source/hints.c source/codex.c source/wav.c source/palette.c source/sprite.c \
-				source/share.c source/share_qr.c source/visit.c source/visitors_data.c
+				source/share.c source/share_qr.c source/visit.c source/visitors_data.c \
+				source/info_text.c source/tutorial.c
 # Vendored libraries: compiled once for the host, without -Werror (their code, unchanged)
 TEST_LIBS	:=	source/third_party/qrcodegen/qrcodegen.c $(wildcard source/third_party/quirc/*.c)
 

@@ -8,9 +8,10 @@
 #include "elements.h"
 #include "pxfont_glyphs.h"
 
-// Text at or below this size uses the pixel font (crisp at 1:1); larger text
-// (titles, element names) uses the system font.
+// All text uses the pixel font: 1:1 at or below this size, doubled above it (titles, element
+// names). The system font is only a fallback if the font sheet fails to load.
 #define PX_MAX_SIZE 16.0f
+#define PX_2X_MAX_SIZE 28.0f
 
 #define TEXT_BUF_GLYPHS 4096
 // The system font's glyphs are about 30 px tall at scale 1.0.
@@ -171,48 +172,36 @@ void gfx_icon_silhouette(size_t index, float cx, float cy, float scale, u32 colo
 
 static bool px_active(float size)
 {
-    return s_font && size <= PX_MAX_SIZE;
+    (void)size;
+    return s_font != NULL;
 }
 
-// Decodes one UTF-8 character at *s into a glyph index, advancing *s.
-static int px_next(const char** s)
+// Pixel scale for a text size: 1:1 up to PX_MAX_SIZE, doubled (2x2 screen pixels) up to
+// PX_2X_MAX_SIZE, tripled above that (big symbols such as the "?" on a hidden element).
+static int px_scale(float size)
 {
-    const unsigned char* p = (const unsigned char*)*s;
-    unsigned cp = *p++;
-    if (cp >= 0xE0 && p[0] && p[1]) {
-        cp = ((cp & 0x0F) << 12) | ((p[0] & 0x3F) << 6) | (p[1] & 0x3F);
-        p += 2;
-    } else if (cp >= 0xC0 && p[0]) {
-        cp = ((cp & 0x1F) << 6) | (p[0] & 0x3F);
-        p += 1;
-    }
-    *s = (const char*)p;
-    if (cp >= 32 && cp < 127)
-        return (int)cp - 32;
-    for (int i = 0; i < (int)(sizeof(FONT_PX_EXTRA) / sizeof(FONT_PX_EXTRA[0])); i++)
-        if (FONT_PX_EXTRA[i] == cp)
-            return 95 + i;
-    return '?' - 32;
+    return size <= PX_MAX_SIZE ? 1 : size <= PX_2X_MAX_SIZE ? 2 : 3;
 }
 
-static int px_width_n(const char* s, const char* end)
+static int px_width_k(const char* s, const char* end, int k)
 {
     const unsigned char* w = FONT_PX_W;
     int total = 0;
     while (s < end && *s) {
-        int g = px_next(&s);
+        int g = font_px_next(&s);
         total += w[g] + 1;
     }
-    return total > 0 ? total - 1 : 0;
+    return total > 0 ? (total - 1) * k : 0;
 }
 
 // Top of the capitals: centred in the line box the caller laid out (y .. y + size).
-static int px_top(float y, float size)
+static int px_top(float y, float size, int k)
 {
-    return (int)(y + size * 0.5f + 0.5f) - FONT_PX_ASCENT / 2;
+    return (int)(y + size * 0.5f + 0.5f) - FONT_PX_ASCENT * k / 2;
 }
 
-static void px_draw_n(int x, int y, u32 color, const char* s, const char* end)
+// Draws at k times the font's size: each font pixel becomes k x k screen pixels.
+static void px_draw_k(int x, int y, u32 color, const char* s, const char* end, int k)
 {
     C2D_Image sheet = C2D_SpriteSheetGetImage(s_font, 0);
     float tw = sheet.tex->width, th = sheet.tex->height;
@@ -220,48 +209,54 @@ static void px_draw_n(int x, int y, u32 color, const char* s, const char* end)
     C2D_ImageTint tint;
     C2D_PlainImageTint(&tint, color, 1.0f);
     while (s < end && *s) {
-        int g = px_next(&s);
+        int g = font_px_next(&s);
         if (g != 0) {
             float gx = (g % FONT_PX_COLS) * FONT_PX_CELL_W;
-            float gy = (g / FONT_PX_COLS) * FONT_PX_CELL_H;
+            float gy = (g / FONT_PX_COLS) * FONT_PX_CELL_H;  // the cell's top: headroom first
             Tex3DS_SubTexture st = {
-                .width = w[g], .height = FONT_PX_GLYPH_H,
+                .width = w[g], .height = FONT_PX_ROWS,
                 .left = gx / tw, .top = 1.0f - gy / th,
-                .right = (gx + w[g]) / tw, .bottom = 1.0f - (gy + FONT_PX_GLYPH_H) / th,
+                .right = (gx + w[g]) / tw, .bottom = 1.0f - (gy + FONT_PX_ROWS) / th,
             };
             C2D_Image img = { sheet.tex, &st };
-            C2D_DrawImageAt(img, x, y, 0.5f, &tint, 1.0f, 1.0f);
+            C2D_DrawImageAt(img, x, y - FONT_PX_HEAD * k, 0.5f, &tint, (float)k, (float)k);
         }
-        x += w[g] + 1;
+        x += (w[g] + 1) * k;
     }
+}
+
+static int px_line_step(float size)
+{
+    return size < 11 ? 11 : (int)size;
 }
 
 static void px_text(float x, float y, float size, u32 color, int align, const char* str)
 {
-    int top = px_top(y, size);
+    int k = px_scale(size);
+    int top = px_top(y, size, k);
     const char* line = str;
     while (*line) {
         const char* end = strchr(line, '\n');
         if (!end)
             end = line + strlen(line);
-        int w = px_width_n(line, end);
+        int w = px_width_k(line, end, k);
         int lx = (int)x;
         if (align & C2D_AlignCenter)
             lx = (int)(x - w / 2);
         else if (align & C2D_AlignRight)
             lx = (int)(x - w);
-        px_draw_n(lx, top, color, line, end);
+        px_draw_k(lx, top, color, line, end, k);
         if (!*end)
             break;
         line = end + 1;
-        top += size < 11 ? 11 : (int)size;
+        top += px_line_step(size);
     }
 }
 
 static void px_text_wrap(float x, float y, float size, u32 color, float width, const char* str)
 {
-    int top = px_top(y, size);
-    int step = size < 11 ? 11 : (int)size;
+    int k = px_scale(size);
+    int top = px_top(y, size, k);
     const char* p = str;
     while (*p) {
         // take words while they fit
@@ -272,7 +267,7 @@ static void px_text_wrap(float x, float y, float size, u32 color, float width, c
             const char* word_end = q;
             while (*word_end && *word_end != ' ' && *word_end != '\n')
                 word_end++;
-            if (end != line && px_width_n(line, word_end) > width)
+            if (end != line && px_width_k(line, word_end, k) > width)
                 break;
             end = word_end;
             q = word_end;
@@ -281,8 +276,8 @@ static void px_text_wrap(float x, float y, float size, u32 color, float width, c
         }
         if (end == line)  // a single word longer than the width
             end = q;
-        px_draw_n((int)x, top, color, line, end);
-        top += step;
+        px_draw_k((int)x, top, color, line, end, k);
+        top += px_line_step(size);
         p = end;
         while (*p == ' ')
             p++;
@@ -305,7 +300,7 @@ void gfx_text(float x, float y, float size, u32 color, int align, const char* fm
         px_text(x, y, size, color, align, str);
         return;
     }
-    C2D_Text text;
+    C2D_Text text;  // no pixel font loaded: the system font
     C2D_TextParse(&text, s_textBuf, str);
     C2D_TextOptimize(&text);
     float s = size / FONT_BASE_PX;
@@ -426,7 +421,7 @@ void gfx_art_part(int index, float sx, float sy, float w, float h, float x, floa
 float gfx_text_width(float size, const char* str)
 {
     if (px_active(size))
-        return (float)px_width_n(str, str + strlen(str));
+        return (float)px_width_k(str, str + strlen(str), px_scale(size));
     C2D_Text text;
     C2D_TextParse(&text, s_textBuf, str);
     float s = size / FONT_BASE_PX, w = 0, h = 0;

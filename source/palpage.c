@@ -394,6 +394,12 @@ void palpage_draw_top(void)
         int slot = palette_slot_of(s_pal, e);
         if (slot >= 0)
             gfx_text(370, 80, 12, T_INK_RED, TEXT_RIGHT, "In toolbar slot %d", slot + 1);
+        int cost = game_element_cost(s_game, e);
+        if (cost > 0)
+            gfx_text(370, 144, 12, s_game->aether >= cost ? T_AETHER_INK : T_INK_RED, TEXT_RIGHT,
+                     "Costs %d Aether", cost);
+        else
+            gfx_text(370, 144, 12, T_AETHER_INK, TEXT_RIGHT, "Free");
         gfx_text_wrap(124, 100, 13, T_INK, 244, info->description);
         const char* by = game_woven_by(s_game, e);
         if (by)
@@ -434,6 +440,7 @@ void palpage_draw_bottom(void)
             flags |= UI_MARKER;  // the element is on the toolbar
         ui_well(UI_ID_NONE, x + 2, y + 2, CELL - 4, CELL - 4, flags);
         gfx_icon(e, x + 4, y + 4, 1.0f);
+        play_draw_price(e, x + CELL - 1, y + CELL - 10);
     }
     if (s_count == 0)
         ui_text_shadow(160, 100, 13, T_CREAM_DIM, TEXT_CENTER, "No elements match \"%s\".", s_query);

@@ -94,6 +94,8 @@ static void test_hint_basics(void)
     CHECK(hints_recipe(&h, &g, &a, &b) && element_combine(a, b) == EL_STEAM, "hint recipe makes target");
     CHECK(game_has(&g, a) && game_has(&g, b), "ingredients known");
 
+    CHECK(HINT_START == 3, "a new game starts with 3 hints");
+    h.banked = 0;
     CHECK(hints_use(&h, &g) == HINT_REPEAT && h.level == 1, "no bank: repeat without upgrade");
     h.banked = 1;
     CHECK(hints_use(&h, &g) == HINT_UPGRADED && h.level == 2 && h.banked == 0, "upgrade costs one");
@@ -101,7 +103,7 @@ static void test_hint_basics(void)
     CHECK(hints_use(&h, &g) == HINT_REPEAT && h.banked == 1, "level 2 repeat is free");
 
     game_combine(&g, EL_WATER, EL_FIRE, NULL);
-    hints_on_discoveries(&h, &g, 1);
+    hints_validate(&h, &g);
     CHECK(h.target == ELEMENT_NONE, "target cleared once discovered");
     CHECK(hints_use(&h, &g) == HINT_NEW && h.target != EL_STEAM, "next hint picks something else");
 
@@ -110,26 +112,19 @@ static void test_hint_basics(void)
     CHECK(hints_use(&h, &g) == HINT_EMPTY, "empty");
 }
 
-static void test_hint_earning(void)
+static void test_hint_for_sale(void)
 {
     GameState g;
     HintState h;
     game_new(&g);
     hints_new(&h);
+    CHECK(h.banked > 0 && !hints_for_sale(&h, &g), "not while one is banked");
     h.banked = 0;
-    CHECK(hints_on_discoveries(&h, &g, HINT_PER_DISCOVERIES - 1) == 0, "not yet");
-    CHECK(hints_on_discoveries(&h, &g, 1) == 1 && h.banked == 1, "earned by discoveries");
-    CHECK(hints_on_discoveries(&h, &g, HINT_PER_DISCOVERIES * 5) == HINT_MAX_BANK - 1, "capped");
-    CHECK(h.banked == HINT_MAX_BANK, "bank full");
-
-    h.banked = 0;
-    int earned = 0;
-    for (int f = 0; f < (int)(HINT_PLAY_SECONDS * 60) + 2; f++)
-        earned += hints_update(&h, 1.0f / 60);
-    CHECK(earned == 1 && h.banked == 1, "earned by time (%d)", earned);
-    h.banked = HINT_MAX_BANK;
-    h.time_progress = 100;
-    CHECK(hints_update(&h, 1000) == 0 && h.time_progress == 0, "no time progress when full");
+    CHECK(hints_for_sale(&h, &g), "none banked and something to show");
+    h.banked = 1;
+    CHECK(hints_use(&h, &g) == HINT_NEW && h.level == 1 && hints_for_sale(&h, &g), "the rest of the recipe");
+    h.banked = 1;
+    CHECK(hints_use(&h, &g) == HINT_UPGRADED && !hints_for_sale(&h, &g), "nothing more to show");
 }
 
 static void test_hint_all_found(void)
@@ -149,9 +144,9 @@ static void test_hint_validate(void)
     GameState g;
     HintState h;
     game_new(&g);
-    h = (HintState){ .banked = 99, .disc_progress = -4, .time_progress = 1e9f, .target = EL_LIFE, .level = 7 };
+    h = (HintState){ .banked = 99, .target = EL_LIFE, .level = 7 };
     hints_validate(&h, &g);
-    CHECK(h.banked == HINT_MAX_BANK && h.disc_progress == 0 && h.time_progress == 0, "clamped");
+    CHECK(h.banked == HINT_MAX_BANK, "clamped");
     CHECK(h.target == ELEMENT_NONE && h.level == 0, "unmakeable target dropped");
     h.target = EL_LAVA;
     h.level = 9;
@@ -209,21 +204,23 @@ static void test_save_fields(void)
     ws_clear(&a.ws);
     hints_new(&a.hints);
     a.hints.banked = 2;
-    a.hints.disc_progress = 3;
-    a.hints.time_progress = 125.7f;
     a.hints.target = EL_STONE;  // lava + water: makeable
     a.hints.level = 2;
     visit_new(&a.visit);
+    tutorial_new(&a.tutorial);
+    tutorial_mark(&a.tutorial, TIP_WELCOME);
+    tutorial_mark(&a.tutorial, TIP_VISITOR);
 
     size_t n = save_serialize(&a, s_buf, sizeof(s_buf));
-    CHECK(strstr(s_buf, "\nrecipes=") && strstr(s_buf, "\nhints=2,3,125\n") && strstr(s_buf, "\nhint=stone,2\n"),
+    CHECK(strstr(s_buf, "\nrecipes=") && strstr(s_buf, "\nhints=2\n") && strstr(s_buf, "\nhint=stone,2\n"),
           "fields written:\n%s", s_buf);
     CHECK(save_parse(s_buf, n, &b), "parse");
     CHECK(b.game.recipes_found == 2, "recipes %d", b.game.recipes_found);
     for (int i = 0; i < RECIPE_COUNT; i++)
         CHECK(b.game.recipe_found[i] == a.game.recipe_found[i], "recipe %d", i);
-    CHECK(b.hints.banked == 2 && b.hints.disc_progress == 3 && (int)b.hints.time_progress == 125, "hint counters");
+    CHECK(b.hints.banked == 2, "hints banked");
     CHECK(b.hints.target == EL_STONE && b.hints.level == 2, "hint target");
+    CHECK(b.tutorial.seen == a.tutorial.seen, "tutorial tips (%x)", (unsigned)b.tutorial.seen);
 
     // milestone-4 save: no recipes or hints lines
     char txt[512];
@@ -231,15 +228,16 @@ static void test_save_fields(void)
     CHECK(save_parse(txt, n, &b), "old save parses");
     CHECK(b.game.recipe_found[element_recipe_index(EL_WATER, EL_FIRE)] && b.game.recipes_found == 1, "backfilled");
     CHECK(b.hints.banked == HINT_START && b.hints.target == ELEMENT_NONE, "default hints");
+    CHECK(b.tutorial.seen == 0, "no tutorial line: nothing seen");
 
     // recipes for undiscovered results and junk are ignored; empty list means none found
     n = make_save("discovered=fire,water,earth,air\nrecipes=water+fire,fire+fire,junk,earth\n", txt, sizeof(txt));
     CHECK(save_parse(txt, n, &b) && b.game.recipes_found == 0, "bad recipes ignored (%d)", b.game.recipes_found);
 
     // bad hint values are clamped / dropped
-    n = make_save("discovered=fire,water,earth,air\nhints=50,-1,99999\nhint=life,1\n", txt, sizeof(txt));
+    n = make_save("discovered=fire,water,earth,air\nhints=50\nhint=life,1\n", txt, sizeof(txt));
     CHECK(save_parse(txt, n, &b), "parse hints");
-    CHECK(b.hints.banked == HINT_MAX_BANK && b.hints.disc_progress == 0 && b.hints.time_progress == 0, "clamped");
+    CHECK(b.hints.banked == HINT_MAX_BANK, "clamped");
     CHECK(b.hints.target == ELEMENT_NONE, "unmakeable hint dropped");
 }
 
@@ -248,7 +246,7 @@ int main(void)
     test_recipe_tracking();
     test_backfill();
     test_hint_basics();
-    test_hint_earning();
+    test_hint_for_sale();
     test_hint_all_found();
     test_hint_validate();
     test_codex_sort();

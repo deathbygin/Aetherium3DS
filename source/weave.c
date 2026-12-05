@@ -78,8 +78,8 @@ enum { TOOL_PENCIL, TOOL_ERASER, TOOL_FILL, TOOL_PICKER, TOOL_COUNT };
 static Stage s_stage;
 static GameState* s_game;
 static WeaveRequest s_req;
-static char s_name[ELEMENT_NAME_MAX + 1];
-static char s_desc[ELEMENT_DESC_MAX + 1];
+static char s_name[TEXT_BUF(ELEMENT_NAME_MAX)];
+static char s_desc[TEXT_BUF(ELEMENT_DESC_MAX)];
 static int s_cat;
 static int s_sel;               // focused control (prompt: 0/1, form: ROW_*)
 static char s_msg[64];          // validation message
@@ -515,7 +515,7 @@ void weave_draw_top(void)
     gfx_circle(icx, icy, 44, T_AETHER_GLOW_A((u8)(90 * glow)));
     ui_icon_disc(icx, icy);
     if (sprite_blank(s_canvas.px))
-        gfx_text(icx, icy - 12, 22, T_INK_DIM, TEXT_CENTER, "?");
+        gfx_text(icx, icy - 16, 32, T_INK_DIM, TEXT_CENTER, "?");
     else
         gfx_icon_centered(woven_id(preview_slot()), icx, icy, 2.0f);
 

@@ -176,6 +176,23 @@ static bool get_str(BitReader* r, char* dst, size_t max)
     return !r->over;
 }
 
+// A length-prefixed text (a name, description or creator) of at most max characters, exactly as
+// game_clean_text leaves it (so accented letters, and nothing it would drop).
+static bool get_text(BitReader* r, char* dst, int max)
+{
+    size_t n = get_bits(r, 8);
+    if (n > (size_t)TEXT_BUF(max) - 1)
+        return false;
+    for (size_t i = 0; i < n; i++)
+        dst[i] = (char)get_bits(r, 8);
+    dst[n] = '\0';
+    if (r->over || strlen(dst) != n)
+        return false;
+    char clean[TEXT_BUF(ELEMENT_DESC_MAX)];
+    game_clean_text(clean, max, dst);
+    return strcmp(clean, dst) == 0;
+}
+
 static int find_category(const char* id)
 {
     for (int i = 0; i < CATEGORY_COUNT; i++)
@@ -204,8 +221,8 @@ ShareRead share_unpack(const uint8_t* data, size_t len, SharedElement* out)
     BitReader r = { data, len - 4, 5 * 8, false };
     char a[64], b[64], cat[64];
     if (!get_str(&r, a, sizeof(a) - 1) || !get_str(&r, b, sizeof(b) - 1) || !get_str(&r, cat, sizeof(cat) - 1) ||
-        !get_str(&r, out->name, ELEMENT_NAME_MAX) || !get_str(&r, out->desc, ELEMENT_DESC_MAX) ||
-        (version >= 2 && !get_str(&r, out->by, WOVEN_BY_MAX)))
+        !get_text(&r, out->name, ELEMENT_NAME_MAX) || !get_text(&r, out->desc, ELEMENT_DESC_MAX) ||
+        (version >= 2 && !get_text(&r, out->by, WOVEN_BY_MAX)))
         return SHARE_READ_DAMAGED;
 
     int n = (int)get_bits(&r, 8);

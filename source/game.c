@@ -118,13 +118,17 @@ CombineOutcome game_combine(GameState* g, ElementId a, ElementId b, ElementId* r
         r = game_woven_for(g, a, b);
         if (result)
             *result = r;
-        return r == ELEMENT_NONE ? COMBINE_NOTHING : COMBINE_WOVEN;
+        if (r != ELEMENT_NONE)
+            return COMBINE_WOVEN;
+        game_add_aether(g, -AETHER_FIZZLE);
+        return COMBINE_NOTHING;
     }
     if (result)
         *result = r;
     game_mark_recipe(g, i);
     bool is_new = game_discover(g, r);
-    game_add_aether(g, is_new ? AETHER_NEW : AETHER_KNOWN);
+    if (is_new)
+        game_add_aether(g, g_elements[r].payback);
     return is_new ? COMBINE_NEW : COMBINE_KNOWN;
 }
 
@@ -138,25 +142,50 @@ ElementId game_woven_for(const GameState* g, ElementId a, ElementId b)
     return ELEMENT_NONE;
 }
 
+// Length in bytes of the character at s that clean text keeps (1 or 2), or 0 to drop it; *skip
+// gets the bytes to step over either way.
+static int kept_char(const unsigned char* s, int* skip)
+{
+    unsigned char c = s[0];
+    *skip = 1;
+    if (c < 0x80)
+        return c >= 32 && c < 127 && c != '|';
+    while ((s[*skip] & 0xC0) == 0x80)  // a whole UTF-8 sequence goes together
+        (*skip)++;
+    if (*skip != 2 || c < 0xC2 || c > 0xC5)
+        return 0;
+    unsigned cp = ((c & 0x1Fu) << 6) | (s[1] & 0x3Fu);
+    return cp >= 0xA1 ? 2 : 0;  // U+00A1..U+017F; not the C1 controls or a no-break space
+}
+
 void game_clean_text(char* dst, int max_len, const char* src)
 {
-    int n = 0;
+    int n = 0, chars = 0;  // bytes written, characters written
     bool space = false;
-    for (; src && *src && n < max_len; src++) {
-        unsigned char c = (unsigned char)*src;
+    const unsigned char* s = (const unsigned char*)src;
+    while (s && *s && chars < max_len) {
+        unsigned char c = *s;
         if (c == ' ' || c == '\t' || c == '\n' || c == '\r') {
             space = n > 0;
+            s++;
             continue;
         }
-        if (c < 32 || c > 126 || c == '|')
+        int skip, len = kept_char(s, &skip);
+        if (len == 0) {
+            s += skip;
             continue;
+        }
         if (space) {
-            if (n >= max_len - 1)
+            if (chars >= max_len - 1)
                 break;  // no room for the space and another character
             dst[n++] = ' ';
+            chars++;
         }
         space = false;
-        dst[n++] = (char)c;
+        for (int i = 0; i < len; i++)
+            dst[n++] = (char)s[i];
+        chars++;
+        s += skip;
     }
     dst[n] = '\0';
 }
@@ -189,7 +218,7 @@ static WeaveCheck check_new_woven(const GameState* g, ElementId a, ElementId b, 
         return WEAVE_FULL;
     if (woven && g->aether < AETHER_WEAVE_COST)
         return WEAVE_NO_AETHER;
-    char clean[ELEMENT_DESC_MAX + 1];
+    char clean[TEXT_BUF(ELEMENT_DESC_MAX)];
     game_clean_text(clean, ELEMENT_NAME_MAX, name);
     if (!clean[0])
         return WEAVE_NO_NAME;
@@ -263,25 +292,62 @@ const char* game_woven_by(const GameState* g, ElementId e)
 
 void game_name_from_utf16(char* dst, const uint16_t* src, int n)
 {
-    char raw[WOVEN_BY_MAX + 1];
-    int k = 0;
+    char raw[TEXT_BUF(WOVEN_BY_MAX)];
+    int k = 0, chars = 0;
     bool usable = false;
-    for (int i = 0; i < n && src[i] && k < WOVEN_BY_MAX; i++) {
+    for (int i = 0; i < n && src[i] && chars < WOVEN_BY_MAX; i++) {
         uint16_t c = src[i];
         if (c >= 0xDC00 && c <= 0xDFFF)
             continue;  // the second half of a pair: its first half already became '?'
-        bool ok = c >= 0x20 && c <= 0x7E && c != '|';
-        raw[k++] = ok ? (char)c : '?';
-        usable |= ok && ((c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z'));
+        chars++;
+        if (c >= 0x20 && c <= 0x7E && c != '|') {
+            raw[k++] = (char)c;
+            usable |= (c >= '0' && c <= '9') || (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z');
+        } else if (c >= 0xA1 && c <= 0x17F) {  // an accented letter: two bytes of UTF-8
+            raw[k++] = (char)(0xC0 | (c >> 6));
+            raw[k++] = (char)(0x80 | (c & 0x3F));
+            usable = true;
+        } else {
+            raw[k++] = '?';
+        }
     }
     raw[k] = '\0';
     game_clean_text(dst, WOVEN_BY_MAX, raw);
     if (!usable || !dst[0])
-        snprintf(dst, WOVEN_BY_MAX + 1, "Unknown");
+        snprintf(dst, TEXT_BUF(WOVEN_BY_MAX), "Unknown");
 }
 
 void game_add_aether(GameState* g, int amount)
 {
     long v = (long)g->aether + amount;
     g->aether = v < 0 ? 0 : v > AETHER_MAX ? AETHER_MAX : (int)v;
+}
+
+int game_element_cost(const GameState* g, ElementId e)
+{
+    if (element_valid(e))
+        return g_elements[e].cost;
+    if (!game_has(g, e))
+        return 0;
+    // A woven element's ingredients are built-in or woven earlier, so this ends.
+    const WovenDef* d = &g->woven[woven_index(e)];
+    long c = AETHER_WOVEN_EXTRA;
+    if (d->a != ELEMENT_NONE && d->a < e)
+        c += game_element_cost(g, d->a);
+    if (d->b != ELEMENT_NONE && d->b < e)
+        c += game_element_cost(g, d->b);
+    return c > AETHER_MAX ? AETHER_MAX : (int)c;
+}
+
+bool game_can_afford(const GameState* g, ElementId e)
+{
+    return g->aether >= game_element_cost(g, e);
+}
+
+bool game_buy(GameState* g, ElementId e)
+{
+    if (!game_can_afford(g, e))
+        return false;
+    game_add_aether(g, -game_element_cost(g, e));
+    return true;
 }

@@ -23,7 +23,9 @@ typedef enum {
     UI_ID_WEAVE0 = UI_ID_SLOT0 + 6,  // weaving screens: UI_ID_WEAVE0 + control
     UI_ID_SHARE0 = UI_ID_WEAVE0 + 32,  // Share Elements screens: UI_ID_SHARE0 + control
     UI_ID_GUEST0 = UI_ID_SHARE0 + 16,  // Guestbook: UI_ID_GUEST0 + control (Close, then a well per visitor)
-    UI_ID_COUNT = UI_ID_GUEST0 + 24,
+    UI_ID_INFO0 = UI_ID_GUEST0 + 24,   // Info page: UI_ID_INFO0 + control (Close, tabs, topics)
+    UI_ID_TIP0 = UI_ID_INFO0 + 16,     // tutorial tips: UI_ID_TIP0 + control
+    UI_ID_COUNT = UI_ID_TIP0 + 4,
 } UiId;
 
 // Control flags
@@ -56,9 +58,13 @@ void ui_ribbon(float x, float y, float w, float h, const char* title, const char
 // Top-screen header: the ribbon plus a brass progress tube (0..1).
 void ui_header(const char* title, const char* note, float progress);
 // The Aether counter (gem + amount) centred on x, text top at y. flash 0..1 lights the gem.
-// gain > 0 shows "+gain" beside it, rising and fading as fade goes from 1 to 0.
+// gain shows beside it ("+gain", or "-spent" in red for gain < 0), rising and fading as fade
+// goes from 1 to 0.
 void ui_aether(float x, float y, int amount, float flash, int gain, float fade);
 void ui_progress(float x, float y, float w, float t);
+// A price: a small tag with an Aether gem and the amount, its right edge at x and top at y.
+// Red when the player can't pay it. Returns its width.
+float ui_price(float x, float y, int cost, bool afford);
 // Parchment card (shadow, ruled frame, brass pins, folded corner).
 void ui_card(float x, float y, float w, float h, int flags);
 // Parchment disc behind a 2x icon on a card.

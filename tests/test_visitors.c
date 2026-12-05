@@ -26,8 +26,7 @@ static char s_buf[32768];
 // --- The speech bubble: the pixel font's widths and gfx.c's greedy word wrap ---------------
 static int glyph(const char** s)
 {
-    unsigned char c = (unsigned char)*(*s)++;
-    return c >= 32 && c < 127 ? c - 32 : '?' - 32;  // the data is plain ASCII
+    return font_px_next(s);
 }
 
 static int width_n(const char* s, const char* end)
@@ -184,12 +183,16 @@ static void test_answers(void)
     int aether = -1, before = g.aether;
     CHECK(visit_answer(&v, &g, EL_STONE, &aether) == VISIT_WRONG && aether == 0, "stone is wrong");
     CHECK(v.request >= 0, "still waiting after a wrong answer");
-    CHECK(visit_answer(&v, &g, EL_WATER, &aether) == VISIT_RIGHT && aether == VISIT_AETHER, "water is right");
-    CHECK(g.aether == before + VISIT_AETHER && v.helped[farmer] == 1 && v.request < 0, "rewarded, helped, gone");
+    CHECK(visit_payment(&v, &g, EL_WATER) == VISIT_PAY_MIN, "free water pays the minimum");
+    CHECK(visit_payment(&v, &g, EL_STONE) == 0, "a wrong answer pays nothing");
+    CHECK(visit_answer(&v, &g, EL_WATER, &aether) == VISIT_RIGHT && aether == VISIT_PAY_MIN, "water is right");
+    CHECK(g.aether == before + VISIT_PAY_MIN && v.helped[farmer] == 1 && v.request < 0, "rewarded, helped, gone");
     CHECK(v.wait >= VISIT_WAIT_MIN && v.wait <= VISIT_WAIT_MAX, "clock restarted: %f", v.wait);
 
     v.request = visit_find_request("farmer_dry");
-    CHECK(visit_answer(&v, &g, EL_RAIN, &aether) == VISIT_BEST && aether == VISIT_AETHER_BEST, "rain is best");
+    int rain = game_element_cost(&g, EL_RAIN);  // 8: pays twice that
+    CHECK(visit_answer(&v, &g, EL_RAIN, &aether) == VISIT_BEST && aether == rain * 2 && aether >= VISIT_PAY_BEST_MIN,
+          "rain is best: %d", aether);
     CHECK(v.helped[farmer] == 2, "helped twice");
 
     v.request = visit_find_request("farmer_dry");

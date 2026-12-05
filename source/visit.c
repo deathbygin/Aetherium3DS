@@ -204,6 +204,16 @@ bool visit_accepts(const GameState* g, int r, ElementId e)
     return false;
 }
 
+int visit_payment(const VisitState* v, const GameState* g, ElementId e)
+{
+    if (!visit_accepts(g, v->request, e))
+        return 0;
+    bool best = e == g_requests[v->request].best;
+    long pay = ((long)game_element_cost(g, e) * (best ? VISIT_PAY_BEST_TENTHS : VISIT_PAY_TENTHS) + 5) / 10;
+    int lo = best ? VISIT_PAY_BEST_MIN : VISIT_PAY_MIN;
+    return pay < lo ? lo : pay > AETHER_MAX ? AETHER_MAX : (int)pay;
+}
+
 VisitAnswer visit_answer(VisitState* v, GameState* g, ElementId e, int* aether)
 {
     *aether = 0;
@@ -211,7 +221,7 @@ VisitAnswer visit_answer(VisitState* v, GameState* g, ElementId e, int* aether)
         return VISIT_WRONG;
     const RequestInfo* q = &g_requests[v->request];
     VisitAnswer a = e == q->best ? VISIT_BEST : VISIT_RIGHT;
-    *aether = a == VISIT_BEST ? VISIT_AETHER_BEST : VISIT_AETHER;
+    *aether = visit_payment(v, g, e);
     game_add_aether(g, *aether);
     if (v->helped[q->visitor] < 0xFFFF)
         v->helped[q->visitor]++;

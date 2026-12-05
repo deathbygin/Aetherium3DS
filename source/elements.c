@@ -45,6 +45,8 @@ const ElementInfo* element_info(ElementId e)
     info->description = d->desc;
     info->category = d->category;
     info->flags = 0;
+    info->cost = 0;     // woven costs depend on the game: game_element_cost
+    info->payback = 0;
     return info;
 }
 

@@ -45,6 +45,8 @@ enum {
 #define D_H     180
 #define D_BTN_W 180
 #define D_BTN_X (D_X + (D_W - D_BTN_W) / 2)
+// Home: Send and Receive, then Back a little apart, all inside the dialog with a margin.
+#define HOME_BTN_Y(i) (D_Y + 66 + (i) * 32 + ((i) == 2 ? 6 : 0))
 // Yes/no dialog buttons
 #define Q_BTN_W 96
 #define Q_BTN_Y (D_Y + D_H - 40)
@@ -622,7 +624,7 @@ static ShareEvent home_input(u32 down)
         touchPosition t;
         hidTouchRead(&t);
         for (int i = 0; i < 3; i++)
-            if (hit(&t, D_BTN_X, D_Y + 76 + i * 34 + (i == 2 ? 10 : 0), D_BTN_W, 26)) {
+            if (hit(&t, D_BTN_X, HOME_BTN_Y(i), D_BTN_W, 26)) {
                 s_sel = i;
                 return home_choose(i);
             }
@@ -898,7 +900,7 @@ static void draw_home(void)
     gfx_text(cx, D_Y + 44, 12, T_INK, TEXT_CENTER, "Trade woven elements by QR code.");
     static const char* labels[3] = { "Send an element", "Receive an element", "Back" };
     for (int i = 0; i < 3; i++)
-        ui_button(ID(C_SEND + i), D_BTN_X, D_Y + 76 + i * 34 + (i == 2 ? 10 : 0), D_BTN_W, 26, labels[i], 14,
+        ui_button(ID(C_SEND + i), D_BTN_X, HOME_BTN_Y(i), D_BTN_W, 26, labels[i], 14,
                   (s_sel == i ? UI_FOCUS : 0) | (i < 2 ? UI_ACCENT : 0));
     draw_message(D_Y + D_H + 8);
 }

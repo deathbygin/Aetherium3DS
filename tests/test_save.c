@@ -259,7 +259,8 @@ static void test_aether(void)
 {
     SaveData a, b;
     sample(&a);  // three discoveries
-    CHECK(a.game.aether == 3 * AETHER_NEW, "sample earned %d", a.game.aether);
+    int paid = g_elements[EL_STEAM].payback + g_elements[EL_LAVA].payback + g_elements[EL_CLOUD].payback;
+    CHECK(a.game.aether == paid, "sample earned %d", a.game.aether);
     a.game.aether = 1234;
     size_t n = save_serialize(&a, s_buf, sizeof(s_buf));
     CHECK(n > 0 && strstr(s_buf, "\naether=1234\n") != NULL, "aether line:\n%s", s_buf);

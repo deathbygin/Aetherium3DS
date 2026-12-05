@@ -36,6 +36,8 @@ void play_init(GameState* g, const Workspace* ws, const HintState* hints, Palett
 // Puts an element on the workspace at a free spot (from the Palette page).
 // False if the workspace is full.
 bool play_place_element(ElementId e);
+// An element's price tag (none for the free base elements), right edge at `right`, top at y.
+void play_draw_price(ElementId e, float right, float y);
 
 // Continues a touch drag of `e` picked up on the Palette page at (px, py). It can be
 // dropped on the workspace, on a toolbar slot (it goes there) or on Clear (discarded).
@@ -56,6 +58,12 @@ void play_snapshot_workspace(Workspace* out);
 bool play_take_dirty(void);
 // Combinations made since the last call (visitors come sooner the more the player plays).
 int play_take_combos(void);
+// Failed combinations since the last call.
+int play_take_fizzles(void);
+// True while an element or the visitor is being dragged.
+bool play_busy(void);
+// Items on the workspace.
+int play_ws_count(void);
 
 PlayAction play_input(u32 down, u32 held, u32 up);
 void play_update(float dt);

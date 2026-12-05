@@ -16,6 +16,9 @@ typedef uint16_t ElementId;
 #define ELEMENT_NAME_MAX 14  // characters, for every element (checked by gen_elements.py)
 #define ELEMENT_DESC_MAX 64
 #define WOVEN_BY_MAX     10  // a woven element's creator: a 3DS username is at most 10 characters
+// Bytes for a text of n characters: UTF-8, where an accented letter takes two (game_clean_text
+// keeps nothing longer).
+#define TEXT_BUF(n)      ((n) * 2 + 1)
 
 enum {
     ELEMENT_BASE = 1 << 0,      // available from the start
@@ -28,6 +31,8 @@ typedef struct {
     const char* description;
     uint8_t category;  // CAT_*
     uint8_t flags;     // ELEMENT_*
+    uint16_t cost;     // Aether to take it from the palette (0: base elements); see ECONOMY.md
+    uint16_t payback;  // Aether its discovery pays: its cost, or its cheapest ingredients' if more
 } ElementInfo;
 
 typedef struct {
@@ -42,12 +47,12 @@ typedef struct {
 } RecipeEntry;
 
 typedef struct {
-    char name[ELEMENT_NAME_MAX + 1];
-    char desc[ELEMENT_DESC_MAX + 1];
+    char name[TEXT_BUF(ELEMENT_NAME_MAX)];
+    char desc[TEXT_BUF(ELEMENT_DESC_MAX)];
     uint8_t category;  // CAT_*
     ElementId a, b;    // the pair it is woven from (ELEMENT_NONE if lost from a damaged save)
     int16_t after;     // built-in discoveries made before it (places it in "found" order)
-    char by[WOVEN_BY_MAX + 1];  // who wove it: their 3DS username ("" = not known)
+    char by[TEXT_BUF(WOVEN_BY_MAX)];  // who wove it: their 3DS username ("" = not known)
 } WovenDef;
 
 static inline bool element_is_woven(ElementId e) { return e >= ELEMENT_COUNT && e < ELEMENT_TOTAL; }

@@ -47,6 +47,7 @@ static bool s_weave_pending;
 static ElementId s_hidden = ELEMENT_NONE;  // a just-woven element, hidden until its reveal
 static bool s_holding_visitor;    // the stylus is on the visitor
 static int s_combos;              // combinations made (visitors come sooner)
+static int s_fizzles;             // failed combinations (the tutorial counts them)
 
 void play_init(GameState* g, const Workspace* ws, const HintState* hints, Palette* palette)
 {
@@ -125,6 +126,23 @@ bool play_take_palette_dirty(void)
     bool d = s_palette_dirty;
     s_palette_dirty = false;
     return d;
+}
+
+int play_take_fizzles(void)
+{
+    int n = s_fizzles;
+    s_fizzles = 0;
+    return n;
+}
+
+bool play_busy(void)
+{
+    return s_drag.active || s_holding_visitor;
+}
+
+int play_ws_count(void)
+{
+    return s_ws.count;
 }
 
 int play_take_combos(void)
@@ -284,6 +302,21 @@ void play_cancel(void)
     }
 }
 
+// The palette is a catalog: an element taken from it (toolbar or Palette page) is paid for
+// when it lands on the workspace. Bar slots, Clear and the page itself are free.
+// True if the player can pay for `e`; if not, says so.
+static bool can_take(ElementId e)
+{
+    if (game_can_afford(s_game, e))
+        return true;
+    char msg[64];
+    snprintf(msg, sizeof(msg), "Not enough Aether: %s costs %d.", element_name(e), game_element_cost(s_game, e));
+    ui_top_toast("%s", msg);
+    palpage_message(msg);
+    audio_play(SFX_FIZZLE);
+    return false;
+}
+
 static bool place_new(ElementId el, float x, float y)
 {
     int i = ws_add(&s_ws, el, x, y);
@@ -300,13 +333,18 @@ static bool place_new(ElementId el, float x, float y)
 
 bool play_place_element(ElementId e)
 {
+    if (!can_take(e))
+        return false;
     float x, y;
     if (!ws_find_free_spot(&s_ws, &x, &y)) {
         x = WS_MAX_X / 2;
         y = WS_MAX_Y / 2;
     }
     s_dirty = true;
-    return place_new(e, x, y);
+    if (!place_new(e, x, y))
+        return false;
+    game_buy(s_game, e);
+    return true;
 }
 
 static void resolve_drop(void)
@@ -338,6 +376,12 @@ static void resolve_drop(void)
     }
 
     if (visitor_ui_takes(px, py)) {  // given to the visitor: they keep a right answer
+        // From the palette it's paid for only if they take it.
+        if (!d.from_ws && visitor_ui_would_take(d.el)) {
+            if (!can_take(d.el))
+                return;
+            game_buy(s_game, d.el);
+        }
         VisitAnswer a = visitor_ui_give(d.el);
         if (a == VISIT_WRONG && d.from_ws)
             ws_add(&s_ws, d.el, d.orig_x, d.orig_y);
@@ -368,14 +412,22 @@ static void resolve_drop(void)
         return;
     }
 
+    if (!d.from_ws && !can_take(d.el))
+        return;  // from the palette, and the player can't pay for it
     int t = ws_item_at(&s_ws, cx, cy);
     if (t < 0) {
-        if (place_new(d.el, d.x, d.y) && d.from_page) {
-            snprintf(msg, sizeof(msg), "Added %s to the workspace.", name);
-            palpage_message(msg);
+        if (place_new(d.el, d.x, d.y)) {
+            if (!d.from_ws)
+                game_buy(s_game, d.el);
+            if (d.from_page) {
+                snprintf(msg, sizeof(msg), "Added %s to the workspace.", name);
+                palpage_message(msg);
+            }
         }
         return;
     }
+    if (!d.from_ws)
+        game_buy(s_game, d.el);  // it landed on another item: it's on the workspace
 
     WsItem target = s_ws.items[t];
     ElementId result;
@@ -384,6 +436,7 @@ static void resolve_drop(void)
 
     if (outcome == COMBINE_NOTHING) {
         audio_play(SFX_FIZZLE);
+        s_fizzles++;
         if (d.from_page) {
             snprintf(msg, sizeof(msg), "%s and %s don't combine.", name, element_name(target.el));
             palpage_message(msg);
@@ -478,6 +531,13 @@ static void draw_item(ElementId el, float x, float y, float shake, float pop, bo
         ui_text_shadow(x + ICON_SIZE / 2, y + ICON_SIZE + 1, 10, T_CREAM, TEXT_CENTER, "%s", element_name(el));
 }
 
+void play_draw_price(ElementId e, float right, float y)
+{
+    int cost = game_element_cost(s_game, e);
+    if (cost > 0)  // the base elements are free: no tag
+        ui_price(right, y, cost, s_game->aether >= cost);
+}
+
 void toolbar_draw(const Palette* p, int highlight, bool open)
 {
     ui_shelf();
@@ -489,10 +549,12 @@ void toolbar_draw(const Palette* p, int highlight, bool open)
             flags |= UI_TARGET;
         ui_well(UI_ID_SLOT0 + i, x, BAR_SLOT_Y, BAR_SLOT, BAR_SLOT, flags);
         float dy = ui_well_offset(UI_ID_SLOT0 + i);
-        if (e == ELEMENT_NONE)
+        if (e == ELEMENT_NONE) {
             gfx_text(x + BAR_SLOT / 2, BAR_SLOT_Y + 9 + dy, 18, T_WELL_LIP, TEXT_CENTER, "+");
-        else
+        } else {
             gfx_icon(e, x + 4, BAR_SLOT_Y + 4 + dy, 1.0f);
+            play_draw_price(e, x + BAR_SLOT + 2, BAR_SLOT_Y + BAR_SLOT - 9 + dy);
+        }
     }
     // 6 px wider than a slot (3 px each side) so the label has room.
     ui_palette_plate(UI_ID_SLOT0 + BAR_PALETTE, slot_x(BAR_PALETTE) - 3, BAR_SLOT_Y, BAR_SLOT + 6, BAR_SLOT,
@@ -516,10 +578,18 @@ void play_draw(void)
     bool visitor_on_clear = s_holding_visitor && visitor_ui_held() && over_clear(s_last_touch.px, s_last_touch.py);
     int on_slot = dragging && s_drag.from_page ? page_drop_slot(dpx, dpy) : -1;
     int hints = s_hints ? s_hints->banked : 0;
-    char hint_label[16];
-    snprintf(hint_label, sizeof(hint_label), "Hint: %d", hints);
-    ui_button(UI_ID_HINT, HINT_X, BTN_ROW_Y, HINT_W, BTN_ROW_H, hint_label, 12,
-              hints > 0 ? UI_ACCENT : UI_DISABLED);
+    if (hints > 0 || !s_hints || !hints_for_sale(s_hints, s_game)) {
+        char hint_label[24];
+        snprintf(hint_label, sizeof(hint_label), "Hint: %d", hints);
+        ui_button(UI_ID_HINT, HINT_X, BTN_ROW_Y, HINT_W, BTN_ROW_H, hint_label, 12,
+                  hints > 0 ? UI_ACCENT : UI_DISABLED);
+    } else {  // none left: a hint is for sale
+        bool afford = s_game->aether >= AETHER_HINT_COST;
+        ui_button(UI_ID_HINT, HINT_X, BTN_ROW_Y, HINT_W, BTN_ROW_H, "", 12, afford ? 0 : UI_DISABLED);
+        float dy = BTN_ROW_Y + (BTN_ROW_H - 11) / 2;
+        gfx_text(HINT_X + 7, dy - 1, 12, afford ? T_CREAM : T_CREAM_FAINT, TEXT_LEFT, "Hint");
+        ui_price(HINT_X + HINT_W - 4, dy, AETHER_HINT_COST, afford);
+    }
     ui_button(UI_ID_CLEAR, CLEAR_X, BTN_ROW_Y, CLEAR_W, BTN_ROW_H, "Clear", 12,
               (s_ws.count > 0 || dragging || visitor_on_clear ? UI_DANGER : UI_DISABLED) |
               (on_clear || visitor_on_clear ? UI_FOCUS : 0));

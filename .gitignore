@@ -1,4 +1,5 @@
 build/
+build-hwtest/
 romfs/gfx/
 *.3dsx
 *.elf
@@ -7,3 +8,4 @@ romfs/gfx/
 __pycache__/
 *.cia
 stable-base/
+.mcp.json

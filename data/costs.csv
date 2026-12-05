@@ -1,0 +1,52 @@
+id,cost,why
+wood,16,a basic material; its recipe runs through Human and Tool
+thread,16,a basic material; its recipe runs through Wheel
+herb,16,a plant; its recipe runs through Garden
+tomato,20,a plant
+bean,20,a plant
+apple,20,a fruit
+berry,20,a fruit
+wheat,16,a crop; its recipe runs through Farm
+milk,16,a staple; its recipe runs through Cow and Human
+sugar,20,a staple; its recipe runs through Sugarcane and Farm
+flour,20,a staple; its recipe runs through Wheat
+mold,16,it grows on anything
+wool,24,a basic material
+leather,30,a basic material
+honey,30,a staple
+mouse,20,a small common animal
+cat,28,a common animal
+medicine,36,its recipe runs through Herb and Garden
+engine,60,a machine; its recipe is only Steam and Metal
+plane,120,a machine; its recipe is only Metal and Bird
+rocket,200,space travel; its recipe is cheap
+computer,90,a machine; its recipe is cheap
+motorcycle,80,a machine; it shouldn't cost more than a car
+bus,110,its recipe is Car + Car
+rubber,30,a basic material
+plastic,40,a basic material
+plank,30,a basic material
+rope,30,a basic material
+nail,30,a small part
+wax,30,a basic material
+resin,30,a basic material
+carrot,20,a crop; its recipe runs through Farm
+corn,20,a crop; its recipe runs through Farm
+potato,20,a crop; its recipe runs through Farm
+rice,20,a crop; its recipe runs through Farm
+sugarcane,24,a crop; its recipe runs through Farm
+coconut,24,a fruit
+pinecone,16,it falls off a pine
+chicken,30,a common animal
+rabbit,30,a common animal
+hedgehog,30,a small animal
+ladybug,24,a small insect
+deer,40,a common animal
+fox,40,a common animal
+parrot,40,a bird
+monkey,46,an animal
+koala,46,an animal
+zebra,50,an animal
+panda,56,an animal
+soup,30,an everyday food
+stew,44,an everyday food

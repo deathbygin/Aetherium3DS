@@ -209,17 +209,37 @@ void ui_header(const char* title, const char* note, float progress)
     ui_progress(LAYOUT_PROGRESS_X, LAYOUT_PROGRESS_Y, LAYOUT_PROGRESS_W, progress);
 }
 
-static void aether_gem(float cx, float cy, float flash)
+static void gem(float cx, float cy, float w, float h)
 {
-    const float w = 4, h = 6;
-    if (flash > 0)
-        gfx_circle(cx, cy, 6 + 3 * flash, T_AETHER_GLOW_A((u8)(150 * flash)));
     gfx_triangle(cx, cy - h - 1, cx - w - 1, cy, cx + w + 1, cy, T_AETHER_DARK);  // outline
     gfx_triangle(cx, cy + h + 1, cx - w - 1, cy, cx + w + 1, cy, T_AETHER_DARK);
     gfx_triangle(cx, cy - h, cx - w, cy, cx, cy, T_AETHER_LIGHT);  // lit upper-left facet
     gfx_triangle(cx, cy - h, cx, cy, cx + w, cy, T_AETHER);
     gfx_triangle(cx, cy + h, cx - w, cy, cx, cy, T_AETHER);
     gfx_triangle(cx, cy + h, cx, cy, cx + w, cy, T_AETHER_DARK);
+}
+
+#define PRICE_H    11
+#define PRICE_TEXT 10  // the pixel font
+
+float ui_price(float x, float y, int cost, bool afford)
+{
+    char buf[8];
+    snprintf(buf, sizeof(buf), "%d", cost);
+    float w = gfx_text_width(PRICE_TEXT, buf) + 12;
+    float x0 = (int)(x - w);
+    gfx_rrect(x0, y, w, PRICE_H, 3, T_PRICE_BG);
+    gem(x0 + 4.5f, y + PRICE_H / 2.0f, 2, 3);
+    gfx_text(x0 + 9, y + 1, PRICE_TEXT, afford ? T_PRICE_INK : T_PRICE_SHORT, TEXT_LEFT, "%s", buf);
+    return w;
+}
+
+static void aether_gem(float cx, float cy, float flash)
+{
+    const float w = 4, h = 6;
+    if (flash > 0)
+        gfx_circle(cx, cy, 6 + 3 * flash, T_AETHER_GLOW_A((u8)(150 * flash)));
+    gem(cx, cy, w, h);
     gfx_rect((int)cx - 2, (int)cy - 3, 1, 1, T_SHEEN_A(230));
 }
 
@@ -231,10 +251,11 @@ void ui_aether(float x, float y, int amount, float flash, int gain, float fade)
     float x0 = (int)(x - w / 2);
     aether_gem(x0 + 4, y + 7, flash);
     gfx_text(x0 + 13, y, 14, T_AETHER_INK, TEXT_LEFT, "%s", buf);
-    if (gain > 0 && fade > 0) {
-        float rise = (1 - fade) * 4;
+    if (gain != 0 && fade > 0) {
+        float rise = (1 - fade) * 4 * (gain > 0 ? 1 : -1);  // earnings float up, spending sinks
         u8 a = (u8)(255 * (fade < 0.5f ? fade * 2 : 1));
-        gfx_text(x0 + w + 5, y - rise, 14, (T_AETHER_INK & 0x00FFFFFF) | ((u32)a << 24), TEXT_LEFT, "+%d", gain);
+        u32 ink = gain > 0 ? T_AETHER_INK : T_INK_RED;
+        gfx_text(x0 + w + 5, y - rise, 14, (ink & 0x00FFFFFF) | ((u32)a << 24), TEXT_LEFT, "%+d", gain);
     }
 }
 

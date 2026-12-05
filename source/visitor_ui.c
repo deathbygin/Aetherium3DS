@@ -267,6 +267,11 @@ bool visitor_ui_takes(float px, float py)
     return interactive() && s_act != A_HELD && in_box(px, py, HIT_PAD + 6);
 }
 
+bool visitor_ui_would_take(ElementId e)
+{
+    return visit_accepts(s_game, s_visit->request, e);
+}
+
 VisitAnswer visitor_ui_give(ElementId e)
 {
     int r = s_visit->request;

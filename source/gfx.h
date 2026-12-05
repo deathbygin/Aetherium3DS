@@ -32,7 +32,8 @@ void gfx_icon_silhouette(size_t index, float cx, float cy, float scale, u32 colo
 // Same, faded to alpha (0..1).
 void gfx_icon_fade(size_t index, float cx, float cy, float scale, float alpha);
 
-// printf-style text. `size` is in pixels (approximate line height).
+// printf-style text in the pixel font. `size` is in pixels (the line box's height); above 16
+// the font is drawn at 2x, above 28 at 3x.
 void gfx_text(float x, float y, float size, u32 color, int align, const char* fmt, ...)
     __attribute__((format(printf, 6, 7)));
 

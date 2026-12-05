@@ -6,8 +6,9 @@
 //   discovered=fire,water,earth,air,steam
 //   recipes=water+fire
 //   workspace=steam@12,28;fire@60,28
-//   hints=1,3,120      (banked, discoveries towards next, seconds towards next)
+//   hints=1            (hints banked)
 //   hint=lava,1        (active hint target and level; omitted when none)
+//   tutorial=1f        (the tutorial tips already shown, as bits in hex)
 //   aether=35          (the weaving currency)
 //   woven=fire,water,fire,6|Ember|A spark that never goes out.|Matt
 //                      (a woven element: its pair, category, built-in discoveries before it,
@@ -33,6 +34,7 @@
 #include "hints.h"
 #include "palette.h"
 #include "settings.h"
+#include "tutorial.h"
 #include "visit.h"
 #include "workspace.h"
 
@@ -51,6 +53,7 @@ typedef struct {
     Settings settings;
     Palette palette;
     VisitState visit;
+    TutorialState tutorial;
 } SaveData;
 
 typedef enum {

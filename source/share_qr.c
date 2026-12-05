@@ -38,18 +38,12 @@ bool share_qr_dark(const ShareQr* qr, int x, int y)
 #define CARD_TEXT    2   // pixels per font pixel
 #define CARD_LINE    ((FONT_PX_BITS_H + 3) * CARD_TEXT)  // a line of text, with room below
 
-// Card text in the game's pixel font (ASCII; anything else is drawn as '?').
-static int glyph_of(char c)
-{
-    unsigned char u = (unsigned char)c;
-    return (u >= 32 && u <= 126 ? u : '?') - 32;
-}
-
+// Card text in the game's pixel font (UTF-8; characters it doesn't have are drawn as '?').
 static int text_width(const char* s)
 {
     int w = 0;
-    for (; *s; s++)
-        w += (FONT_PX_ASCII_W[glyph_of(*s)] + 1) * CARD_TEXT;
+    while (*s)
+        w += (FONT_PX_W[font_px_next(&s)] + 1) * CARD_TEXT;
     return w > 0 ? w - CARD_TEXT : 0;
 }
 
@@ -59,10 +53,10 @@ static bool text_pixel(const char* s, int x, int y)
     if (x < 0 || y < 0 || y >= FONT_PX_BITS_H * CARD_TEXT)
         return false;
     int gx = x / CARD_TEXT, gy = y / CARD_TEXT;
-    for (; *s; s++) {
-        int g = glyph_of(*s), w = FONT_PX_ASCII_W[g];
+    while (*s) {
+        int g = font_px_next(&s), w = FONT_PX_W[g];
         if (gx < w)
-            return (FONT_PX_ASCII_BITS[g][gy] & (0x80 >> gx)) != 0;
+            return (FONT_PX_BITS[g][gy] & (0x80 >> gx)) != 0;
         gx -= w + 1;
         if (gx < 0)
             return false;  // the gap between glyphs
@@ -131,7 +125,7 @@ bool share_png_write(const char* path, const ShareQr* qr, const uint32_t* sprite
 {
     if (qr->size <= 0)
         return false;
-    char line2[WOVEN_BY_MAX + 16];
+    char line2[TEXT_BUF(WOVEN_BY_MAX) + 16];
     snprintf(line2, sizeof(line2), "Woven by %s", by && by[0] ? by : "a friend");
     const char* lines[2] = { name ? name : "", line2 };
     int qr_px = (qr->size + 2 * CARD_QUIET) * CARD_SCALE;

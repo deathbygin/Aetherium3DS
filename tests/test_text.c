@@ -1,0 +1,216 @@
+// Host tests for the game's longer texts and the tutorial:
+//  - every Info topic and tutorial tip fits its box, wrapped exactly as gfx.c wraps the pixel font;
+//  - every character in them is in the font;
+//  - the tutorial shows its tips in order, each once, as the game reaches them.
+#include <stdio.h>
+#include <string.h>
+
+#include "info_text.h"
+#include "pxfont_glyphs.h"
+#include "tutorial.h"
+
+static int s_checks, s_failures;
+#define CHECK(cond, ...)                                              \
+    do {                                                              \
+        s_checks++;                                                   \
+        if (!(cond)) {                                                \
+            s_failures++;                                             \
+            printf("FAIL %s:%d: %s -- ", __FILE__, __LINE__, #cond);  \
+            printf(__VA_ARGS__);                                      \
+            printf("\n");                                             \
+        }                                                             \
+    } while (0)
+
+// --- gfx.c's pixel-font wrap (1x: every size up to 16) -----------------------------------------
+static int width_n(const char* s, const char* end)
+{
+    int total = 0;
+    while (s < end && *s)
+        total += FONT_PX_W[font_px_next(&s)] + 1;
+    return total > 0 ? total - 1 : 0;
+}
+
+// Lines px_text_wrap draws for `str` at `width`; *widest gets the widest line.
+static int wrap_lines(const char* str, int width, int* widest)
+{
+    int lines = 0;
+    *widest = 0;
+    const char* p = str;
+    while (*p) {
+        const char* line = p;
+        const char* end = p;
+        const char* q = p;
+        while (*q && *q != '\n') {
+            const char* word_end = q;
+            while (*word_end && *word_end != ' ' && *word_end != '\n')
+                word_end++;
+            if (end != line && width_n(line, word_end) > width)
+                break;
+            end = word_end;
+            q = word_end;
+            while (*q == ' ')
+                q++;
+        }
+        if (end == line)
+            end = q;
+        int w = width_n(line, end);
+        if (w > *widest)
+            *widest = w;
+        lines++;
+        p = end;
+        while (*p == ' ')
+            p++;
+        if (*p == '\n')
+            p++;
+    }
+    return lines;
+}
+
+// True if every character of s is in the pixel font (a '?' is only allowed as itself).
+static bool all_in_font(const char* s)
+{
+    while (*s) {
+        if (*s == '\n') {  // a line break, not drawn
+            s++;
+            continue;
+        }
+        bool question = *s == '?';
+        if (font_px_next(&s) == '?' - 32 && !question)
+            return false;
+    }
+    return true;
+}
+
+static void test_info_fits(void)
+{
+    for (int t = 0; t < INFO_TABS; t++) {
+        const InfoTab* tab = &g_info_tabs[t];
+        CHECK(tab->name && tab->count > 0 && tab->count <= INFO_TOPICS_MAX, "tab %d", t);
+        CHECK(all_in_font(tab->name), "tab name %s", tab->name);
+        for (int i = 0; i < tab->count; i++) {
+            const InfoTopic* tp = &tab->topics[i];
+            CHECK(tp->title && tp->text, "%s topic %d", tab->name, i);
+            if (!tp->title || !tp->text)
+                continue;
+            int widest;
+            int lines = wrap_lines(tp->text, INFO_TEXT_W, &widest);
+            CHECK(lines <= INFO_TEXT_LINES, "%s / %s: %d lines", tab->name, tp->title, lines);
+            CHECK(widest <= INFO_TEXT_W, "%s / %s: a word too long", tab->name, tp->title);
+            CHECK(all_in_font(tp->title) && all_in_font(tp->text), "%s / %s: character not in the font",
+                  tab->name, tp->title);
+            CHECK(2 * width_n(tp->title, tp->title + strlen(tp->title)) <= INFO_TITLE_W, "%s: title too long at 2x",
+                  tp->title);
+        }
+        for (int i = tab->count; i < INFO_TOPICS_MAX; i++)
+            CHECK(!tab->topics[i].title, "%s: topics past its count", tab->name);
+    }
+}
+
+static void test_tips_fit(void)
+{
+    for (int i = 0; i < TIP_COUNT; i++) {
+        const TipInfo* tip = &g_tips[i];
+        CHECK(tip->title && tip->text, "tip %d has text", i);
+        if (!tip->title || !tip->text)
+            continue;
+        int widest;
+        int w = tip->action ? TIP_NOTE_W : TIP_TEXT_W, max = tip->action ? TIP_NOTE_LINES : TIP_TEXT_LINES;
+        int lines = wrap_lines(tip->text, w, &widest);
+        CHECK(lines <= max, "tip %s: %d lines", tip->title, lines);
+        CHECK(all_in_font(tip->title) && all_in_font(tip->text), "tip %s: character not in the font", tip->title);
+    }
+}
+
+// --- tutorial order -----------------------------------------------------------------------------
+static TipId next(TutorialState* t, TutorialFacts* f)
+{
+    return tutorial_next(t, f);
+}
+
+// Shows the current tip and dismisses it (as "Got it", or the action being done).
+static TipId show_and_close(TutorialState* t, TutorialFacts* f)
+{
+    TipId tip = next(t, f);
+    if (tip != TIP_NONE && !g_tips[tip].action)
+        tutorial_mark(t, tip);
+    return tip;
+}
+
+static void test_tutorial_order(void)
+{
+    TutorialState t;
+    tutorial_new(&t);
+    TutorialFacts f = { .discoveries = TUTORIAL_START_COUNT };
+
+    CHECK(show_and_close(&t, &f) == TIP_WELCOME, "welcome first");
+    CHECK(next(&t, &f) == TIP_PLACE, "then place");
+    f.ws_items = 1;
+    CHECK(next(&t, &f) == TIP_COMBINE && tutorial_seen(&t, TIP_PLACE), "placing finishes it; then combine");
+    f.fizzles = 1;  // a miss while learning: the fizzle tip waits for the combine step
+    CHECK(next(&t, &f) == TIP_COMBINE, "combine still showing");
+    f.discoveries++;
+    f.ws_items = 1;
+    CHECK(show_and_close(&t, &f) == TIP_DISCOVERY && tutorial_seen(&t, TIP_COMBINE), "discovery");
+    CHECK(show_and_close(&t, &f) == TIP_AETHER, "aether after the discovery");
+    CHECK(show_and_close(&t, &f) == TIP_FIZZLE, "then the fizzle");
+    CHECK(next(&t, &f) == TIP_NONE, "quiet for now");
+
+    f.discoveries = TUTORIAL_PALETTE_COUNT;
+    CHECK(show_and_close(&t, &f) == TIP_PALETTE, "palette when the toolbar spills");
+    f.ws_items = TUTORIAL_CLEAR_ITEMS;
+    CHECK(show_and_close(&t, &f) == TIP_CLEAR, "clear when the workspace fills");
+    f.discoveries = TUTORIAL_HINT_COUNT;
+    CHECK(show_and_close(&t, &f) == TIP_HINT, "hint");
+    f.discoveries = TUTORIAL_MENU_COUNT;
+    CHECK(show_and_close(&t, &f) == TIP_MENU, "menu");
+    f.visitor_here = true;
+    f.weave_offer = true;
+    CHECK(show_and_close(&t, &f) == TIP_WEAVE, "a waiting weave prompt goes first");
+    CHECK(show_and_close(&t, &f) == TIP_VISITOR, "visitor");
+    CHECK(next(&t, &f) == TIP_NONE, "all done");
+    for (int i = 0; i < TIP_COUNT; i++)
+        CHECK(tutorial_seen(&t, (TipId)i), "tip %d seen", i);
+}
+
+static void test_tutorial_hint_by_fizzles(void)
+{
+    TutorialState t;
+    tutorial_new(&t);
+    tutorial_loaded(&t, TUTORIAL_START_COUNT + 1);
+    TutorialFacts f = { .discoveries = TUTORIAL_START_COUNT + 1 };
+    CHECK(!tutorial_seen(&t, TIP_DISCOVERY) && tutorial_seen(&t, TIP_COMBINE), "loaded mid-game skips the opening");
+    tutorial_mark(&t, TIP_DISCOVERY);
+    tutorial_mark(&t, TIP_AETHER);
+    f.fizzles = 1;
+    CHECK(show_and_close(&t, &f) == TIP_FIZZLE, "first miss");
+    f.fizzles = TUTORIAL_HINT_FIZZLES - 1;
+    CHECK(next(&t, &f) == TIP_NONE, "not yet");
+    f.fizzles = TUTORIAL_HINT_FIZZLES;
+    CHECK(next(&t, &f) == TIP_HINT, "hint after a few misses");
+}
+
+static void test_tutorial_new_game_quick_player(void)
+{
+    // Someone who places and combines before reading on: the action tips close themselves.
+    TutorialState t;
+    tutorial_new(&t);
+    TutorialFacts f = { .discoveries = TUTORIAL_START_COUNT };
+    CHECK(show_and_close(&t, &f) == TIP_WELCOME, "welcome");
+    f.discoveries++;
+    f.ws_items = 2;
+    CHECK(next(&t, &f) == TIP_DISCOVERY, "skips straight to the discovery");
+    CHECK(tutorial_seen(&t, TIP_PLACE) && tutorial_seen(&t, TIP_COMBINE), "both steps count as done");
+    tutorial_loaded(&t, TUTORIAL_START_COUNT);  // a fresh save stays as it was
+    CHECK(!tutorial_seen(&t, TIP_DISCOVERY), "nothing else marked");
+}
+
+int main(void)
+{
+    test_info_fits();
+    test_tips_fit();
+    test_tutorial_order();
+    test_tutorial_hint_by_fizzles();
+    test_tutorial_new_game_quick_player();
+    printf("%s: %d checks, %d failed (text + tutorial)\n", s_failures ? "FAILED" : "OK", s_checks, s_failures);
+    return s_failures ? 1 : 0;
+}
