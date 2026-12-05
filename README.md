@@ -162,7 +162,8 @@ again (or A) to go there. Leaving a place brings you back to the map. Locked pla
 how to open them: the Mystic's Shack at 10 discoveries, the Scrying Pool with the first woven element or
 30 discoveries. A toast and a tutorial tip announce a newly opened place. The map picture is traced from
 `art/map_source.jpg` by `tools/make_map_art.py` (320x240, one art pixel per screen pixel); the buildings'
-boxes there must match `source/places.c`.
+boxes there must match `source/places.c`. The same tool writes `source/map_shapes.h`, each building's
+hand-traced outline, which the highlight glow and the locked shading follow.
 
 **The Mystic's Shack.** Map → Mystic's Shack trades the 3DS's own Play Coins (one for every 100 steps
 walked, up to 300) for Aether: 5 Aether per coin. Pick how many (D-pad: ±1 left/right, ±10 up/down, Y or

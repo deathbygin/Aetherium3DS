@@ -4,6 +4,7 @@
 
 #include "game.h"
 #include "layout.h"
+#include "map_shapes.h"
 #include "places.h"
 #include "playcoin.h"
 #include "workspace.h"
@@ -386,6 +387,14 @@ static void test_places(void)
         CHECK(place_at(pi->name_x, pi->name_y) == p, "%s: its name", pi->name);
         CHECK(pi->x >= 0 && pi->y >= 0 && pi->x + pi->w <= BOTTOM_W && pi->name_y + 7 <= SCREEN_H,
               "%s: on screen", pi->name);
+        // its traced silhouette (map_shapes.h) lies inside its tap box
+        const MapShape* sh = &MAP_SHAPES[p];
+        CHECK(sh->n_body > 0 && sh->n_rim1 > 0 && sh->n_rim2 > 0, "%s: has a shape", pi->name);
+        for (int i = 0; i < sh->n_body; i++) {
+            const MapRun* r = &sh->body[i];
+            CHECK(r->x >= pi->x && r->x + r->w <= pi->x + pi->w && r->y >= pi->y && r->y < pi->y + pi->h,
+                  "%s: shape row %d (%d..%d) outside its box", pi->name, r->y, r->x, r->x + r->w);
+        }
         for (int q = p + 1; q < PLACE_COUNT; q++) {
             const PlaceInfo* o = &g_places[q];
             CHECK(pi->x + pi->w <= o->x || o->x + o->w <= pi->x || pi->y + pi->h <= o->y || o->y + o->h <= pi->y,

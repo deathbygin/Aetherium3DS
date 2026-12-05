@@ -8,6 +8,7 @@
 #include "audio.h"
 #include "gfx.h"
 #include "layout.h"
+#include "map_shapes.h"
 #include "playcoin.h"
 #include "theme.h"
 #include "ui.h"
@@ -234,19 +235,27 @@ static void label(const PlaceInfo* pi, bool sel, bool open)
     gfx_text(x + 5, y + 1, 11, sel ? T_INK_RED : open ? T_INK : T_INK_DIM, TEXT_LEFT, "%s", pi->name);
 }
 
+static void fill_runs(const MapRun* r, int n, u32 color)
+{
+    for (int i = 0; i < n; i++)
+        gfx_rect(r[i].x, r[i].y, r[i].w, 1, color);
+}
+
 void map_draw_bottom(void)
 {
     gfx_art(UI_ART_MAP, 0, 0);
     for (int p = 0; p < PLACE_COUNT; p++) {
         const PlaceInfo* pi = &g_places[p];
+        const MapShape* sh = &MAP_SHAPES[p];
         bool open = place_unlocked(s_game, (PlaceId)p), sel = p == s_sel;
         if (!open) {  // shown, but in shadow and padlocked
-            gfx_rrect(pi->x, pi->y, pi->w, pi->h, 6, T_MAP_VEIL);
+            fill_runs(sh->body, sh->n_body, T_MAP_VEIL);
             ui_padlock(pi->x + pi->w / 2.0f, pi->y + pi->h / 2.0f + 3);
         }
-        if (sel) {
-            float a = 0.6f + 0.4f * sinf(s_t * 5);
-            gfx_rrect_line(pi->x - 3, pi->y - 3, pi->w + 6, pi->h + 6, 7, 2, T_MAP_RING_A((u8)(255 * a)));
+        if (sel) {  // a glow traced round the building's own edges
+            float a = 0.8f + 0.2f * sinf(s_t * 5);
+            fill_runs(sh->rim1, sh->n_rim1, T_MAP_GLOW_A((u8)(255 * a)));
+            fill_runs(sh->rim2, sh->n_rim2, T_MAP_HALO_A((u8)(200 * a)));
         }
         label(pi, sel, open);
     }

@@ -92,7 +92,8 @@
 
 // --- The Map (map.c) ------------------------------------------------------------------------
 #define T_MAP_VEIL      RGBA(22, 14, 8, 140)      // over a locked place's building
-#define T_MAP_RING_A(a) RGBA(255, 226, 140, (a))  // round the highlighted place
+#define T_MAP_GLOW_A(a) RGBA(255, 246, 200, (a))  // the highlighted place: the line hugging its edges
+#define T_MAP_HALO_A(a) RGBA(255, 196, 70, (a))   // ... and the warm halo just outside it
 #define T_LOCK          RGB(196, 154, 64)         // a padlock (brass)
 #define T_LOCK_DARK     RGB(92, 62, 24)
 #define T_LOCK_LIGHT    RGB(240, 210, 130)
