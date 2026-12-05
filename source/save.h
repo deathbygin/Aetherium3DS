@@ -10,8 +10,12 @@
 //   hint=lava,1        (active hint target and level; omitted when none)
 //   tutorial=1f        (the tutorial tips already shown, as bits in hex)
 //   aether=35          (the weaving currency)
-//   places=2,1,40      (elements shared and scryed at the Scrying Pool, Play Coins given to the
-//                       Mystic; omitted when all 0)
+//   places=2,1,40,3,450 (elements shared and scryed at the Scrying Pool, Play Coins given to the
+//                       Mystic, elements sold to the Market and the Aether it paid; omitted when
+//                       all 0. Older saves have only the first three)
+//   market=20427,-1,glass,!brick,- (the Market: the day its demand is for, the day a refresh was
+//                       last bought, then each stall: an element in demand, !element once sold,
+//                       or - out of stock; omitted before the Market has opened)
 //   woven=fire,water,fire,6|Ember|A spark that never goes out.|Matt
 //                      (a woven element: its pair, category, built-in discoveries before it,
 //                       name, description and creator (empty: not known); the Nth line is
@@ -34,6 +38,7 @@
 
 #include "game.h"
 #include "hints.h"
+#include "market.h"
 #include "palette.h"
 #include "settings.h"
 #include "tutorial.h"
@@ -56,6 +61,7 @@ typedef struct {
     Palette palette;
     VisitState visit;
     TutorialState tutorial;
+    MarketState market;
 } SaveData;
 
 typedef enum {

@@ -5,6 +5,7 @@
 #include "game.h"
 #include "layout.h"
 #include "map_shapes.h"
+#include "market.h"
 #include "places.h"
 #include "playcoin.h"
 #include "workspace.h"
@@ -404,6 +405,97 @@ static void test_places(void)
     CHECK(place_at(5, 5) == PLACE_NONE && place_at(BOTTOM_W / 2, 222) == PLACE_NONE, "open land and Close: no place");
 }
 
+// The Market: what's in demand, selling it once, the daily and bought refreshes, out of stock.
+static void test_market(void)
+{
+    GameState g;
+    game_new(&g);
+    MarketState m, m2;
+    market_new(&m);
+    CHECK(m.day == MARKET_NO_DAY && market_left(&m) == 0, "a new Market has nothing yet");
+    CHECK(market_update(&m, &g, 100) && m.day == 100, "the first day stocks it");
+    CHECK(market_left(&m) == MARKET_SLOTS, "three in demand");
+    for (int i = 0; i < MARKET_SLOTS; i++) {
+        CHECK(market_makeable(&g, m.want[i]), "stall %d: one combination away", i);
+        for (int j = i + 1; j < MARKET_SLOTS; j++)
+            CHECK(m.want[i] != m.want[j], "stalls %d and %d differ", i, j);
+    }
+    CHECK(!market_update(&m, &g, 100), "the same day: no change");
+    market_new(&m2);
+    market_update(&m2, &g, 100);
+    CHECK(memcmp(m.want, m2.want, sizeof(m.want)) == 0, "the same day always picks the same");
+    CHECK(!market_makeable(&g, EL_FIRE), "discovered: not makeable");
+
+    // selling
+    ElementId e = m.want[1];
+    int before = g.aether;
+    CHECK(market_sell(&m, &g, EL_FIRE) == 0, "not in demand: nothing");
+    game_discover(&g, e);
+    int pay = market_sell(&m, &g, e);
+    CHECK(pay == MARKET_PAYOUT * g_elements[e].cost && pay > 0, "pays 5x its price (%d)", pay);
+    CHECK(g.aether == before + pay, "into the purse");
+    CHECK(market_stall(&m, 1) == STALL_SOLD && market_left(&m) == 2, "sold out");
+    CHECK(g.places.sold == 1 && g.places.earned == pay, "counted");
+    CHECK(market_sell(&m, &g, e) == 0, "only once");
+
+    // the bought refresh: once a day, replaces what hasn't sold
+    g.aether = MARKET_REFRESH_COST - 1;
+    CHECK(market_can_refresh(&m, &g, 100) == REFRESH_NO_AETHER, "needs the Aether");
+    g.aether = 500;
+    ElementId old0 = m.want[0], old2 = m.want[2];
+    CHECK(market_refresh(&m, &g, 100) == REFRESH_OK && g.aether == 500 - MARKET_REFRESH_COST, "refreshed");
+    CHECK(m.want[1] == e && market_stall(&m, 1) == STALL_SOLD, "the sold stall stays");
+    CHECK(m.want[0] != old0 && m.want[2] != old2 && m.want[0] != old2 && m.want[2] != old0, "new demand");
+    CHECK(market_makeable(&g, m.want[0]) && market_makeable(&g, m.want[2]), "still one combination away");
+    CHECK(market_refresh(&m, &g, 100) == REFRESH_USED && g.aether == 400, "once a day");
+    CHECK(market_update(&m, &g, 101) && market_left(&m) == MARKET_SLOTS, "a new day: three again");
+    CHECK(market_can_refresh(&m, &g, 101) == REFRESH_OK, "and a refresh to buy");
+
+    // discovered some other way while in demand (an edited save): sold, not paid
+    before = g.aether;
+    game_discover(&g, m.want[0]);
+    CHECK(market_update(&m, &g, 101) && market_stall(&m, 0) == STALL_SOLD && g.aether == before, "marked sold");
+
+    // out of stock: only one element left to make
+    GameState full;
+    game_new(&full);
+    for (int x = 0; x < ELEMENT_COUNT; x++)
+        game_discover(&full, (ElementId)x);
+    ElementId last = g_recipes[0].result;
+    full.discovered[last] = false;
+    CHECK(market_makeable(&full, last), "the one left");
+    market_new(&m);
+    market_update(&m, &full, 5);
+    CHECK(market_left(&m) == 1, "one in demand");
+    int out = 0;
+    for (int i = 0; i < MARKET_SLOTS; i++)
+        out += market_stall(&m, i) == STALL_OUT_OF_STOCK;
+    CHECK(out == MARKET_SLOTS - 1, "the rest out of stock");
+    full.aether = 1000;
+    CHECK(market_can_refresh(&m, &full, 5) == REFRESH_NOTHING, "nothing else to stock");
+    full.discovered[last] = true;
+    market_new(&m);
+    market_update(&m, &full, 6);
+    CHECK(market_left(&m) == 0 && market_stall(&m, 0) == STALL_OUT_OF_STOCK, "everything found: all out of stock");
+
+    // the save's text
+    char buf[160];
+    market_new(&m);
+    market_update(&m, &g, 200);
+    m.sold[2] = true;
+    m.want[1] = ELEMENT_NONE;
+    m.refreshed = 199;
+    market_format(&m, buf, sizeof(buf));
+    CHECK(market_parse(&m2, buf) && m2.day == 200 && m2.refreshed == 199, "read back: %s", buf);
+    CHECK(memcmp(m.want, m2.want, sizeof(m.want)) == 0 && m2.sold[2] && !m2.sold[0] && !m2.sold[1], "stalls: %s", buf);
+    const char* bad[] = { "", "1,2,3", "x,1,fire,water,-", "1,1,fire,water,-,-", "1,,fire,water,-" };
+    for (int i = 0; i < 5; i++)
+        CHECK(!market_parse(&m2, bad[i]) && m2.day == MARKET_NO_DAY, "bad: '%s'", bad[i]);
+    CHECK(market_parse(&m2, "7,x,nosuch,steam,steam") && m2.refreshed == MARKET_NO_DAY &&
+              m2.want[0] == ELEMENT_NONE && m2.want[1] == EL_STEAM && m2.want[2] == ELEMENT_NONE,
+          "lenient: unknown and repeated stalls are out of stock");
+}
+
 int main(void)
 {
     test_new_game();
@@ -420,6 +512,7 @@ int main(void)
     test_workspace_anim();
     test_playcoins();
     test_places();
+    test_market();
     printf("%s: %d checks, %d failed (game + workspace)\n", s_failures ? "FAILED" : "OK", s_checks, s_failures);
     return s_failures ? 1 : 0;
 }

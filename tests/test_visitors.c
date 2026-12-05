@@ -476,6 +476,7 @@ static void test_save(void)
     palette_default(&a.palette, &a.game);
     a.visit.rng = 1;
     visit_new(&a.visit);
+    market_new(&a.market);
     a.visit.wait = 123;
     a.visit.request = visit_find_request("farmer_dry");
     a.visit.helped[visit_find_visitor("farmer")] = 4;

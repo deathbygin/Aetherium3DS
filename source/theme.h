@@ -94,6 +94,14 @@
 #define T_MAP_VEIL      RGBA(22, 14, 8, 140)      // over a locked place's building
 #define T_MAP_GLOW_A(a) RGBA(255, 246, 200, (a))  // the highlighted place: the line hugging its edges
 #define T_MAP_HALO_A(a) RGBA(255, 196, 70, (a))   // ... and the warm halo just outside it
+
+// The Market
+#define T_AWNING_RED    RGB(168, 62, 48)   // stall awnings (the map's market: red, blue and cream)
+#define T_AWNING_BLUE   RGB(74, 112, 146)
+#define T_AWNING_CREAM  RGB(238, 228, 202)
+#define T_SOLD_VEIL     RGBA(232, 214, 174, 150)  // a sold stall, faded under its stamp
+#define T_BUBBLE        RGB(252, 247, 233)  // the shopkeeper's speech bubble
+#define T_BUBBLE_RIM    RGB(150, 118, 84)
 #define T_LOCK          RGB(196, 154, 64)         // a padlock (brass)
 #define T_LOCK_DARK     RGB(92, 62, 24)
 #define T_LOCK_LIGHT    RGB(240, 210, 130)

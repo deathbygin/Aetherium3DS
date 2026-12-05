@@ -1,6 +1,6 @@
 #pragma once
 // Places on the Map (map.c): the Aetherium (home: the workbench, Palette, Guestbook and Info),
-// the Mystic's Shack (shack.c) and the Scrying Pool (share_ui.c). Their text, where their
+// the Mystic's Shack (shack.c), the Market (market_ui.c) and the Scrying Pool (share_ui.c). Their text, where their
 // buildings stand on the map picture, and when each opens up.
 // Plain C (tested on the host).
 #include <stdbool.h>
@@ -11,6 +11,7 @@ typedef enum {
     PLACE_NONE = -1,
     PLACE_AETHERIUM,
     PLACE_SHACK,
+    PLACE_MARKET,
     PLACE_POOL,
     PLACE_COUNT
 } PlaceId;
@@ -29,6 +30,7 @@ typedef struct {
 extern const PlaceInfo g_places[PLACE_COUNT];
 
 #define PLACE_SHACK_DISCOVERIES 10  // the Shack opens at this many discoveries
+#define PLACE_MARKET_DISCOVERIES 20 // the Market at this many
 #define PLACE_POOL_DISCOVERIES  30  // the Pool at this many, or with the first woven element
 
 // The Map's top card (map.c draws it; tests/test_text.c checks every text fits)

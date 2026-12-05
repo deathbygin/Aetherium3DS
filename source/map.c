@@ -9,6 +9,7 @@
 #include "gfx.h"
 #include "layout.h"
 #include "map_shapes.h"
+#include "market_ui.h"
 #include "playcoin.h"
 #include "theme.h"
 #include "ui.h"
@@ -35,16 +36,18 @@ enum { C_CLOSE };  // ids: UI_ID_MAP0 + control
 static bool s_open;
 static const GameState* s_game;
 static const VisitState* s_visit;
+static const MarketState* s_market;
 static PlaceId s_sel = PLACE_NONE;
 static PlaceId s_target = PLACE_NONE;
 static float s_t;
 static bool s_coins_known;  // the Play Coins could be read (only when the Shack is open to visit)
 static int s_coins;
 
-void map_open(const GameState* g, const VisitState* v, PlaceId sel)
+void map_open(const GameState* g, const VisitState* v, const MarketState* m, PlaceId sel)
 {
     s_game = g;
     s_visit = v;
+    s_market = m;
     s_open = true;
     s_sel = sel;
     s_target = PLACE_NONE;
@@ -169,6 +172,14 @@ static void place_stats(PlaceId p)
         stat(1, "Coins given", "%d", ps->coins);
         stat(2, "Aether gained", "%d", ps->coins * PLAYCOIN_AETHER);
         break;
+    case PLACE_MARKET: {
+        long long min = (market_ms_to_tomorrow() + 59999) / 60000;
+        stat(0, "In demand today", "%d / %d", market_left(s_market), MARKET_SLOTS);
+        stat(1, "New demand in", "%dh %dm", (int)(min / 60), (int)(min % 60));
+        stat(2, "Elements sold", "%d", ps->sold);
+        stat(3, "Aether earned", "%d", ps->earned);
+        break;
+    }
     case PLACE_POOL:
         stat(0, "Elements shared", "%d", ps->shared);
         stat(1, "Elements scryed", "%d", ps->scryed);

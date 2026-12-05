@@ -207,6 +207,7 @@ static void test_save_fields(void)
     a.hints.target = EL_STONE;  // lava + water: makeable
     a.hints.level = 2;
     visit_new(&a.visit);
+    market_new(&a.market);
     tutorial_new(&a.tutorial);
     tutorial_mark(&a.tutorial, TIP_PLACE);
     tutorial_mark(&a.tutorial, TIP_VISITOR);

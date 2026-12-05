@@ -108,9 +108,16 @@ size_t save_serialize(const SaveData* d, char* buf, size_t cap)
     if (!appendf(buf, cap, &n, "aether=%d\n", d->game.aether))
         return 0;
     const PlaceStats* ps = &d->game.places;
-    if ((ps->shared || ps->scryed || ps->coins) &&
-        !appendf(buf, cap, &n, "places=%d,%d,%d\n", ps->shared, ps->scryed, ps->coins))
+    if ((ps->shared || ps->scryed || ps->coins || ps->sold || ps->earned) &&
+        !appendf(buf, cap, &n, "places=%d,%d,%d,%d,%d\n", ps->shared, ps->scryed, ps->coins, ps->sold,
+                 ps->earned))
         return 0;
+    if (d->market.day != MARKET_NO_DAY) {
+        char m[160];
+        market_format(&d->market, m, sizeof(m));
+        if (!appendf(buf, cap, &n, "market=%s\n", m))
+            return 0;
+    }
     const VisitState* v = &d->visit;
     if (!appendf(buf, cap, &n, "visit=%d,%s\n", (int)v->wait, v->request >= 0 ? g_requests[v->request].id : "-"))
         return 0;
@@ -410,14 +417,15 @@ static void reset_data(SaveData* d)
     palette_default(&d->palette, &d->game);
     visit_new(&d->visit);
     tutorial_new(&d->tutorial);
+    market_new(&d->market);
 }
 
-// places=shared,scryed,coins: each a count from 0; a bad or missing field reads as 0.
+// places=shared,scryed,coins,sold,earned: each a count from 0; a bad or missing field reads as 0.
 static void parse_places(const char* value, PlaceStats* out)
 {
-    int v[3] = { 0, 0, 0 };
+    int v[5] = { 0, 0, 0, 0, 0 };
     const char* p = value;
-    for (int i = 0; i < 3 && p; i++) {
+    for (int i = 0; i < 5 && p; i++) {
         char* end;
         long x = strtol(p, &end, 10);
         if (end != p && x > 0 && x < 1000000000L)
@@ -429,6 +437,8 @@ static void parse_places(const char* value, PlaceStats* out)
     out->shared = v[0];
     out->scryed = v[1];
     out->coins = v[2];
+    out->sold = v[3];
+    out->earned = v[4];
 }
 
 bool save_parse(const char* text, size_t len, SaveData* out)
@@ -517,6 +527,8 @@ bool save_parse(const char* text, size_t len, SaveData* out)
                 parse_counts(value, visit_find_chain, set_chain, &out->visit);
             else if (strcmp(key, "places") == 0)
                 parse_places(value, &out->game.places);
+            else if (strcmp(key, "market") == 0)
+                market_parse(&out->market, value);
         }
         line = nl ? nl + 1 : NULL;
     }

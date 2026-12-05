@@ -38,11 +38,14 @@ KEEP = [
     ((165, 225, 232, 318), 6),    # the tower's violet spire
     ((800, 225, 880, 285), 3),    # the Shack's lit windows and lanterns
     ((900, 500, 1110, 620), 5),   # the Scrying Pool's water and glow
+    ((678, 552, 722, 572), 3),    # the market's red awning
+    ((742, 562, 784, 584), 3),    # ... and its blue one
 ]
 # The buildings as buttons, in screen pixels: x, y, w, h, then where the name's centre goes
 BUILDINGS = {
     "aetherium": (25, 54, 57, 91, (53, 152)),
     "shack": (213, 43, 40, 37, (233, 88)),
+    "market": (162, 145, 55, 41, (189, 192)),
     "pool": (236, 124, 68, 50, (270, 182)),
 }
 # Each building's silhouette as a polygon in screen pixels (pixel corners), in g_places order
@@ -56,6 +59,11 @@ SHAPES = {
         (226, 49), (232, 47), (238, 46), (239, 43), (243, 43), (243, 52), (245, 55), (247, 58),
         (247, 72), (244, 76), (241, 79), (222, 79), (220, 76), (219, 72), (219, 60), (222, 55),
         (224, 51)],
+    "market": [  # three stalls, the log pile and the cart
+        (180, 147), (193, 147), (197, 149), (203, 148), (210, 152), (210, 160), (213, 161),
+        (213, 170), (215, 172), (215, 180), (208, 182), (203, 180), (200, 184), (190, 184),
+        (186, 181), (182, 184), (179, 183), (176, 180), (168, 180), (164, 177), (164, 172),
+        (170, 170), (176, 170), (177, 163), (178, 152)],
     "pool": [  # the ring of standing stones round the water
         (244, 129), (248, 128), (250, 133), (256, 133), (257, 126), (262, 126), (263, 131),
         (275, 131), (276, 125), (281, 125), (282, 132), (285, 132), (286, 128), (290, 128),

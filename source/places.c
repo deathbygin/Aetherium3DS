@@ -19,6 +19,14 @@ const PlaceInfo g_places[PLACE_COUNT] = {
         "Make 10 discoveries to find the path to the Shack.",
         213, 43, 40, 37, 233, 88,
     },
+    [PLACE_MARKET] = {
+        "The Market",
+        "Traders pay well for what's in demand: three elements each day, each one combination "
+        "away from what you've found.",
+        "\"Bring me something new, friend. I pay in Aether.\"",
+        "Make 20 discoveries to find the Market.",
+        162, 145, 55, 41, 189, 192,
+    },
     [PLACE_POOL] = {
         "The Scrying Pool",
         "Still water that shows far-off things. Send your woven elements to friends as QR codes, "
@@ -34,6 +42,7 @@ bool place_unlocked(const GameState* g, PlaceId p)
     switch (p) {
     case PLACE_AETHERIUM: return true;
     case PLACE_SHACK:     return g->count >= PLACE_SHACK_DISCOVERIES;
+    case PLACE_MARKET:    return g->count >= PLACE_MARKET_DISCOVERIES;
     case PLACE_POOL:      return g->woven_count > 0 || g->count >= PLACE_POOL_DISCOVERIES;
     default:              return false;
     }
@@ -49,7 +58,10 @@ int places_unlocked(const GameState* g)
 
 void place_progress(const GameState* g, PlaceId p, int* have, int* need)
 {
-    *need = p == PLACE_SHACK ? PLACE_SHACK_DISCOVERIES : p == PLACE_POOL ? PLACE_POOL_DISCOVERIES : 0;
+    *need = p == PLACE_SHACK    ? PLACE_SHACK_DISCOVERIES
+            : p == PLACE_MARKET ? PLACE_MARKET_DISCOVERIES
+            : p == PLACE_POOL   ? PLACE_POOL_DISCOVERIES
+                                : 0;
     *have = g->count < *need ? g->count : *need;
 }
 

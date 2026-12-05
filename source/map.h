@@ -7,6 +7,7 @@
 #include <stdbool.h>
 
 #include "game.h"
+#include "market.h"
 #include "places.h"
 #include "visit.h"
 
@@ -17,7 +18,7 @@ typedef enum {
 } MapAction;
 
 // sel: the place to highlight (the one just left), or PLACE_NONE.
-void map_open(const GameState* g, const VisitState* v, PlaceId sel);
+void map_open(const GameState* g, const VisitState* v, const MarketState* m, PlaceId sel);
 bool map_is_open(void);
 MapAction map_input(u32 down);
 PlaceId map_target(void);

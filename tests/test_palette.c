@@ -159,6 +159,7 @@ static void test_save_line(void)
     settings_default(&a.settings);
     palette_default(&a.palette, &a.game);
     visit_new(&a.visit);
+    market_new(&a.market);
     palette_assign(&a.palette, 1, ELEMENT_NONE);
     size_t n = save_serialize(&a, s_buf, sizeof(s_buf));
     CHECK(strstr(s_buf, "\npalette=fire,-,earth,air,steam\n") != NULL, "palette line:\n%s", s_buf);

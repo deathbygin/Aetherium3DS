@@ -65,7 +65,8 @@ const InfoTab g_info_tabs[INFO_TABS] = {
         { "Earning Aether",
           "A new discovery pays back its full price. Making something you already know pays "
           "nothing.\n\n"
-          "Visitors pay well for what they ask for: see the Visitors tab." },
+          "Visitors pay well for what they ask for: see the Visitors tab. The Market, on the "
+          "Map, pays 5 times the price for the three elements in demand there each day." },
         { "Failed combinations",
           "Dropping two elements together that make nothing costs 1 Aether "
           "(nothing if you have none).\n\n"

@@ -45,6 +45,7 @@ static void sample(SaveData* d)
     settings_default(&d->settings);
     palette_default(&d->palette, &d->game);
     visit_new(&d->visit);
+    market_new(&d->market);
 }
 
 static void test_settings(void)
@@ -105,13 +106,23 @@ static void test_places(void)
     CHECK(!strstr(s_buf, "places="), "no places line while all 0");
     CHECK(save_parse(s_buf, n, &b) && b.game.places.shared == 0 && b.game.places.coins == 0, "all 0");
 
-    a.game.places = (PlaceStats){ 3, 2, 140 };
+    a.game.places = (PlaceStats){ 3, 2, 140, 4, 900 };
     n = save_serialize(&a, s_buf, sizeof(s_buf));
-    CHECK(strstr(s_buf, "places=3,2,140\n"), "places line:\n%s", s_buf);
+    CHECK(strstr(s_buf, "places=3,2,140,4,900\n"), "places line:\n%s", s_buf);
     CHECK(save_parse(s_buf, n, &b) && b.game.places.shared == 3 && b.game.places.scryed == 2 &&
-              b.game.places.coins == 140, "read back");
+              b.game.places.coins == 140 && b.game.places.sold == 4 && b.game.places.earned == 900,
+          "read back");
 
-    const char* bodies[] = { "places=x,-4,7\n", "places=5\n", "places=\n" };
+    // the Market: no line until it has stock, then read back
+    CHECK(!strstr(s_buf, "market="), "no market line yet");
+    market_update(&a.market, &a.game, 20500);
+    a.market.sold[0] = true;
+    n = save_serialize(&a, s_buf, sizeof(s_buf));
+    CHECK(strstr(s_buf, "\nmarket=20500,-1,!"), "market line:\n%s", s_buf);
+    CHECK(save_parse(s_buf, n, &b) && b.market.day == 20500 && b.market.sold[0] &&
+              memcmp(b.market.want, a.market.want, sizeof(a.market.want)) == 0, "market read back");
+
+    const char* bodies[] = { "places=x,-4,7\n", "places=5\n", "places=\n" };  // older saves: three fields
     const int want[][3] = { { 0, 0, 7 }, { 5, 0, 0 }, { 0, 0, 0 } };
     for (int i = 0; i < 3; i++) {
         char txt[512];

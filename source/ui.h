@@ -11,7 +11,8 @@
 #include "theme.h"
 
 // Order of the images in ui_art.t3x (tools/gen_ui_art.py)
-enum { UI_ART_WOOD, UI_ART_FELT, UI_ART_SHELF, UI_ART_MYSTIC, UI_ART_MAP };
+enum { UI_ART_WOOD, UI_ART_FELT, UI_ART_SHELF, UI_ART_MYSTIC, UI_ART_MAP, UI_ART_MERCHANT, UI_ART_MERCHANT_BLINK,
+       UI_ART_MERCHANT_TALK };
 
 typedef enum {
     UI_ID_NONE = -1,
@@ -27,7 +28,8 @@ typedef enum {
     UI_ID_TIP0 = UI_ID_INFO0 + 16,     // tutorial tips: UI_ID_TIP0 + control
     UI_ID_SHACK0 = UI_ID_TIP0 + 4,     // the Mystic's Shack: UI_ID_SHACK0 + control
     UI_ID_MAP0 = UI_ID_SHACK0 + 8,     // the Map: UI_ID_MAP0 + control
-    UI_ID_COUNT = UI_ID_MAP0 + 4,
+    UI_ID_MARKET0 = UI_ID_MAP0 + 4,    // the Market: UI_ID_MARKET0 + control
+    UI_ID_COUNT = UI_ID_MARKET0 + 4,
 } UiId;
 
 // Control flags

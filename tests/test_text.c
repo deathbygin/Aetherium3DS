@@ -7,6 +7,7 @@
 
 #include "info_text.h"
 #include "layout.h"
+#include "market.h"
 #include "places.h"
 #include "pxfont_glyphs.h"
 #include "tutorial.h"
@@ -231,6 +232,23 @@ static void test_tutorial_loaded_mid_game(void)
     CHECK(show_and_close(&t, &f) == TIP_FIZZLE, "first miss");
 }
 
+static void test_keeper_fits(void)
+{
+    for (int i = 0; i < KEEPER_COUNT; i++) {
+        const char* s = g_keeper_lines[i];
+        int widest;
+        CHECK(s && all_in_font(s), "keeper line %d", i);
+        if (!s)
+            continue;
+        CHECK(wrap_lines(s, KEEPER_TEXT_W, &widest) <= KEEPER_TEXT_LINES, "keeper line %d: %d lines", i,
+              wrap_lines(s, KEEPER_TEXT_W, &widest));
+    }
+    // his words name the payout and the refresh's price
+    CHECK(MARKET_PAYOUT == 5 && strstr(g_keeper_lines[KEEPER_RULES], "5x"), "payout in his words");
+    CHECK(MARKET_REFRESH_COST == 100 && strstr(g_keeper_lines[KEEPER_RULES], "100 Aether") &&
+              strstr(g_keeper_lines[KEEPER_ASK], "100 Aether"), "refresh price in his words");
+}
+
 static void test_places_fit(void)
 {
     for (int p = 0; p < PLACE_COUNT; p++) {
@@ -255,6 +273,7 @@ int main(void)
     test_info_fits();
     test_tips_fit();
     test_places_fit();
+    test_keeper_fits();
     test_tutorial_order();
     test_tutorial_pool_first();
     test_tutorial_save_bits();

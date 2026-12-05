@@ -27,6 +27,8 @@
 #include "share_ui.h"
 #include "guestbook.h"
 #include "map.h"
+#include "market.h"
+#include "market_ui.h"
 #include "places.h"
 #include "shack.h"
 #include "hwtest_glue.h"
@@ -60,6 +62,8 @@ static Settings s_settings;
 static Palette s_palette;
 static bool s_palette_dirty;
 static VisitState s_visit;
+static MarketState s_market;
+static bool s_market_dirty;     // the Market changed (a sale or new demand): save
 static bool s_visit_dirty;        // a visitor came, was helped or was sent away
 static SaveData s_save;          // scratch for loading/saving (too big for the stack)
 static int s_saved_count = -1;   // discoveries in the last successful save
@@ -92,6 +96,7 @@ static void save_now(void)
     s_save.palette = s_palette;
     s_save.visit = s_visit;
     s_save.tutorial = s_tut;
+    s_save.market = s_market;
     play_snapshot_workspace(&s_save.ws);
     if (save_write_file(SAVE_PATH, &s_save)) {
         s_saved_count = s_game.count;
@@ -103,6 +108,7 @@ static void save_now(void)
         s_palette_dirty = false;
         s_visit_dirty = false;
         s_tut_dirty = false;
+        s_market_dirty = false;
         s_save_warned = false;
     } else if (!s_save_warned) {
         ui_top_toast("Could not save to the SD card.");
@@ -114,7 +120,7 @@ static void save_now(void)
 static bool progress_unsaved(void)
 {
     return s_game.count != s_saved_count || s_game.recipes_found != s_saved_recipes ||
-           s_game.woven_count != s_saved_woven || s_hints_dirty || s_visit_dirty || s_tut_dirty ||
+           s_game.woven_count != s_saved_woven || s_hints_dirty || s_visit_dirty || s_tut_dirty || s_market_dirty ||
            (s_palette_dirty && !palpage_is_open()) ||
            (s_settings_dirty && !menu_is_open());
 }
@@ -174,6 +180,7 @@ static void start_game(void)
         s_visit = s_save.visit;
         s_visit.rng = (u32)osGetTime() | 1;
         s_tut = s_save.tutorial;
+        s_market = s_save.market;
         tutorial_loaded(&s_tut, s_game.count);
         init_screens(&s_save.ws);
         ui_top_show_latest(s_game.order[s_game.count - 1]);
@@ -189,6 +196,7 @@ static void start_game(void)
     s_visit.rng = (u32)osGetTime() | 1;
     visit_new(&s_visit);
     tutorial_new(&s_tut);
+    market_new(&s_market);
     init_screens(NULL);
     s_saved_count = -1;  // write the first save straight away
     if (status == SAVE_CORRUPT)
@@ -202,6 +210,7 @@ static void new_game(void)
     palette_default(&s_palette, &s_game);
     visit_new(&s_visit);
     tutorial_new(&s_tut);
+    market_new(&s_market);
     init_screens(NULL);
     save_now();
     ui_top_toast("A fresh start. Good luck!");
@@ -243,13 +252,32 @@ static void use_hint(void)
     }
 }
 
-// After a discovery: drop the active hint if that was its target.
+// After a discovery: drop the active hint if that was its target, and sell it to the Market
+// if it was in demand there.
 static void track_discoveries(void)
 {
     if (s_game.count == s_seen_count)
         return;
+    if (place_unlocked(&s_game, PLACE_MARKET))
+        for (int i = s_seen_count; i < s_game.count; i++) {
+            ElementId e = s_game.order[i];
+            int pay = market_sell(&s_market, &s_game, e);
+            if (pay > 0) {
+                audio_play(SFX_EARN);
+                ui_top_toast("Sold to the Market: %s! +%d Aether.", element_name(e), pay);
+                s_market_dirty = true;
+            }
+        }
     s_seen_count = s_game.count;
     hints_validate(&s_hints, &s_game);
+}
+
+// The Market's demand changes at midnight (only once it's open). After track_discoveries, so a
+// discovery is sold before the Market would mark it sold unpaid.
+static void update_market(void)
+{
+    if (place_unlocked(&s_game, PLACE_MARKET) && market_update(&s_market, &s_game, market_today()))
+        s_market_dirty = true;  // save the new demand
 }
 
 // --- Weaving --------------------------------------------------------------------------------
@@ -279,7 +307,7 @@ static void update_tutorial(void)
         .pool_open = place_unlocked(&s_game, PLACE_POOL),
     };
     bool covered = weave_is_open() || share_is_open() || guestbook_is_open() || info_is_open() ||
-                   shack_is_open() || map_is_open() ||
+                   shack_is_open() || market_ui_is_open() || map_is_open() ||
                    menu_is_open() || palpage_is_open() || s_fade_dir != 0;
     s_tut_dirty |= tutorial_ui_update(FRAME_DT, &f, covered, play_busy());
 }
@@ -313,7 +341,7 @@ static void on_share_event(ShareEvent ev)
 {
     if (ev == SHARE_CLOSED && s_from_map) {  // back to the Map, where the Pool was entered
         s_from_map = false;
-        map_open(&s_game, &s_visit, PLACE_POOL);
+        map_open(&s_game, &s_visit, &s_market, PLACE_POOL);
     }
     if (ev == SHARE_SENT)
         save_now();  // places.shared counted one more
@@ -336,7 +364,7 @@ static void open_map(void)
 {
     play_cancel();
     audio_play(SFX_CLICK);
-    map_open(&s_game, &s_visit, PLACE_AETHERIUM);
+    map_open(&s_game, &s_visit, &s_market, PLACE_AETHERIUM);
 }
 
 static void on_map_action(MapAction a)
@@ -345,6 +373,7 @@ static void on_map_action(MapAction a)
         return;
     switch (map_target()) {
     case PLACE_SHACK: s_from_map = true; shack_open(&s_game); break;
+    case PLACE_MARKET: s_from_map = true; market_ui_open(&s_game, &s_market); break;
     case PLACE_POOL:  s_from_map = true; share_open(&s_game, SAVE_PATH); break;
     default:          break;
     }
@@ -397,8 +426,9 @@ static void on_visitor_event(VisitorEvent ev)
 // What the PC sees in a test build's status
 static void hwtest_fields(char* out, size_t n)
 {
-    snprintf(out, n, "scene=%s\ndiscovered=%d\naether=%d\nwoven=%d\nmap=%d\n", s_scene == SCENE_TITLE ? "title" : "game",
-             s_game.count, s_game.aether, s_game.woven_count, map_is_open());
+    snprintf(out, n, "scene=%s\ndiscovered=%d\naether=%d\nwoven=%d\nmap=%d\nmarket=%d,%d\n",
+             s_scene == SCENE_TITLE ? "title" : "game", s_game.count, s_game.aether, s_game.woven_count, map_is_open(),
+             market_left(&s_market), s_game.places.sold);
 }
 #endif
 
@@ -483,7 +513,16 @@ int main(void)
                         save_now();  // the Play Coins are already spent: keep the Aether
                     if (!shack_is_open() && s_from_map) {  // back to the Map
                         s_from_map = false;
-                        map_open(&s_game, &s_visit, PLACE_SHACK);
+                        map_open(&s_game, &s_visit, &s_market, PLACE_SHACK);
+                    }
+                } else if (market_ui_is_open()) {
+                    paused = true;
+                    MarketUiEvent ev = market_ui_input(down);
+                    if (ev == MARKET_UI_REFRESHED)
+                        save_now();  // the Aether is spent
+                    if (ev == MARKET_UI_CLOSED && s_from_map) {  // back to the Map
+                        s_from_map = false;
+                        map_open(&s_game, &s_visit, &s_market, PLACE_MARKET);
                     }
                 } else if (map_is_open()) {
                     paused = true;
@@ -558,6 +597,7 @@ int main(void)
                 ui_top_update(FRAME_DT);
                 palpage_update(FRAME_DT);
                 track_discoveries();
+                update_market();
                 update_tutorial();
 
                 // Autosave
@@ -602,6 +642,8 @@ int main(void)
                 map_draw_top();
             else if (shack_is_open())
                 shack_draw_top();
+            else if (market_ui_is_open())
+                market_ui_draw_top();
             else if (palpage_is_open())
                 palpage_draw_top();
             else
@@ -623,6 +665,8 @@ int main(void)
                 map_draw_bottom();
             } else if (shack_is_open()) {
                 shack_draw_bottom();
+            } else if (market_ui_is_open()) {
+                market_ui_draw_bottom();
             } else {
                 if (palpage_is_open() && !weave_full_bottom())
                     palpage_draw_bottom();

@@ -159,11 +159,21 @@ nothing, and a failed combination costs 1. A new game starts with 3 free hints; 
 Aetherium, your home (the workbench, Palette, Guestbook and Info). Each place is a building on the map:
 tap it (or D-pad to it) to read its description, a line of lore and its stats on the top screen; tap it
 again (or A) to go there. Leaving a place brings you back to the map. Locked places show padlocked, with
-how to open them: the Mystic's Shack at 10 discoveries, the Scrying Pool with the first woven element or
+how to open them: the Mystic's Shack at 10 discoveries, the Market at 20, the Scrying Pool with the first woven element or
 30 discoveries. A toast and a tutorial tip announce a newly opened place. The map picture is traced from
 `art/map_source.jpg` by `tools/make_map_art.py` (320x240, one art pixel per screen pixel); the buildings'
 boxes there must match `source/places.c`. The same tool writes `source/map_shapes.h`, each building's
 hand-traced outline, which the highlight glow and the locked shading follow.
+
+**The Market.** Map → Market (it opens at 20 discoveries) shows three elements in demand each day.
+Each is one the player hasn't found yet but can make right now (both ingredients of one of its recipes
+are discovered). Discovering one, wherever the player is, sells it: it pays 5× its price once, with a
+toast, and its stall shows Sold out. Stalls that can't be filled show Out of stock. The demand changes
+at midnight by the 3DS clock, and once a day Refresh (100 Aether) replaces every stall that hasn't sold.
+On the top screen the shopkeeper explains this in a speech bubble: his portrait is traced from
+`art/merchant_source.jpg` by `tools/make_merchant_portrait.py`, with small patches for his blink and
+his mouth as he talks. The rules are plain C in `market.c` (tested); the save
+keeps them in its `market=` line.
 
 **The Mystic's Shack.** Map → Mystic's Shack trades the 3DS's own Play Coins (one for every 100 steps
 walked, up to 300) for Aether: 5 Aether per coin. Pick how many (D-pad: ±1 left/right, ±10 up/down, Y or
@@ -259,6 +269,7 @@ Progress is saved automatically to `sdmc:/3ds/Aetherium3DS/save.dat` (woven elem
 | `visitor_ui.c` + generated `visitor_art.c` | The visitor on the workspace: walking, the speech bubble, picking up, falling, reactions |
 | `guestbook.c` | Guestbook: every visitor, how often they were helped, their storyline |
 | `map.c` | The Map: the places as buildings on a map, their lore and stats |
+| `market.c`, `market_ui.c` | The Market: what's in demand each day and selling it (plain C, tested), and its screens |
 | `places.c` | The places: names, lore, buildings' boxes on the map, when each opens (plain C, tested) |
 | `shack.c` | The Mystic's Shack: Play Coins into Aether, with the Mystic on the top screen |
 | `playcoin.c`, `playcoin_fs.c` | Play Coins: the `gamecoin.dat` layout and exchange limits (plain C, tested), and reading and spending them on the console |

@@ -19,6 +19,8 @@ typedef struct {
     int shared;  // woven elements sent from the Scrying Pool
     int scryed;  // friends' elements received there
     int coins;   // Play Coins given to the Mystic
+    int sold;    // elements sold to the Market (in demand when discovered)
+    int earned;  // Aether the Market paid for them
 } PlaceStats;
 
 typedef struct {
