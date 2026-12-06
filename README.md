@@ -12,6 +12,15 @@ Works on New 3DS and Old 3DS.
 
 DISCLAIMER: AI was used in creating this game. Do not post this code anywhere that AI-generated code is not allowed.
 
+## Install
+
+<img src="media/cia_qr.png" alt="QR code: download the latest Aetherium3DS.cia" width="240">
+
+Scan this with FBI on your 3DS: **Remote Install → Scan QR Code**. It installs the latest
+[Aetherium3DS.cia](https://github.com/deathbygin/Aetherium3DS/releases/latest/download/Aetherium3DS.cia).
+Or download the CIA, or the 3DSX and SMDH for the Homebrew Launcher, from the
+[latest release](https://github.com/deathbygin/Aetherium3DS/releases/latest).
+
 ## Licence
 
 Aetherium is by deathbygin and is released under the [WTFPL](LICENSE), version 2. The vendored QR libraries in
