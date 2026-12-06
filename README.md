@@ -111,7 +111,8 @@ Test builds embed ctr-hwtest's private `token.local`: never share them.
 2. If the base element icons changed, run `python tools/make_app_art.py` (icon.png, CIA banner and jingle).
    The CIA's HOME Menu banner is static: `make cia` builds it with bannertool from `cia/banner.png` and
    `cia/banner.wav`. (Animated 3D banners froze the HOME Menu on a real 3DS, so there is none.)
-3. `make test`, then `make cia`, and ship `Aetherium3DS.3dsx` and `Aetherium3DS.cia`.
+3. `make test`, then `make cia`, and ship `Aetherium3DS.3dsx`, `Aetherium3DS.smdh` and `Aetherium3DS.cia`
+   with `THIRD_PARTY_NOTICES.txt` (the QR libraries' licences ask for it to go with every copy).
 
 The CIA is built by `makerom` and `bannertool` (both in devkitPro's tools) from `cia/app.rsf`, `cia/banner.png`,
 `cia/banner.wav` and `icon.png`. Its unique id (`APP_UNIQUE_ID` in the `Makefile`) must stay the same between
@@ -387,3 +388,9 @@ Progress is saved automatically to `sdmc:/3ds/Aetherium3DS/save.dat` (woven elem
 | `tests/` | Host unit tests (`make test`) |
 | `art/` | Style guide and Phase 0 style samples |
 | `tools/` | Python helpers: `gen_elements.py` (data pipeline), `gen_icons.py` + `icon_lib.py` + `icon_art*.py` (icons), `art_explore.py` (style samples), `gen_pixel_font.py` (small-text font), `make_app_art.py` (48×48 `icon.png`, CIA banner and jingle), `gen_audio.py` (sounds and music), `gen_ui_art.py` (wood, felt and shelf textures), `gen_logo.py` (title logo), `ui_mockups.py` (the UI direction previews), `make_recipe_sheet.py` (`art/element_recipes.png`) |
+
+## Licence
+
+Aetherium is by deathbygin and is released under the [WTFPL](LICENSE), version 2. The vendored QR libraries in
+`source/third_party/` keep their own licences, MIT and ISC; their notices are collected in
+[THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt).

@@ -39,7 +39,7 @@ INCLUDES	:=	include
 GRAPHICS	:=	gfx
 APP_TITLE	:=	Aetherium
 APP_DESCRIPTION	:=	Combine elements, discover the world
-APP_AUTHOR	:=	Aetherium3DS
+APP_AUTHOR	:=	deathbygin
 APP_VERSION	:=	1.0.0
 # CIA only: homebrew product code and a unique id in the homebrew range (0xF8000-0xFFFFF
 # is common; this one is fixed so updates install over the old version)
