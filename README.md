@@ -1,5 +1,9 @@
 # Aetherium3DS
 
+[![Watch the Aetherium trailer (30 s)](media/trailer_thumbnail.jpg)](media/aetherium_trailer.mp4)
+
+*[Watch the trailer](media/aetherium_trailer.mp4) (30 s, recorded in the Azahar emulator).*
+
 A 3DS homebrew game about combining elements to discover new ones. See [PLAN.md](PLAN.md) for the roadmap
 and [art/STYLE_GUIDE.md](art/STYLE_GUIDE.md) for the icon style.
 
@@ -387,6 +391,7 @@ Progress is saved automatically to `sdmc:/3ds/Aetherium3DS/save.dat` (woven elem
 | `cia/` | CIA spec (`app.rsf`), HOME menu banner and jingle |
 | `tests/` | Host unit tests (`make test`) |
 | `art/` | Style guide and Phase 0 style samples |
+| `media/` | The trailer (`aetherium_trailer.mp4`) and its README thumbnail |
 | `tools/` | Python helpers: `gen_elements.py` (data pipeline), `gen_icons.py` + `icon_lib.py` + `icon_art*.py` (icons), `art_explore.py` (style samples), `gen_pixel_font.py` (small-text font), `make_app_art.py` (48×48 `icon.png`, CIA banner and jingle), `gen_audio.py` (sounds and music), `gen_ui_art.py` (wood, felt and shelf textures), `gen_logo.py` (title logo), `ui_mockups.py` (the UI direction previews), `make_recipe_sheet.py` (`art/element_recipes.png`) |
 
 ## Licence
