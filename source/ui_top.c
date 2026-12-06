@@ -226,13 +226,27 @@ static void draw_result(void)
 
 void ui_top_draw_header(void)
 {
-    ui_desk();
     char note[32];
     snprintf(note, sizeof(note), "%d / %d discovered", s_game->count, ELEMENT_COUNT);
-    ui_header("AETHERIUM", note, (float)s_game->count / ELEMENT_COUNT);
+    ui_top_draw_header_as("AETHERIUM", note, (float)s_game->count / ELEMENT_COUNT);
+}
+
+void ui_top_draw_header_as(const char* title, const char* note, float progress)
+{
+    ui_desk();
+    ui_header(title, note, progress);
     float g = s_gain_t > 0 ? s_gain_t / GAIN_TIME : 0;
     ui_aether(LAYOUT_AETHER_X, LAYOUT_RIBBON_Y + 2, s_game->aether, s_gain > 0 && g > 0.6f ? (g - 0.6f) / 0.4f : 0,
               s_gain, g);
+}
+
+bool ui_top_draw_toast(void)
+{
+    if (s_toast_t <= 0)
+        return false;
+    u8 a = s_toast_t < 0.4f ? (u8)(255 * s_toast_t / 0.4f) : 255;
+    ui_text_shadow(200, TOP_FOOTER_Y, 13, T_GLOW_A(a), TEXT_CENTER, "%s", s_toast);
+    return true;
 }
 
 void ui_top_draw(void)
@@ -247,10 +261,7 @@ void ui_top_draw(void)
     else
         draw_result();
 
-    if (s_toast_t > 0) {
-        u8 a = s_toast_t < 0.4f ? (u8)(255 * s_toast_t / 0.4f) : 255;
-        ui_text_shadow(200, TOP_FOOTER_Y, 13, T_GLOW_A(a), TEXT_CENTER, "%s", s_toast);
-    } else {
+    if (!ui_top_draw_toast()) {
         ui_text_shadow(200, TOP_FOOTER_Y + 1, 11, T_CREAM_DIM, TEXT_CENTER,
                        "Y: hint (%d)   R: palette   START: menu",
                        s_hints ? s_hints->banked : 0);

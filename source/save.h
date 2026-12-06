@@ -10,12 +10,17 @@
 //   hint=lava,1        (active hint target and level; omitted when none)
 //   tutorial=1f        (the tutorial tips already shown, as bits in hex)
 //   aether=35          (the weaving currency)
-//   places=2,1,40,3,450 (elements shared and scryed at the Scrying Pool, Play Coins given to the
-//                       Mystic, elements sold to the Market and the Aether it paid; omitted when
-//                       all 0. Older saves have only the first three)
+//   places=2,1,40,3,450,16,10 (elements shared and scryed at the Scrying Pool, Play Coins given to
+//                       the Mystic, elements sold to the Market and the Aether it paid, places
+//                       revealed (bits), and of the coins those traded for energy; omitted when
+//                       all 0. Older saves have fewer: the rest read as 0)
 //   market=20427,-1,glass,!brick,- (the Market: the day its demand is for, the day a refresh was
 //                       last bought, then each stall: an element in demand, !element once sold,
 //                       or - out of stock; omitted before the Market has opened)
+//   battle=85,29440120,golem,120,180,1000,4000,3,450 (the Battlefield: energy, the minute it last
+//                       refilled from, the creature faced (or -), its hit points and most, the
+//                       types of it found (hex bits), creatures beaten and the Aether they paid;
+//                       see battle_format. Omitted before the Battlefield is first entered)
 //   woven=fire,water,fire,6|Ember|A spark that never goes out.|Matt
 //                      (a woven element: its pair, category, built-in discoveries before it,
 //                       name, description and creator (empty: not known); the Nth line is
@@ -36,6 +41,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "battle.h"
 #include "game.h"
 #include "hints.h"
 #include "market.h"
@@ -62,6 +68,7 @@ typedef struct {
     VisitState visit;
     TutorialState tutorial;
     MarketState market;
+    BattleState battle;
 } SaveData;
 
 typedef enum {

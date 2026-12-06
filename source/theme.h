@@ -94,6 +94,42 @@
 #define T_MAP_VEIL      RGBA(22, 14, 8, 140)      // over a locked place's building
 #define T_MAP_GLOW_A(a) RGBA(255, 246, 200, (a))  // the highlighted place: the line hugging its edges
 #define T_MAP_HALO_A(a) RGBA(255, 196, 70, (a))   // ... and the warm halo just outside it
+#define T_FOG_A(a)      RGBA(206, 222, 218, (a))  // the fog drifting off a revealed place
+// The Map's small signs of life (map_fx.c)
+#define T_MAP_WISP_A(a)  RGBA(190, 236, 255, (a))  // wisps of magic off the Scrying Pool: pale blue
+#define T_MAP_WISP2_A(a) RGBA(214, 196, 255, (a))  // ... and lilac
+#define T_MAP_GLINT_A(a) RGBA(250, 254, 255, (a))  // light catching the water
+#define T_MAP_SPARK_A(a) RGBA(236, 214, 255, (a))  // the twinkle on the Aetherium's spire
+#define T_MAP_SMOKE_A(a) RGBA(200, 200, 196, (a))  // the Shack's chimney smoke
+#define T_MAP_ASH_A(a)   RGBA(178, 172, 164, (a))  // smoke off the Battlefield's crater
+#define T_MAP_EMBER_A(a) RGBA(255, 150, 60, (a))   // ... and its embers
+#define T_MAP_GUST_A(a)  RGBA(255, 255, 255, (a))  // a gust of wind
+#define T_MAP_LEAF_A(a)  RGBA(150, 190, 70, (a))   // leaves it carries
+#define T_MAP_LEAF2_A(a) RGBA(216, 150, 60, (a))
+#define T_MAP_BIRD_A(a)  RGBA(34, 30, 34, (a))     // birds (and the Battlefield's crow)
+
+// --- The Battlefield ----------------------------------------------------------------------
+#define T_CHOSEN        RGB(142, 47, 34)      // the ring round the chosen one of a pair of buttons
+#define T_ENERGY        RGB(255, 206, 72)     // the bolt and the energy bar
+#define T_ENERGY_LIGHT  RGB(255, 243, 186)
+#define T_ENERGY_DARK   RGB(132, 78, 18)
+#define T_ENERGY_LOW    RGB(240, 118, 96)     // not enough for a spell
+#define T_HP            RGB(196, 56, 44)      // a creature's hit points
+#define T_HP_LIGHT      RGB(242, 122, 100)
+#define T_HP_LOST       RGB(255, 226, 170)    // the part just lost, before it drains away
+#define T_HP_BACK       RGB(44, 20, 14)
+#define T_STAGE_SKY     RGB(44, 36, 60)       // the backdrop behind the creature: dusk
+#define T_STAGE_HAZE    RGB(112, 74, 62)
+#define T_STAGE_GROUND  RGB(70, 50, 36)
+#define T_STAGE_SOIL    RGB(46, 32, 24)
+#define T_HIT_INK       RGB(255, 246, 228)    // the damage number
+#define T_HIT_WEAK      RGB(255, 204, 60)     // WEAK
+#define T_HIT_RESIST    RGB(176, 184, 196)    // RESIST
+#define T_HIT_EDGE      RGB(34, 16, 10)       // their outline
+#define T_CREATURE_FLASH RGB(255, 255, 255)   // a creature hit
+#define T_RGB_GHOST_MOTE 0xBFEAF2             // motes drifting off Corvin's ghost
+#define T_WEAK_CHIP     RGB(214, 150, 30)     // a found weakness on its card
+#define T_RESIST_CHIP   RGB(110, 118, 132)
 
 // The Market
 #define T_AWNING_RED    RGB(168, 62, 48)   // stall awnings (the map's market: red, blue and cream)

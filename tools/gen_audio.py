@@ -159,6 +159,51 @@ def sfx_earn():
     return out
 
 
+def sfx_rumble():
+    """The ground shaking (the Battlefield's reveal): a low roll of filtered noise that trembles,
+    a few deep thumps, and grit. Its own random numbers, so the other sounds stay as they were."""
+    rng = np.random.default_rng(31)
+    d = 3.2
+    t = t_axis(d)
+    n = len(t)
+    roll = lowpass(lowpass(rng.uniform(-1, 1, n), 220), 220) * 6
+    tremble = 0.65 + 0.35 * (np.sin(2 * np.pi * 7.3 * t) * np.sin(2 * np.pi * 2.1 * t + 1.3))
+    low = 0.5 * np.sin(2 * np.pi * 72 * t) + 0.35 * np.sin(2 * np.pi * 108 * t + 0.7)
+    out = (roll + low * 0.6) * tremble
+    for start in (0.15, 0.9, 1.55, 2.3):  # thumps
+        thump = sweep(120, 50, 0.45) * env(0.45, 0.01, 0.14)
+        mix_at(out, thump * 1.4, start)
+    grit = lowpass(rng.uniform(-1, 1, n), 1400) * (rng.uniform(0, 1, n) > 0.985) * 3
+    out += grit * 0.5
+    shape = np.clip(t / 0.35, 0, 1) * np.clip((d - t) / 1.1, 0, 1)
+    return out * shape
+
+
+def sfx_spell():
+    """A spell cast on the Battlefield: a rising, swelling whoosh with a shimmer on top (as long as
+    its flight, spell_fx.h's SPELL_FLY_TIME). Its own random numbers, like rumble."""
+    rng = np.random.default_rng(41)
+    d = 0.95
+    t = t_axis(d)
+    n = len(t)
+    cut = 300 * (12 ** (t / d))  # the noise opens up as it flies
+    air = lowpass(rng.uniform(-1, 1, n), cut)
+    shimmer = sweep(520, 1560, d) * 0.25 + sweep(780, 2340, d) * 0.12
+    shape = np.clip(t / 0.5, 0, 1) ** 1.5 * np.clip((d - t) / 0.08, 0, 1)
+    return (air * 1.6 + shimmer) * shape
+
+
+def sfx_hit():
+    """A spell hitting a creature: a deep thump, a crack of noise and a short ring."""
+    rng = np.random.default_rng(43)
+    d = 0.6
+    t = t_axis(d)
+    thump = sweep(160, 45, d) * env(d, 0.003, 0.09) * 1.4
+    crack = lowpass(rng.uniform(-1, 1, len(t)), 3200) * env(d, 0.001, 0.035) * 1.2
+    ring = bell(note("E5"), d, 0.12) * 0.25
+    return thump + crack + ring
+
+
 SFX = {
     "pick.wav": sfx_pick,
     "drop.wav": sfx_drop,
@@ -169,6 +214,9 @@ SFX = {
     "remove.wav": sfx_remove,
     "hint.wav": sfx_hint,
     "earn.wav": sfx_earn,
+    "rumble.wav": sfx_rumble,
+    "spell.wav": sfx_spell,
+    "hit.wav": sfx_hit,
 }
 
 

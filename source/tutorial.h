@@ -58,12 +58,18 @@ typedef struct {
     bool pool_open;     // the Scrying Pool is open on the Map
 } TutorialFacts;
 
+// One-off scenes shown elsewhere, kept in the same field (bits no tip uses).
+#define SCENE_GHOST 14  // Corvin's welcome on the first visit to the Battlefield (battle_ui.c)
+
 void tutorial_new(TutorialState* t);
 // After loading a save: a game already under way skips the opening steps.
 void tutorial_loaded(TutorialState* t, int discoveries);
 
 bool tutorial_seen(const TutorialState* t, TipId tip);
 void tutorial_mark(TutorialState* t, TipId tip);
+// A scene (SCENE_*) has played.
+bool tutorial_scene_seen(const TutorialState* t, int scene);
+void tutorial_scene_mark(TutorialState* t, int scene);
 
 // The tip that should be showing now, or TIP_NONE. Action tips whose action is already done are
 // marked seen on the way (so it returns the next one).

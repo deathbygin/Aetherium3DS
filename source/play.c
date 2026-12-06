@@ -5,6 +5,7 @@
 #include <stdlib.h>
 
 #include "audio.h"
+#include "battle.h"
 #include "fx.h"
 #include "palpage.h"
 #include "ui.h"
@@ -48,6 +49,12 @@ static ElementId s_hidden = ELEMENT_NONE;  // a just-woven element, hidden until
 static bool s_holding_visitor;    // the stylus is on the visitor
 static int s_combos;              // combinations made (visitors come sooner)
 static int s_fizzles;             // failed combinations (the tutorial counts them)
+static bool s_spell_mode;         // on the Battlefield: a pair is a spell
+static int s_energy;
+static bool s_can_cast;
+static char s_cant_cast[64];
+static SpellRequest s_spell;
+static bool s_spell_pending;
 
 void play_init(GameState* g, const Workspace* ws, const HintState* hints, Palette* palette)
 {
@@ -64,6 +71,50 @@ void play_init(GameState* g, const Workspace* ws, const HintState* hints, Palett
     fx_clear();
     s_weave_pending = false;
     s_hidden = ELEMENT_NONE;
+}
+
+void play_set_spell_mode(bool on)
+{
+    if (s_holding_visitor || s_drag.active)
+        play_cancel();
+    s_spell_mode = on;
+    s_spell_pending = false;
+    s_weave_pending = false;
+}
+
+bool play_spell_mode(void)
+{
+    return s_spell_mode;
+}
+
+void play_spell_status(int energy, bool can_cast, const char* why)
+{
+    s_energy = energy;
+    s_can_cast = can_cast;
+    snprintf(s_cant_cast, sizeof(s_cant_cast), "%s", why ? why : "");
+}
+
+bool play_take_spell(SpellRequest* out)
+{
+    if (!s_spell_pending)
+        return false;
+    s_spell_pending = false;
+    *out = s_spell;
+    return true;
+}
+
+bool play_gift_element(ElementId e)
+{
+    float x, y;
+    if (!ws_find_free_spot(&s_ws, &x, &y))
+        return false;
+    int i = ws_add(&s_ws, e, x, y);
+    if (i < 0)
+        return false;
+    s_ws.items[i].pop = 1.0f;
+    fx_burst(x + ICON_SIZE / 2, y + ICON_SIZE / 2, g_categories[game_element_category(s_game, e)].color, 16, 110);
+    s_dirty = true;
+    return true;
 }
 
 bool play_take_weave_request(WeaveRequest* out)
@@ -251,7 +302,7 @@ static void pointer_down(float px, float py)
         s_action = PLAY_OPEN_MAP;
         return;
     }
-    if (in_rect(px, py, HINT_X, BTN_ROW_Y, HINT_W, BTN_ROW_H)) {
+    if (!s_spell_mode && in_rect(px, py, HINT_X, BTN_ROW_Y, HINT_W, BTN_ROW_H)) {
         ui_press(UI_ID_HINT);
         s_action = PLAY_USE_HINT;
         return;
@@ -265,7 +316,7 @@ static void pointer_down(float px, float py)
         s_dirty = true;
         return;
     }
-    if (visitor_ui_hit(px, py)) {  // the visitor stands in front of the items
+    if (!s_spell_mode && visitor_ui_hit(px, py)) {  // the visitor stands in front of the items
         visitor_ui_grab(px, py);
         s_holding_visitor = true;
         return;
@@ -380,7 +431,7 @@ static void resolve_drop(void)
         return;
     }
 
-    if (visitor_ui_takes(px, py)) {  // given to the visitor: they keep a right answer
+    if (!s_spell_mode && visitor_ui_takes(px, py)) {  // given to the visitor: they keep a right answer
         // From the palette it's paid for only if they take it.
         if (!d.from_ws && visitor_ui_would_take(d.el)) {
             if (!can_take(d.el))
@@ -435,14 +486,34 @@ static void resolve_drop(void)
         game_buy(s_game, d.el);  // it landed on another item: it's on the workspace
 
     WsItem target = s_ws.items[t];
-    ElementId result;
-    CombineOutcome outcome = game_combine(s_game, d.el, target.el, &result);
-    ui_top_on_combine(outcome, d.el, target.el, result);
+    if (s_spell_mode && s_can_cast) {  // the pair becomes a spell: both leave the workspace
+        ws_remove(&s_ws, t);
+        float bx = target.x + ICON_SIZE / 2, by = target.y + ICON_SIZE / 2;
+        fx_burst(bx, by, g_categories[game_element_category(s_game, d.el)].color, 14, 120);
+        fx_burst(bx, by, g_categories[game_element_category(s_game, target.el)].color, 14, 120);
+        s_spell = (SpellRequest){ d.el, target.el, bx, by };
+        s_spell_pending = true;
+        if (d.from_page)
+            palpage_close();
+        return;
+    }
+    ElementId result = ELEMENT_NONE;
+    CombineOutcome outcome = COMBINE_NOTHING;
+    if (!s_spell_mode) {
+        outcome = game_combine(s_game, d.el, target.el, &result);
+        ui_top_on_combine(outcome, d.el, target.el, result);
+    }
 
     if (outcome == COMBINE_NOTHING) {
         audio_play(SFX_FIZZLE);
-        s_fizzles++;
-        if (d.from_page) {
+        if (s_spell_mode) {
+            ui_top_toast("%s", s_cant_cast);
+            if (d.from_page)
+                palpage_message(s_cant_cast);
+        } else {
+            s_fizzles++;
+        }
+        if (d.from_page && !s_spell_mode) {
             snprintf(msg, sizeof(msg), "%s and %s don't combine.", name, element_name(target.el));
             palpage_message(msg);
         }
@@ -457,7 +528,7 @@ static void resolve_drop(void)
         if (i >= 0) {
             s_ws.items[i].shake = SHAKE_TIME;
             s_weave = (WeaveRequest){ d.el, target.el, s_ws.items[i].x, s_ws.items[i].y, target.x, target.y };
-            s_weave_pending = true;
+            s_weave_pending = !s_spell_mode;
         } else {
             ui_top_toast("The workspace is full. Drag something to Clear to remove it.");
         }
@@ -570,7 +641,10 @@ void play_draw(void)
 {
     ui_mat();
 
-    if (s_ws.count == 0 && !s_drag.active) {
+    if (s_ws.count == 0 && !s_drag.active && s_spell_mode) {
+        ui_text_shadow(160, 80, 13, T_CREAM_DIM, TEXT_CENTER, "Place two elements here, then drop");
+        ui_text_shadow(160, 97, 13, T_CREAM_DIM, TEXT_CENTER, "one on the other to cast a spell.");
+    } else if (s_ws.count == 0 && !s_drag.active) {
         ui_text_shadow(160, 80, 13, T_CREAM_DIM, TEXT_CENTER, "Drag elements up from the palette,");
         ui_text_shadow(160, 97, 13, T_CREAM_DIM, TEXT_CENTER, "or tap one to place it here.");
     }
@@ -583,7 +657,9 @@ void play_draw(void)
     bool visitor_on_clear = s_holding_visitor && visitor_ui_held() && over_clear(s_last_touch.px, s_last_touch.py);
     int on_slot = dragging && s_drag.from_page ? page_drop_slot(dpx, dpy) : -1;
     int hints = s_hints ? s_hints->banked : 0;
-    if (hints > 0 || !s_hints || !hints_for_sale(s_hints, s_game)) {
+    if (s_spell_mode) {  // the Hint button's place shows the energy
+        ui_energy(HINT_X, BTN_ROW_Y, HINT_W, BTN_ROW_H, s_energy, BATTLE_ENERGY_MAX);
+    } else if (hints > 0 || !s_hints || !hints_for_sale(s_hints, s_game)) {
         char hint_label[24];
         snprintf(hint_label, sizeof(hint_label), "Hint: %d", hints);
         ui_button(UI_ID_HINT, HINT_X, BTN_ROW_Y, HINT_W, BTN_ROW_H, hint_label, 12,
@@ -602,7 +678,7 @@ void play_draw(void)
     ui_map_picture(MAP_BTN_X + (MAP_BTN_W - 16) / 2, BTN_ROW_Y + (BTN_ROW_H - 12) / 2 + ui_well_offset(UI_ID_MAP));
 
     // Drop target highlight: the visitor, or an item to combine with
-    bool on_visitor = dragging && !on_clear && on_slot < 0 && visitor_ui_takes(dpx, dpy);
+    bool on_visitor = dragging && !on_clear && on_slot < 0 && !s_spell_mode && visitor_ui_takes(dpx, dpy);
     int target = -1;
     if (dragging && !on_clear && on_slot < 0 && !on_visitor)
         target = ws_item_at(&s_ws, s_drag.x + ICON_SIZE / 2, s_drag.y + ICON_SIZE / 2);
@@ -616,7 +692,8 @@ void play_draw(void)
         draw_item(it->el, it->x, it->y, it->shake, it->pop, true);
     }
 
-    visitor_ui_draw(on_visitor);
+    if (!s_spell_mode)
+        visitor_ui_draw(on_visitor);
     toolbar_draw(s_palette, on_slot, false);
     fx_draw();
     if (visitor_on_clear)
@@ -630,6 +707,9 @@ void play_draw(void)
                            s_drag.from_ws ? "Release to remove" : "Release to discard");
         else if (on_slot >= 0)
             ui_text_shadow(160, TRAY_Y - 18, 11, T_GLOW, TEXT_CENTER, "Put it in slot %d", on_slot + 1);
+        else if (target >= 0 && s_spell_mode)
+            ui_text_shadow(160, TRAY_Y - 18, 11, s_can_cast ? T_GLOW : T_CREAM_DIM, TEXT_CENTER, "%s",
+                           s_can_cast ? "Release to cast a spell" : s_cant_cast);
         else if (on_visitor)
             ui_text_shadow(VISITOR_HOME_X + VISITOR_W, TRAY_Y - 52, 11, T_GLOW, TEXT_RIGHT, "Give it to the %s",
                            visitor_ui_name());

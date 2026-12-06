@@ -4,6 +4,7 @@
 #include <stdarg.h>
 #include <stdio.h>
 
+#include "battle.h"
 #include "layout.h"
 
 #define TAU 6.2831853f
@@ -232,6 +233,42 @@ float ui_price(float x, float y, int cost, bool afford)
     gem(x0 + 4.5f, y + PRICE_H / 2.0f, 2, 3);
     gfx_text(x0 + 9, y + 1, PRICE_TEXT, afford ? T_PRICE_INK : T_PRICE_SHORT, TEXT_LEFT, "%s", buf);
     return w;
+}
+
+void ui_chosen(float x, float y, float w, float h)
+{
+    gfx_rrect_line((int)x - 3, (int)y - 3, (int)w + 6, (int)h + 6, ((int)h + 6) / 2, 2, T_CHOSEN);
+}
+
+void ui_bolt(float cx, float cy, float s)
+{
+    // Two wedges meeting in the middle, as a zigzag; the dark copy below is its edge.
+    for (int k = 0; k < 2; k++) {
+        float ox = cx + (k ? 0 : 1), oy = cy + (k ? 0 : 1);
+        u32 c = k ? T_ENERGY : T_ENERGY_DARK;
+        gfx_triangle(ox + 2.5f * s, oy - 6.5f * s, ox - 3.5f * s, oy + 1.0f * s, ox + 1.2f * s, oy + 1.0f * s, c);
+        gfx_triangle(ox - 2.5f * s, oy + 6.5f * s, ox + 3.5f * s, oy - 1.0f * s, ox - 1.2f * s, oy - 1.0f * s, c);
+    }
+    gfx_triangle(cx + 2.0f * s, cy - 5.0f * s, cx - 1.5f * s, cy, cx, cy, T_ENERGY_LIGHT);
+}
+
+void ui_energy(float x, float y, float w, float h, int energy, int max)
+{
+    x = (int)x, y = (int)y, w = (int)w, h = (int)h;
+    gfx_rrect(x, y, w, h, h / 2, T_WELL_LIP);
+    gfx_rrect(x + 1, y + 1, w - 2, h - 2, h / 2 - 1, T_WELL);
+    ui_bolt(x + 10, y + h / 2, 1.0f);
+    bool low = energy < BATTLE_CAST_ENERGY;
+    gfx_text(x + 19, y + (h - 14) / 2, 14, low ? T_ENERGY_LOW : T_ENERGY_LIGHT, TEXT_LEFT, "%d", energy);
+    float bx = x + 19 + 24, bw = w - 19 - 24 - 7;
+    if (bw > 4) {
+        float t = max > 0 ? (float)energy / max : 0;
+        if (t > 1)
+            t = 1;
+        gfx_rrect(bx, y + h / 2 - 2, bw, 4, 2, T_WELL_DEEP);
+        if (bw * t >= 2)
+            gfx_rrect(bx, y + h / 2 - 2, bw * t, 4, 2, low ? T_ENERGY_LOW : T_ENERGY);
+    }
 }
 
 static void aether_gem(float cx, float cy, float flash)

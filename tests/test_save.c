@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "places.h"
 #include "save.h"
 
 static int s_failures = 0;
@@ -46,6 +47,7 @@ static void sample(SaveData* d)
     palette_default(&d->palette, &d->game);
     visit_new(&d->visit);
     market_new(&d->market);
+    battle_new(&d->battle);
 }
 
 static void test_settings(void)
@@ -97,7 +99,8 @@ static void test_settings(void)
     CHECK(settings_clamp_volume(-15) == 0 && settings_clamp_volume(150) == 100, "clamp range");
 }
 
-// places=shared,scryed,coins: written only when something happened, read back, bad values as 0.
+// places=shared,scryed,coins,sold,earned,revealed,energy_coins: written only when something happened, read
+// back, bad values as 0.
 static void test_places(void)
 {
     SaveData a, b;
@@ -106,12 +109,26 @@ static void test_places(void)
     CHECK(!strstr(s_buf, "places="), "no places line while all 0");
     CHECK(save_parse(s_buf, n, &b) && b.game.places.shared == 0 && b.game.places.coins == 0, "all 0");
 
-    a.game.places = (PlaceStats){ 3, 2, 140, 4, 900 };
+    a.game.places = (PlaceStats){ 3, 2, 140, 4, 900, 0, 30 };
     n = save_serialize(&a, s_buf, sizeof(s_buf));
-    CHECK(strstr(s_buf, "places=3,2,140,4,900\n"), "places line:\n%s", s_buf);
+    CHECK(strstr(s_buf, "places=3,2,140,4,900,0,30\n"), "places line:\n%s", s_buf);
     CHECK(save_parse(s_buf, n, &b) && b.game.places.shared == 3 && b.game.places.scryed == 2 &&
-              b.game.places.coins == 140 && b.game.places.sold == 4 && b.game.places.earned == 900,
+              b.game.places.coins == 140 && b.game.places.sold == 4 && b.game.places.earned == 900 &&
+              b.game.places.revealed == 0 && b.game.places.energy_coins == 30,
           "read back");
+    a.game.places = (PlaceStats){ 0, 0, 5, 0, 0, 0, 9 };
+    n = save_serialize(&a, s_buf, sizeof(s_buf));
+    CHECK(save_parse(s_buf, n, &b) && b.game.places.energy_coins == 5, "energy coins: no more than all coins");
+    a.game.places = (PlaceStats){ 3, 2, 140, 4, 900, 0, 0 };
+
+    // the fog lifted off the Battlefield: that alone writes the line, and it's kept
+    SaveData c;
+    sample(&c);
+    place_reveal(&c.game, PLACE_BATTLEFIELD);
+    size_t cn = save_serialize(&c, s_buf, sizeof(s_buf));
+    CHECK(strstr(s_buf, "places=0,0,0,0,0,16,0\n"), "revealed places line:\n%s", s_buf);
+    CHECK(save_parse(s_buf, cn, &b) && !place_hidden(&b.game, PLACE_BATTLEFIELD), "the Battlefield stays revealed");
+    n = save_serialize(&a, s_buf, sizeof(s_buf));
 
     // the Market: no line until it has stock, then read back
     CHECK(!strstr(s_buf, "market="), "no market line yet");
@@ -122,14 +139,29 @@ static void test_places(void)
     CHECK(save_parse(s_buf, n, &b) && b.market.day == 20500 && b.market.sold[0] &&
               memcmp(b.market.want, a.market.want, sizeof(a.market.want)) == 0, "market read back");
 
-    const char* bodies[] = { "places=x,-4,7\n", "places=5\n", "places=\n" };  // older saves: three fields
-    const int want[][3] = { { 0, 0, 7 }, { 5, 0, 0 }, { 0, 0, 0 } };
-    for (int i = 0; i < 3; i++) {
+    // the Battlefield: no line until it's entered, then read back
+    CHECK(!strstr(s_buf, "battle="), "no battle line yet");
+    a.battle.energy = 85;
+    a.battle.stamp = 29440120;
+    a.battle.creature = CREATURE_GOLEM;
+    a.battle.hp = 120;
+    a.battle.max_hp = 180;
+    a.battle.weak_known = 1u << TRAIT_METAL;
+    a.battle.beaten = 3;
+    a.battle.won = 450;
+    n = save_serialize(&a, s_buf, sizeof(s_buf));
+    CHECK(strstr(s_buf, "\nbattle=85,29440120,golem,120,180,1000,0,3,450\n"), "battle line:\n%s", s_buf);
+    CHECK(save_parse(s_buf, n, &b) && memcmp(&b.battle, &a.battle, sizeof(a.battle)) == 0, "battle read back");
+
+    const char* bodies[] = { "places=x,-4,7\n", "places=5\n", "places=\n", "places=1,2,3,4,5\n" };  // older saves: fewer fields
+    const int want[][3] = { { 0, 0, 7 }, { 5, 0, 0 }, { 0, 0, 0 }, { 1, 2, 3 } };
+    for (int i = 0; i < 4; i++) {
         char txt[512];
         int len = snprintf(txt, sizeof(txt), "AETHERIUM 1\ndiscovered=fire,water,earth,air\n%s", bodies[i]);
         len += snprintf(txt + len, sizeof(txt) - len, "crc=%08lx\n", (unsigned long)save_crc32(txt, (size_t)len));
         CHECK(save_parse(txt, (size_t)len, &b) && b.game.places.shared == want[i][0] &&
-                  b.game.places.scryed == want[i][1] && b.game.places.coins == want[i][2],
+                  b.game.places.scryed == want[i][1] && b.game.places.coins == want[i][2] &&
+                  b.game.places.revealed == 0,
               "lenient places %d", i);
     }
 }

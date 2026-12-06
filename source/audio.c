@@ -20,12 +20,12 @@ typedef struct {
 } Sound;
 
 static const char* const k_sfx_files[SFX_COUNT] = {
-    "pick", "drop", "click", "combine", "discover", "fizzle", "remove", "hint", "earn",
+    "pick", "drop", "click", "combine", "discover", "fizzle", "remove", "hint", "earn", "rumble", "spell", "hit",
 };
 
 // Per-sound loudness trim so effects sit well together (1.0 = as authored).
 static const float k_sfx_gain[SFX_COUNT] = {
-    0.7f, 0.8f, 0.6f, 0.9f, 1.0f, 0.8f, 0.7f, 0.9f, 0.9f,
+    0.7f, 0.8f, 0.6f, 0.9f, 1.0f, 0.8f, 0.7f, 0.9f, 0.9f, 1.0f, 0.7f, 0.9f,
 };
 
 static bool s_ok;

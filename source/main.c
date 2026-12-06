@@ -10,11 +10,15 @@
 // The look comes from theme.h and the components in ui.c.
 // Sounds and music: audio.c (ndsp); the game runs silently if the DSP is unavailable.
 // Visitors: visit.c decides who comes and what counts; visitor_ui.c shows them on the workspace.
+// The Battlefield: battle.c (the rules), battle_ui.c and spell_fx.c (its top screen); its bottom
+// screen is the workbench in spell mode.
 #include <3ds.h>
 #include <citro2d.h>
 #include <stdio.h>
 
 #include "audio.h"
+#include "battle.h"
+#include "battle_ui.h"
 #include "game.h"
 #include "gfx.h"
 #include "hints.h"
@@ -30,6 +34,7 @@
 #include "market.h"
 #include "market_ui.h"
 #include "places.h"
+#include "reveal.h"
 #include "shack.h"
 #include "hwtest_glue.h"
 #include "info.h"
@@ -84,6 +89,10 @@ static bool s_from_map;         // the place open now was entered from the Map: 
 static int s_places_seen = -1;  // places open on the Map, as bits (-1: not counted yet)
 static int s_fizzles;            // failed combinations since the game was started or loaded
 static float s_visitor_t = -1;   // seconds since a visitor arrived (for the tutorial), or -1
+static BattleState s_battle;
+static bool s_battle_dirty;      // a spell, a beaten or a new creature: save
+static u32 s_battle_rng;         // creatures and their rewards
+static ElementId s_spell_a = ELEMENT_NONE, s_spell_b;  // the spell on its way, if any
 static float s_fade;        // 0 = clear .. 1 = black
 static int s_fade_dir;      // +1 fading out to the game, -1 fading in, 0 idle
 
@@ -97,6 +106,7 @@ static void save_now(void)
     s_save.visit = s_visit;
     s_save.tutorial = s_tut;
     s_save.market = s_market;
+    s_save.battle = s_battle;
     play_snapshot_workspace(&s_save.ws);
     if (save_write_file(SAVE_PATH, &s_save)) {
         s_saved_count = s_game.count;
@@ -109,6 +119,7 @@ static void save_now(void)
         s_visit_dirty = false;
         s_tut_dirty = false;
         s_market_dirty = false;
+        s_battle_dirty = false;
         s_save_warned = false;
     } else if (!s_save_warned) {
         ui_top_toast("Could not save to the SD card.");
@@ -121,7 +132,7 @@ static bool progress_unsaved(void)
 {
     return s_game.count != s_saved_count || s_game.recipes_found != s_saved_recipes ||
            s_game.woven_count != s_saved_woven || s_hints_dirty || s_visit_dirty || s_tut_dirty || s_market_dirty ||
-           (s_palette_dirty && !palpage_is_open()) ||
+           s_battle_dirty || (s_palette_dirty && !palpage_is_open()) ||
            (s_settings_dirty && !menu_is_open());
 }
 
@@ -161,7 +172,13 @@ static void init_screens(const Workspace* ws)
     palpage_init(&s_game, &s_palette);
     ui_top_init(&s_game, &s_hints);
     tutorial_ui_init(&s_tut);
+    reveal_init(&s_game, &s_visit, &s_market);
+    map_set_battle(&s_battle);
     s_seen_count = s_game.count;
+    s_battle_rng = (u32)osGetTime() | 1;
+    s_spell_a = ELEMENT_NONE;
+    battle_ui_close();
+    play_set_spell_mode(false);
     s_fizzles = 0;
     s_visitor_t = -1;
     s_places_seen = -1;  // places open now are not news
@@ -181,6 +198,7 @@ static void start_game(void)
         s_visit.rng = (u32)osGetTime() | 1;
         s_tut = s_save.tutorial;
         s_market = s_save.market;
+        s_battle = s_save.battle;
         tutorial_loaded(&s_tut, s_game.count);
         init_screens(&s_save.ws);
         ui_top_show_latest(s_game.order[s_game.count - 1]);
@@ -197,6 +215,7 @@ static void start_game(void)
     visit_new(&s_visit);
     tutorial_new(&s_tut);
     market_new(&s_market);
+    battle_new(&s_battle);
     init_screens(NULL);
     s_saved_count = -1;  // write the first save straight away
     if (status == SAVE_CORRUPT)
@@ -211,6 +230,7 @@ static void new_game(void)
     visit_new(&s_visit);
     tutorial_new(&s_tut);
     market_new(&s_market);
+    battle_new(&s_battle);
     init_screens(NULL);
     save_now();
     ui_top_toast("A fresh start. Good luck!");
@@ -292,6 +312,14 @@ static void offer_weave(void)
     weave_open(&s_game, &r);
 }
 
+// Something is over the workbench (a page, a place, a dialog, a fade).
+static bool screen_covered(void)
+{
+    return battle_ui_ghost_active() || weave_is_open() || share_is_open() || guestbook_is_open() || info_is_open() || shack_is_open() ||
+           market_ui_is_open() || map_is_open() || menu_is_open() || palpage_is_open() || s_fade_dir != 0 ||
+           reveal_active();
+}
+
 // The tutorial: what the game looks like now, and whether a dialog may open.
 static void update_tutorial(void)
 {
@@ -302,14 +330,19 @@ static void update_tutorial(void)
         .discoveries = s_game.count,
         .ws_items = play_ws_count(),
         .fizzles = s_fizzles,
-        .visitor_here = s_visitor_t >= VISITOR_TIP_DELAY,
+        .visitor_here = s_visitor_t >= VISITOR_TIP_DELAY && !battle_ui_is_open(),  // they wait
         .places = places_unlocked(&s_game),
         .pool_open = place_unlocked(&s_game, PLACE_POOL),
     };
-    bool covered = weave_is_open() || share_is_open() || guestbook_is_open() || info_is_open() ||
-                   shack_is_open() || market_ui_is_open() || map_is_open() ||
-                   menu_is_open() || palpage_is_open() || s_fade_dir != 0;
-    s_tut_dirty |= tutorial_ui_update(FRAME_DT, &f, covered, play_busy());
+    s_tut_dirty |= tutorial_ui_update(FRAME_DT, &f, screen_covered(), play_busy());
+}
+
+// A place's fog lifting (the Battlefield at 50 discoveries): it waits for a quiet workbench.
+static void update_reveal(void)
+{
+    bool quiet = !screen_covered() && !battle_ui_is_open() && !play_busy() && !tutorial_ui_blocking();
+    if (reveal_update(FRAME_DT, quiet) == REVEAL_EV_SAVE)
+        save_now();
 }
 
 static void on_weave_event(WeaveEvent ev)
@@ -359,9 +392,118 @@ static void on_share_event(ShareEvent ev)
     ui_top_show_latest(e);
 }
 
+// --- The Battlefield ----------------------------------------------------------------------------
+static long long clock_minutes(void)
+{
+    return (long long)(osGetTime() / 60000);
+}
+
+// Energy refills by the clock. Not saved for this: the saved stamp gives the same energy back.
+static void update_energy(void)
+{
+    if (place_unlocked(&s_game, PLACE_BATTLEFIELD))
+        battle_tick(&s_battle, clock_minutes());
+}
+
+static void open_battlefield(void)
+{
+    update_energy();
+    if (s_battle.creature == CREATURE_NONE || s_battle.hp <= 0) {
+        battle_next(&s_battle, &s_game, &s_battle_rng);
+        s_battle_dirty = true;
+    }
+    s_from_map = true;
+    play_set_spell_mode(true);
+    battle_ui_open(&s_game, &s_battle, !tutorial_scene_seen(&s_tut, SCENE_GHOST));  // Corvin, the first time
+}
+
+// The spell on its way has hit: it's cast now (battle.c), and a beaten creature pays.
+static void land_spell(void)
+{
+    if (s_spell_a == ELEMENT_NONE)
+        return;
+    SpellResult r = battle_cast(&s_battle, &s_game, s_spell_a, s_spell_b);
+    s_spell_a = ELEMENT_NONE;
+    s_battle_dirty = true;
+    ElementId rew[BATTLE_REWARDS_MAX];
+    int n = 0;
+    audio_play(SFX_HIT);
+    if (r.defeated) {
+        n = battle_rewards(&s_game, &s_battle_rng, rew);
+        int lost = 0;
+        for (int i = 0; i < n; i++) {
+            ElementId e = rew[i];
+            if (!s_game.discovered[e] && game_discover(&s_game, e)) {  // the rare one: new to the player
+                palette_on_discover(&s_palette, e);
+                s_palette_dirty = true;
+                audio_play(SFX_DISCOVER);
+                ui_top_toast("A new discovery from the battle: %s!", element_name(e));
+            }
+            if (!play_gift_element(e))
+                lost++;
+        }
+        if (lost > 0)
+            ui_top_toast("The workbench is full: %d of its rewards %s lost.", lost, lost == 1 ? "was" : "were");
+        audio_play(SFX_EARN);
+    }
+    battle_ui_hit(&r, s_battle.max_hp, rew, n);
+}
+
+static void leave_battlefield(void)
+{
+    land_spell();  // one on its way still counts
+    play_cancel();
+    play_set_spell_mode(false);
+    battle_ui_close();
+    s_from_map = false;
+    if (s_battle.hp <= 0) {  // beaten, and left before the next came: it's waiting
+        battle_next(&s_battle, &s_game, &s_battle_rng);
+        s_battle_dirty = true;
+    }
+    audio_play(SFX_CLICK);
+    map_open(&s_game, &s_visit, &s_market, PLACE_BATTLEFIELD);
+}
+
+// Each frame on the Battlefield: a spell woven on the workbench, and what the top screen says.
+static void update_battlefield(void)
+{
+    if (!battle_ui_is_open())
+        return;
+    SpellRequest sp;
+    if (play_take_spell(&sp)) {
+        s_spell_a = sp.a;
+        s_spell_b = sp.b;
+        battle_ui_cast(sp.a, sp.b);
+        audio_play(SFX_SPELL);
+    }
+    switch (battle_ui_update(FRAME_DT)) {
+    case BATTLE_UI_LANDED:
+        land_spell();
+        break;
+    case BATTLE_UI_NEXT:
+        battle_next(&s_battle, &s_game, &s_battle_rng);
+        s_battle_dirty = true;
+        battle_ui_arrive();
+        break;
+    default:
+        break;
+    }
+    const char* why = NULL;
+    bool busy = battle_ui_busy(&why);
+    bool ok = !busy && battle_can_cast(&s_battle);
+    if (!busy && !ok)
+        why = "Not enough energy: a spell takes 5.";
+    int shown = s_battle.energy - (s_spell_a != ELEMENT_NONE ? BATTLE_CAST_ENERGY : 0);  // spent as it's cast
+    play_spell_status(shown < 0 ? 0 : shown, ok, why);
+}
+
 // --- The Map ------------------------------------------------------------------------------------
 static void open_map(void)
 {
+    if (battle_ui_is_open()) {
+        leave_battlefield();
+        return;
+    }
     play_cancel();
     audio_play(SFX_CLICK);
     map_open(&s_game, &s_visit, &s_market, PLACE_AETHERIUM);
@@ -372,9 +514,10 @@ static void on_map_action(MapAction a)
     if (a != MAP_ENTER)
         return;
     switch (map_target()) {
-    case PLACE_SHACK: s_from_map = true; shack_open(&s_game); break;
+    case PLACE_SHACK: s_from_map = true; update_energy(); shack_open(&s_game, &s_battle); break;
     case PLACE_MARKET: s_from_map = true; market_ui_open(&s_game, &s_market); break;
     case PLACE_POOL:  s_from_map = true; share_open(&s_game, SAVE_PATH); break;
+    case PLACE_BATTLEFIELD: open_battlefield(); break;
     default:          break;
     }
 }
@@ -388,7 +531,7 @@ static void check_new_places(void)
             bits |= 1 << p;
     if (s_places_seen >= 0)
         for (int p = 0; p < PLACE_COUNT; p++)
-            if ((bits & ~s_places_seen) & (1 << p))
+            if ((bits & ~s_places_seen) & (1 << p) && p != PLACE_BATTLEFIELD)  // its reveal says so
                 ui_top_toast("A new place on your map: %s!", g_places[p].name);
     s_places_seen = bits;
 }
@@ -426,9 +569,12 @@ static void on_visitor_event(VisitorEvent ev)
 // What the PC sees in a test build's status
 static void hwtest_fields(char* out, size_t n)
 {
-    snprintf(out, n, "scene=%s\ndiscovered=%d\naether=%d\nwoven=%d\nmap=%d\nmarket=%d,%d\n",
+    snprintf(out, n,
+             "scene=%s\ndiscovered=%d\naether=%d\nwoven=%d\nmap=%d\nmarket=%d,%d\nreveal=%d,%d\n"
+             "battle=%d,%d,%d,%d,%d\n",
              s_scene == SCENE_TITLE ? "title" : "game", s_game.count, s_game.aether, s_game.woven_count, map_is_open(),
-             market_left(&s_market), s_game.places.sold);
+             market_left(&s_market), s_game.places.sold, reveal_phase(), s_game.places.revealed, battle_ui_is_open(),
+             s_battle.energy, (int)s_battle.creature, s_battle.hp, s_battle.beaten);
 }
 #endif
 
@@ -492,7 +638,16 @@ int main(void)
                 }
                 title_update(FRAME_DT);
             } else {
-                if (tutorial_ui_blocking()) {
+                if (reveal_blocking()) {
+                    paused = true;
+                    reveal_input(down);
+                } else if (battle_ui_ghost_active()) {
+                    paused = true;
+                    if (battle_ui_ghost_input(down)) {  // he's said his piece: once only
+                        tutorial_scene_mark(&s_tut, SCENE_GHOST);
+                        s_tut_dirty = true;
+                    }
+                } else if (tutorial_ui_blocking()) {
                     paused = true;
                     s_tut_dirty |= tutorial_ui_input(down);
                 } else if (weave_is_open()) {
@@ -564,8 +719,11 @@ int main(void)
                 } else if (down & KEY_START) {
                     play_cancel();
                     menu_open(&s_settings);
-                } else if (down & KEY_Y) {
+                } else if ((down & KEY_Y) && !battle_ui_is_open()) {
                     use_hint();
+                } else if ((down & KEY_B) && battle_ui_is_open()) {
+                    ui_press(UI_ID_MAP);
+                    open_map();
                 } else if (down & KEY_X) {
                     ui_press(UI_ID_MAP);
                     open_map();
@@ -579,6 +737,8 @@ int main(void)
                 }
 
                 check_new_places();
+                update_energy();
+                update_battlefield();
                 offer_weave();
                 on_weave_event(weave_update(FRAME_DT));
                 on_share_event(share_update(FRAME_DT));
@@ -589,7 +749,7 @@ int main(void)
                 s_palette_dirty |= play_take_palette_dirty();
 
                 // Visitors: their clock runs only while the player is on the workspace
-                bool on_workspace = !paused && !palpage_is_open();
+                bool on_workspace = !paused && !palpage_is_open() && !battle_ui_is_open();
                 visitor_ui_update(FRAME_DT, on_workspace, play_take_combos(), s_settings.visitors);
                 on_visitor_event(visitor_ui_take_event());
 
@@ -599,6 +759,7 @@ int main(void)
                 track_discoveries();
                 update_market();
                 update_tutorial();
+                update_reveal();
 
                 // Autosave
                 s_since_save += FRAME_DT;
@@ -619,7 +780,11 @@ int main(void)
                     s_fade_dir = 0;
                 }
             }
-            u32 veil = T_FADE((u8)(255 * s_fade));
+            // The black over both screens: the title's fade, or the reveal's on its way to the Map
+            float fade = s_fade > reveal_veil() ? s_fade : reveal_veil();
+            u32 veil = T_FADE((u8)(255 * fade));
+            float shake_x, shake_y;  // the ground shaking (the reveal)
+            reveal_shake(&shake_x, &shake_y);
             ui_update(FRAME_DT);
 
             C3D_FrameBegin(C3D_FRAME_SYNCDRAW);
@@ -628,6 +793,8 @@ int main(void)
 
             C2D_TargetClear(top, T_WOOD_DARK);
             C2D_SceneBegin(top);
+            C2D_ViewReset();
+            C2D_ViewTranslate(shake_x, shake_y);
             if (s_scene == SCENE_TITLE)
                 title_draw_top();
             else if (weave_owns_top())
@@ -646,13 +813,17 @@ int main(void)
                 market_ui_draw_top();
             else if (palpage_is_open())
                 palpage_draw_top();
+            else if (battle_ui_is_open())
+                battle_ui_draw_top();
             else
                 ui_top_draw();
-            if (s_fade > 0)
-                gfx_rect(0, 0, TOP_W, SCREEN_H, veil);
+            if (fade > 0)
+                gfx_rect(-8, -8, TOP_W + 16, SCREEN_H + 16, veil);
 
-            C2D_TargetClear(bottom, T_FELT);
+            C2D_TargetClear(bottom, reveal_active() ? T_WOOD_DARK : T_FELT);
             C2D_SceneBegin(bottom);
+            C2D_ViewReset();
+            C2D_ViewTranslate(shake_x, shake_y);
             if (s_scene == SCENE_TITLE) {
                 title_draw_bottom();
             } else if (share_is_open()) {
@@ -675,9 +846,11 @@ int main(void)
                 weave_draw_bottom();
                 menu_draw();
                 tutorial_ui_draw();
+                battle_ui_draw_bottom();
+                reveal_draw_bottom();
             }
-            if (s_fade > 0)
-                gfx_rect(0, 0, BOTTOM_W, SCREEN_H, veil);
+            if (fade > 0)
+                gfx_rect(-8, -8, BOTTOM_W + 16, SCREEN_H + 16, veil);
 
             C3D_FrameEnd(0);
             HWT(hwtFrameDone();)

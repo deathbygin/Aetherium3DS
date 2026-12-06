@@ -25,3 +25,11 @@ int playcoin_exchangeable(int coins, int aether)
     int room = aether >= AETHER_MAX ? 0 : (AETHER_MAX - aether) / PLAYCOIN_AETHER;
     return coins < room ? coins : room;
 }
+
+int playcoin_for_energy(int coins, int energy, int max)
+{
+    if (coins <= 0 || energy >= max)
+        return 0;
+    int need = (max - (energy < 0 ? 0 : energy) + PLAYCOIN_ENERGY - 1) / PLAYCOIN_ENERGY;
+    return coins < need ? coins : need;
+}

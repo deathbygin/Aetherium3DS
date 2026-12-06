@@ -8,6 +8,7 @@
 #include "fx.h"
 #include "gfx.h"
 #include "layout.h"
+#include "places.h"
 #include "playcoin.h"
 #include "theme.h"
 #include "ui.h"
@@ -31,6 +32,11 @@
 #define SK_ALL_X   (SK_PLUS_X + SK_STEP_W + 12)
 #define SK_ALL_W   (SK_ROW_R - SK_ALL_X)
 #define SK_GIVES_Y (SK_STEP_Y + SK_STEP_H + 10)
+#define SK_FOR_W   56                           // Aether | Energy, right of "Coins to give"
+#define SK_FOR_H   18
+#define SK_FOR_Y   (SK_RULE_Y + 5)
+#define SK_ENERGY_X (SK_ROW_R - SK_FOR_W)
+#define SK_AETHER_X (SK_ENERGY_X - SK_FOR_W - 10)  // room for the chosen ring between
 #define SK_BTN_Y   198
 #define SK_BTN_H   26
 #define SK_BTN_W   120
@@ -60,7 +66,7 @@
 #define MYSTIC_EYE_R     42
 #define SK_GAIN_TIME    1.6f
 
-enum { C_CLOSE, C_MINUS, C_PLUS, C_ALL, C_GO, C_NO, C_YES };  // ids: UI_ID_SHACK0 + control
+enum { C_CLOSE, C_MINUS, C_PLUS, C_ALL, C_GO, C_NO, C_YES, C_AETHER, C_ENERGY };  // ids: UI_ID_SHACK0 + control
 #define ID(c) (UI_ID_SHACK0 + (c))
 
 // What the Mystic last said about (and what the screen shows)
@@ -76,6 +82,10 @@ typedef enum {
 
 static bool s_open;
 static GameState* s_game;
+static BattleState* s_battle;
+static bool s_energy_ok;  // the Battlefield is revealed: coins can become energy
+static bool s_for_energy; // ... and that's what they're for now (kept between visits)
+static int s_last_energy; // energy from the last exchange
 static bool s_known;     // the coin count could be read
 static int s_coins;      // held
 static int s_amount;     // to give
@@ -87,7 +97,21 @@ static float s_gain_t;
 
 static int most(void)
 {
-    return s_known ? playcoin_exchangeable(s_coins, s_game->aether) : 0;
+    if (!s_known)
+        return 0;
+    if (s_for_energy)
+        return playcoin_for_energy(s_coins, s_battle->energy, BATTLE_ENERGY_MAX);
+    return playcoin_exchangeable(s_coins, s_game->aether);
+}
+
+// What n coins would give now: Aether, or energy (up to full)
+static int gives(int n)
+{
+    if (!s_for_energy)
+        return n * PLAYCOIN_AETHER;
+    int room = BATTLE_ENERGY_MAX - s_battle->energy;
+    int e = n * PLAYCOIN_ENERGY;
+    return e < room ? e : room < 0 ? 0 : room;
 }
 
 static void settle(void)
@@ -112,9 +136,13 @@ static Say resting_say(void)
     return SAY_GREET;
 }
 
-void shack_open(GameState* g)
+void shack_open(GameState* g, BattleState* b)
 {
     s_game = g;
+    s_battle = b;
+    s_energy_ok = b && place_unlocked(g, PLACE_BATTLEFIELD);
+    if (!s_energy_ok)
+        s_for_energy = false;
     s_open = true;
     s_confirm = false;
     s_t = 0;
@@ -151,6 +179,18 @@ static void step(int delta)
         audio_play(SFX_CLICK);
 }
 
+static void choose(bool energy)
+{
+    if (!s_energy_ok || energy == s_for_energy)
+        return;
+    ui_press(ID(energy ? C_ENERGY : C_AETHER));
+    audio_play(SFX_CLICK);
+    s_for_energy = energy;
+    s_amount = most();
+    settle();
+    s_say = resting_say();
+}
+
 static void ask(void)
 {
     if (s_amount <= 0)
@@ -185,9 +225,15 @@ static bool exchange(void)
         return false;
     }
     s_coins = left;
-    s_last_gain = n * PLAYCOIN_AETHER;
-    game_add_aether(s_game, s_last_gain);
     s_game->places.coins += n;
+    if (s_for_energy) {
+        s_last_energy = battle_add_energy(s_battle, gives(n));
+        s_game->places.energy_coins += n;
+        s_last_gain = 0;
+    } else {
+        s_last_gain = n * PLAYCOIN_AETHER;
+        game_add_aether(s_game, s_last_gain);
+    }
     s_gain_t = SK_GAIN_TIME;
     s_say = SAY_DONE;
     // the same amount again, if there are coins enough (settle trims it)
@@ -245,6 +291,8 @@ bool shack_input(u32 down, u32 held, u32 up)
         step(-10);
     if (down & KEY_Y)
         step(PLAYCOIN_MAX);
+    if (down & KEY_X)
+        choose(!s_for_energy);
     if (down & KEY_A)
         ask();
     if (touch) {
@@ -258,6 +306,10 @@ bool shack_input(u32 down, u32 held, u32 up)
             step(+1);
         else if (s_known && hit(&t, SK_ALL_X, SK_STEP_Y, SK_ALL_W, SK_STEP_H))
             step(PLAYCOIN_MAX);
+        else if (s_known && s_energy_ok && hit(&t, SK_AETHER_X, SK_FOR_Y, SK_FOR_W, SK_FOR_H))
+            choose(false);
+        else if (s_known && s_energy_ok && hit(&t, SK_ENERGY_X, SK_FOR_Y, SK_FOR_W, SK_FOR_H))
+            choose(true);
     }
     return false;
 }
@@ -277,10 +329,16 @@ static const char* mystic_line(char* buf, size_t n)
 {
     switch (s_say) {
     case SAY_GREET:
-        snprintf(buf, n,
-                 "Ahh... I sense %d Play Coin%s in your pocket. Each one becomes %d Aether, "
-                 "if you will part with it.",
-                 s_coins, s_coins == 1 ? "" : "s", PLAYCOIN_AETHER);
+        if (s_for_energy)
+            snprintf(buf, n,
+                     "%d Play Coin%s... On the Battlefield, each one is worth %d energy, "
+                     "if you will part with it.",
+                     s_coins, s_coins == 1 ? "" : "s", PLAYCOIN_ENERGY);
+        else
+            snprintf(buf, n,
+                     "Ahh... I sense %d Play Coin%s in your pocket. Each one becomes %d Aether, "
+                     "if you will part with it.",
+                     s_coins, s_coins == 1 ? "" : "s", PLAYCOIN_AETHER);
         break;
     case SAY_NO_COINS:
         snprintf(buf, n,
@@ -288,14 +346,20 @@ static const char* mystic_line(char* buf, size_t n)
                  "one for every hundred steps.");
         break;
     case SAY_FULL:
-        snprintf(buf, n, "Your Aether can grow no larger. Spend some, then come back to me.");
+        if (s_for_energy)
+            snprintf(buf, n, "Your energy is already full. Go and spend it on the Battlefield first.");
+        else
+            snprintf(buf, n, "Your Aether can grow no larger. Spend some, then come back to me.");
         break;
     case SAY_ASK:
-        snprintf(buf, n, "%d coin%s for %d Aether. Shall I?", s_amount, s_amount == 1 ? "" : "s",
-                 s_amount * PLAYCOIN_AETHER);
+        snprintf(buf, n, "%d coin%s for %d %s. Shall I?", s_amount, s_amount == 1 ? "" : "s", gives(s_amount),
+                 s_for_energy ? "energy" : "Aether");
         break;
     case SAY_DONE:
-        snprintf(buf, n, "It is done. %d Aether, drawn fresh from the coins.", s_last_gain);
+        if (s_for_energy)
+            snprintf(buf, n, "It is done. %d energy, crackling and ready. Go and fight.", s_last_energy);
+        else
+            snprintf(buf, n, "It is done. %d Aether, drawn fresh from the coins.", s_last_gain);
         break;
     case SAY_FAILED:
         snprintf(buf, n, "The coins slipped through my fingers... Nothing was taken. Try again?");
@@ -348,13 +412,18 @@ void shack_draw_top(void)
     char line[192];
     gfx_text_wrap(tx, y + 30, 13, T_INK, tw, mystic_line(line, sizeof(line)));
     char rate[48];
-    snprintf(rate, sizeof(rate), "1 Play Coin = %d Aether", PLAYCOIN_AETHER);
+    if (s_for_energy)
+        snprintf(rate, sizeof(rate), "1 Play Coin = %d energy", PLAYCOIN_ENERGY);
+    else
+        snprintf(rate, sizeof(rate), "1 Play Coin = %d Aether", PLAYCOIN_AETHER);
     coin(tx + 7, TOP_CARD_Y + TOP_CARD_H - 30, 7);
     gfx_text(tx + 20, TOP_CARD_Y + TOP_CARD_H - 37, 13, T_INK_DIM, TEXT_LEFT, "%s", rate);
 
-    const char* help = s_confirm  ? "A: exchange   B: cancel"
-                       : most() > 0 ? "D-Pad: how many   Y: all   A: exchange   B: close"
-                                 : "B: close";
+    const char* help = s_confirm                 ? "A: exchange   B: cancel"
+                       : s_energy_ok && most() > 0 ? "D-Pad: how many   Y: all   X: for what   A: exchange"
+                       : s_energy_ok               ? "X: Aether or energy   B: close"
+                       : most() > 0                ? "D-Pad: how many   Y: all   A: exchange   B: close"
+                                                   : "B: close";
     ui_text_shadow(200, TOP_FOOTER_Y + 1, 11, T_CREAM_DIM, TEXT_CENTER, "%s", help);
 }
 
@@ -377,11 +446,22 @@ void shack_draw_bottom(void)
     coin(SK_ROW_X + 7, SK_COINS_Y + 8, 7);
     gfx_text(SK_ROW_X + 20, SK_COINS_Y, 14, T_INK, TEXT_LEFT, "Play Coins");
     gfx_text(SK_ROW_R, SK_COINS_Y, 14, T_INK, TEXT_RIGHT, "%d / %d", s_coins, PLAYCOIN_MAX);
-    gfx_text(SK_ROW_X + 20, SK_PURSE_Y, 14, T_INK, TEXT_LEFT, "Aether");
-    ui_aether(SK_ROW_R - 30, SK_PURSE_Y, s_game->aether, 0, 0, 0);
+    if (s_for_energy) {
+        ui_bolt(SK_ROW_X + 7, SK_PURSE_Y + 7, 1.0f);
+        gfx_text(SK_ROW_X + 20, SK_PURSE_Y, 14, T_INK, TEXT_LEFT, "Energy");
+        gfx_text(SK_ROW_R, SK_PURSE_Y, 14, T_INK, TEXT_RIGHT, "%d / %d", s_battle->energy, BATTLE_ENERGY_MAX);
+    } else {
+        gfx_text(SK_ROW_X + 20, SK_PURSE_Y, 14, T_INK, TEXT_LEFT, "Aether");
+        ui_aether(SK_ROW_R - 30, SK_PURSE_Y, s_game->aether, 0, 0, 0);
+    }
     gfx_rect(SK_ROW_X, SK_RULE_Y, SK_ROW_R - SK_ROW_X, 1, T_PARCH_EDGE);
 
-    gfx_text(SK_ROW_X, SK_RULE_Y + 8, 12, T_INK_DIM, TEXT_LEFT, "Coins to give");
+    gfx_text(SK_ROW_X, SK_RULE_Y + 8, 12, T_INK_DIM, TEXT_LEFT, s_energy_ok ? "Give coins for" : "Coins to give");
+    if (s_energy_ok) {
+        ui_button(ID(C_AETHER), SK_AETHER_X, SK_FOR_Y, SK_FOR_W, SK_FOR_H, "Aether", 12, 0);
+        ui_button(ID(C_ENERGY), SK_ENERGY_X, SK_FOR_Y, SK_FOR_W, SK_FOR_H, "Energy", 12, 0);
+        ui_chosen(s_for_energy ? SK_ENERGY_X : SK_AETHER_X, SK_FOR_Y, SK_FOR_W, SK_FOR_H);
+    }
     int m = most();
     int dis = m > 0 ? 0 : UI_DISABLED;
     ui_button(ID(C_MINUS), SK_MINUS_X, SK_STEP_Y, SK_STEP_W, SK_STEP_H, "-", 16,
@@ -395,12 +475,16 @@ void shack_draw_bottom(void)
     coin(mid - aw / 2 + 6, SK_STEP_Y + SK_STEP_H / 2, 6);
     gfx_text(mid - aw / 2 + 18, SK_STEP_Y + 4, 16, m > 0 ? T_INK : T_INK_DIM, TEXT_LEFT, "%s", amt);
 
-    if (m > 0) {
+    if (m > 0 && s_for_energy) {
+        gfx_text(SK_ROW_X, SK_GIVES_Y, 13, T_INK_DIM, TEXT_LEFT, "You receive");
+        ui_bolt(SK_ROW_R - 40, SK_GIVES_Y + 6, 1.0f);
+        gfx_text(SK_ROW_R, SK_GIVES_Y - 1, 14, T_INK, TEXT_RIGHT, "%d", gives(s_amount));
+    } else if (m > 0) {
         gfx_text(SK_ROW_X, SK_GIVES_Y, 13, T_INK_DIM, TEXT_LEFT, "You receive");
         ui_aether(SK_ROW_R - 30, SK_GIVES_Y - 1, s_amount * PLAYCOIN_AETHER, 0, 0, 0);
     } else {
         gfx_text(BOTTOM_W / 2, SK_GIVES_Y, 12, T_INK_DIM, TEXT_CENTER, "%s",
-                 s_coins == 0 ? "No coins to give yet." : "Your Aether is full.");
+                 s_coins == 0 ? "No coins to give yet." : s_for_energy ? "Your energy is full." : "Your Aether is full.");
     }
 
     ui_button(ID(C_CLOSE), SK_CLOSE_X, SK_BTN_Y, SK_BTN_W, SK_BTN_H, "Close", 13, 0);
@@ -413,7 +497,8 @@ void shack_draw_bottom(void)
         float cx = SK_DLG_X + SK_DLG_W / 2.0f;
         gfx_text(cx, SK_DLG_Y + 26, 13, T_INK_RED, TEXT_CENTER, "Give %d Play Coin%s", s_amount,
                  s_amount == 1 ? "" : "s");
-        gfx_text(cx, SK_DLG_Y + 44, 13, T_INK, TEXT_CENTER, "for %d Aether?", s_amount * PLAYCOIN_AETHER);
+        gfx_text(cx, SK_DLG_Y + 44, 13, T_INK, TEXT_CENTER, "for %d %s?", gives(s_amount),
+                 s_for_energy ? "energy" : "Aether");
         gfx_text_wrap(SK_DLG_X + 18, SK_DLG_Y + 66, 11, T_INK_DIM, SK_DLG_W - 36,
                       "Play Coins are shared by every game. These can't be given back.");
         ui_button(ID(C_NO), SK_NO_X, SK_YES_Y, SK_YES_W, SK_BTN_H, "Cancel", 13, 0);

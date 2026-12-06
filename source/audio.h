@@ -14,6 +14,9 @@ typedef enum {
     SFX_REMOVE,    // removed from the workspace / cleared
     SFX_HINT,      // used a hint
     SFX_EARN,      // a reward chime (an element received by Share)
+    SFX_RUMBLE,    // the ground shaking (a place's fog lifting)
+    SFX_SPELL,     // a spell flying at a creature
+    SFX_HIT,       // ... and hitting it
     SFX_COUNT
 } Sfx;
 

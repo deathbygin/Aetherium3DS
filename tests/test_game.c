@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "battle.h"
 #include "game.h"
 #include "layout.h"
 #include "map_shapes.h"
@@ -346,6 +347,11 @@ static void test_playcoins(void)
     CHECK(playcoin_exchangeable(300, AETHER_MAX) == 0, "purse full");
     CHECK(playcoin_exchangeable(300, AETHER_MAX - 12) == 2, "room for 2 (12 / 5)");
     CHECK(playcoin_exchangeable(300, AETHER_MAX - 1500) == 300, "room for all");
+    CHECK(playcoin_for_energy(300, 0, 100) == 20, "empty: 20 coins fill it");
+    CHECK(playcoin_for_energy(300, 97, 100) == 1, "3 short: one coin (it gives 3)");
+    CHECK(playcoin_for_energy(300, 92, 100) == 2, "8 short: two");
+    CHECK(playcoin_for_energy(300, 100, 100) == 0 && playcoin_for_energy(300, 120, 100) == 0, "full: none");
+    CHECK(playcoin_for_energy(7, 0, 100) == 7 && playcoin_for_energy(0, 0, 100) == 0, "only the coins held");
 
     GameState g;
     game_new(&g);
@@ -376,16 +382,41 @@ static void test_places(void)
     g.woven_count = 0;
     g.count = PLACE_POOL_DISCOVERIES;
     CHECK(place_unlocked(&g, PLACE_POOL), "so do enough discoveries");
-    CHECK(places_unlocked(&g) == PLACE_COUNT, "all open");
+    CHECK(places_unlocked(&g) == PLACE_COUNT - 1 && places_shown(&g) == PLACE_COUNT - 1,
+          "all open but the Battlefield, still hidden");
     place_progress(&g, PLACE_POOL, &have, &need);
     CHECK(have == need, "progress caps at the goal");
     CHECK(!place_unlocked(&g, PLACE_NONE) && !place_unlocked(&g, PLACE_COUNT), "no such place");
 
+    // The Battlefield: hidden in fog until its reveal, which is due at 50 discoveries (built-in
+    // elements: woven ones don't count) and plays once
+    const PlaceInfo* bf = &g_places[PLACE_BATTLEFIELD];
+    CHECK(place_hidden(&g, PLACE_BATTLEFIELD) && !place_unlocked(&g, PLACE_BATTLEFIELD), "the Battlefield starts hidden");
+    CHECK(place_at(&g, bf->x + bf->w / 2, bf->y + bf->h / 2) == PLACE_NONE, "a hidden place can't be tapped");
+    g.count = PLACE_BATTLEFIELD_DISCOVERIES - 1;
+    g.woven_count = 5;
+    CHECK(place_reveal_due(&g) == PLACE_NONE, "49 discoveries (and woven elements): not yet");
+    g.count = PLACE_BATTLEFIELD_DISCOVERIES;
+    CHECK(place_reveal_due(&g) == PLACE_BATTLEFIELD, "50: the fog lifts");
+    CHECK(place_hidden(&g, PLACE_BATTLEFIELD), "... only once its reveal has played");
+    place_reveal(&g, PLACE_BATTLEFIELD);
+    CHECK(place_reveal_due(&g) == PLACE_NONE, "it plays once");
+    CHECK(!place_hidden(&g, PLACE_BATTLEFIELD) && place_unlocked(&g, PLACE_BATTLEFIELD), "then it's on the map");
+    CHECK(places_unlocked(&g) == PLACE_COUNT && places_shown(&g) == PLACE_COUNT, "all places found");
+    CHECK(place_enterable(PLACE_BATTLEFIELD) && place_enterable(PLACE_MARKET), "both can be entered");
+    g.count = 12;  // fewer later (a test save): it stays
+    CHECK(!place_hidden(&g, PLACE_BATTLEFIELD), "once revealed, always there");
+    place_reveal(&g, PLACE_NONE);
+    place_reveal(&g, PLACE_COUNT);
+    CHECK(g.places.revealed == 1 << PLACE_BATTLEFIELD, "no such place to reveal");
+    for (int p = 0; p < PLACE_COUNT; p++)
+        CHECK(place_hidden(&g, (PlaceId)p) == false, "%s: shown", g_places[p].name);
+
     for (int p = 0; p < PLACE_COUNT; p++) {
         const PlaceInfo* pi = &g_places[p];
         CHECK(pi->name && pi->desc && pi->quote && pi->unlock, "place %d has its text", p);
-        CHECK(place_at(pi->x + pi->w / 2, pi->y + pi->h / 2) == p, "%s: its building", pi->name);
-        CHECK(place_at(pi->name_x, pi->name_y) == p, "%s: its name", pi->name);
+        CHECK(place_at(&g, pi->x + pi->w / 2, pi->y + pi->h / 2) == p, "%s: its building", pi->name);
+        CHECK(place_at(&g, pi->name_x, pi->name_y) == p, "%s: its name", pi->name);
         CHECK(pi->x >= 0 && pi->y >= 0 && pi->x + pi->w <= BOTTOM_W && pi->name_y + 7 <= SCREEN_H,
               "%s: on screen", pi->name);
         // its traced silhouette (map_shapes.h) lies inside its tap box
@@ -402,7 +433,10 @@ static void test_places(void)
                   "%s and %s overlap", pi->name, o->name);
         }
     }
-    CHECK(place_at(5, 5) == PLACE_NONE && place_at(BOTTOM_W / 2, 222) == PLACE_NONE, "open land and Close: no place");
+    CHECK(place_at(&g, 5, 5) == PLACE_NONE && place_at(&g, BOTTOM_W / 2, 222) == PLACE_NONE,
+          "open land and Close: no place");
+    // the Battlefield's patch fits on the map, over its building
+    CHECK(MAP_PATCH_X >= 0 && MAP_PATCH_Y >= 0 && MAP_PATCH_X <= bf->x && MAP_PATCH_Y <= bf->y, "the patch covers the Battlefield");
 }
 
 // The Market: what's in demand, selling it once, the daily and bought refreshes, out of stock.
@@ -496,6 +530,168 @@ static void test_market(void)
           "lenient: unknown and repeated stalls are out of stock");
 }
 
+// An element (discovered in g, priced) with trait bits `has` and none of `not`, or ELEMENT_NONE.
+static ElementId find_traits(GameState* g, uint32_t has, uint32_t not)
+{
+    for (int e = 0; e < ELEMENT_COUNT; e++) {
+        uint32_t t = game_element_traits(g, (ElementId)e);
+        if ((t & has) == has && !(t & not) && game_element_cost(g, (ElementId)e) > 0) {
+            game_discover(g, (ElementId)e);
+            return (ElementId)e;
+        }
+    }
+    return ELEMENT_NONE;
+}
+
+static void test_battle(void)
+{
+    BattleState b, b2;
+    battle_new(&b);
+    CHECK(b.energy == BATTLE_ENERGY_MAX && b.creature == CREATURE_NONE, "a full start, no creature");
+
+    // energy: by the minute, capped, no banking while full, a clock that goes back
+    CHECK(!battle_tick(&b, 1000) && b.stamp == 1000, "the first tick only stamps");
+    b.energy = 50;
+    CHECK(!battle_tick(&b, 1000) && b.energy == 50, "the same minute: nothing");
+    CHECK(battle_tick(&b, 1007) && b.energy == 57 && b.stamp == 1007, "7 minutes: +7");
+    CHECK(battle_tick(&b, 2000) && b.energy == BATTLE_ENERGY_MAX, "capped");
+    battle_tick(&b, 3000);
+    b.energy = 99;
+    CHECK(!battle_tick(&b, 3000) && battle_tick(&b, 3001) && b.energy == 100, "full time isn't banked");
+    b.energy = 10;
+    CHECK(!battle_tick(&b, 500) && b.energy == 10 && b.stamp == 500, "clock went back: restarts, nothing lost");
+    CHECK(battle_add_energy(&b, 30) == 30 && b.energy == 40, "the Mystic adds");
+    CHECK(battle_add_energy(&b, 500) == 60 && b.energy == 100, "up to the most");
+    CHECK(battle_add_energy(&b, 5) == 0 && battle_add_energy(&b, -5) == 0, "nothing past full");
+
+    // creatures
+    for (int c = 0; c < CREATURE_COUNT; c++) {
+        const CreatureInfo* ci = &g_creatures[c];
+        CHECK(ci->weak && !(ci->weak & ci->resist), "%s: weak to something, not what it resists", ci->name);
+        CHECK(battle_max_hp((CreatureId)c, 0) == ci->base_hp, "%s: base hp", ci->name);
+        CHECK(battle_max_hp((CreatureId)c, 100) == 2 * ci->base_hp, "%s: doubled at 100", ci->name);
+        for (int d = 0; d < c; d++)
+            CHECK(strcmp(ci->id, g_creatures[d].id) != 0, "ids differ");
+    }
+    GameState g;
+    game_new(&g);
+    uint32_t rng = 12345;
+    battle_new(&b);
+    CreatureId last = CREATURE_NONE;
+    bool seen[CREATURE_COUNT] = { 0 };
+    for (int i = 0; i < 200; i++) {
+        battle_next(&b, &g, &rng);
+        CHECK(b.creature != last && b.creature >= 0 && b.creature < CREATURE_COUNT, "never twice in a row");
+        CHECK(b.hp == b.max_hp && b.max_hp == battle_max_hp(b.creature, g.count), "full hp");
+        seen[b.creature] = true;
+        last = b.creature;
+    }
+    for (int c = 0; c < CREATURE_COUNT; c++)
+        CHECK(seen[c], "%s turns up", g_creatures[c].name);
+
+    // damage: price (at least the minimum), x2 weak, /2 resisted, both as it is
+    b.creature = CREATURE_BOAR;  // weak to wet and cold, resists hot
+    b.max_hp = b.hp = 10000;
+    b.weak_known = b.resist_known = 0;
+    uint32_t W = 1u << TRAIT_WET, C = 1u << TRAIT_COLD, H = 1u << TRAIT_HOT;
+    ElementId wet = find_traits(&g, W, C | H), hot = find_traits(&g, H, W | C), plain = find_traits(&g, 0, W | C | H);
+    ElementId both = find_traits(&g, W | H, 0);
+    CHECK(wet != ELEMENT_NONE && hot != ELEMENT_NONE && plain != ELEMENT_NONE, "test elements exist");
+    int pw = game_element_cost(&g, wet), ph = game_element_cost(&g, hot), pp = game_element_cost(&g, plain);
+    if (pw < BATTLE_MIN_POWER) pw = BATTLE_MIN_POWER;
+    if (ph < BATTLE_MIN_POWER) ph = BATTLE_MIN_POWER;
+    if (pp < BATTLE_MIN_POWER) pp = BATTLE_MIN_POWER;
+    bool w, r;
+    CHECK(battle_power(&g, b.creature, wet, &w, &r) == pw * 2 && w && !r, "weak: double");
+    CHECK(battle_power(&g, b.creature, hot, &w, &r) == (ph + 1) / 2 && !w && r, "resisted: half");
+    CHECK(battle_power(&g, b.creature, plain, &w, &r) == pp && !w && !r, "neutral: its price");
+    CHECK(battle_power(&g, b.creature, EL_FIRE, NULL, NULL) >= BATTLE_MIN_POWER / 2, "a base element still does a little");
+    if (both != ELEMENT_NONE) {
+        int pb = game_element_cost(&g, both);
+        if (pb < BATTLE_MIN_POWER) pb = BATTLE_MIN_POWER;
+        CHECK(battle_power(&g, b.creature, both, &w, &r) == pb && w && r, "weak and resisted: as it is");
+    }
+    SpellResult pre = battle_preview(&b, &g, wet, hot);
+    CHECK(pre.damage == pw * 2 + (ph + 1) / 2 && pre.weak && pre.resist && !pre.defeated, "a spell adds both");
+
+    b.energy = 7;
+    int aether = g.aether;
+    SpellResult res = battle_cast(&b, &g, wet, hot);
+    CHECK(res.damage == pre.damage && b.hp == 10000 - pre.damage && b.energy == 2, "cast: damage and 5 energy");
+    CHECK((b.weak_known & W) && (b.resist_known & H) && !(b.weak_known & C), "learns the types it hit");
+    CHECK(!battle_can_cast(&b) && battle_cast(&b, &g, wet, hot).damage == 0 && b.energy == 2, "no energy: no cast");
+    CHECK(g.aether == aether, "no reward yet");
+
+    // the beating spell: its hit points in Aether, counted
+    b.energy = 50;
+    b.hp = 3;
+    res = battle_cast(&b, &g, plain, plain);
+    CHECK(res.defeated && b.hp == 0 && g.aether == aether + 10000, "beaten: pays its hit points");
+    CHECK(b.beaten == 1 && b.won == 10000, "counted");
+    CHECK(!battle_can_cast(&b), "nothing to cast at");
+
+    // rewards: 1..3 discovered priced elements, none twice; rarely a one-step new one
+    GameState rich;
+    game_new(&rich);
+    for (int e = 0; e < 120 && e < ELEMENT_COUNT; e++)
+        game_discover(&rich, (ElementId)e);
+    rng = 99;
+    int counts[BATTLE_REWARDS_MAX + 1] = { 0 }, rare = 0, total = 0;
+    for (int i = 0; i < 3000; i++) {
+        ElementId out[BATTLE_REWARDS_MAX];
+        int n = battle_rewards(&rich, &rng, out);
+        CHECK(n >= 1 && n <= BATTLE_REWARDS_MAX, "1 to 3");
+        if (n < 1 || n > BATTLE_REWARDS_MAX)
+            break;
+        counts[n]++;
+        for (int k = 0; k < n; k++) {
+            total++;
+            if (!rich.discovered[out[k]]) {
+                rare++;
+                CHECK(market_makeable(&rich, out[k]), "a new one is one combination away");
+            } else {
+                CHECK(game_element_cost(&rich, out[k]) > 0, "never a free one");
+            }
+            for (int j = 0; j < k; j++)
+                CHECK(out[j] != out[k], "none twice");
+        }
+    }
+    CHECK(counts[1] && counts[2] && counts[3], "every count happens");
+    CHECK(rare > 0 && rare * 100 < total * (BATTLE_RARE_PERCENT * 2), "rare is rare (%d of %d)", rare, total);
+    GameState fresh;
+    game_new(&fresh);
+    ElementId out[BATTLE_REWARDS_MAX];
+    int n = battle_rewards(&fresh, &rng, out);
+    for (int k = 0; k < n; k++)
+        CHECK(!fresh.discovered[out[k]] && market_makeable(&fresh, out[k]), "only base elements: only rare ones");
+
+    // the save's text
+    char buf[160];
+    battle_new(&b);
+    b.energy = 42;
+    b.stamp = 29000000;
+    b.creature = CREATURE_GOLEM;
+    b.hp = 80;
+    b.max_hp = 200;
+    b.weak_known = 1u << TRAIT_METAL;
+    b.resist_known = 1u << TRAIT_STONE;
+    b.beaten = 3;
+    b.won = 450;
+    battle_format(&b, buf, sizeof(buf));
+    CHECK(battle_parse(&b2, buf) && memcmp(&b, &b2, sizeof(b)) == 0, "read back: %s", buf);
+    battle_new(&b);
+    battle_format(&b, buf, sizeof(buf));
+    CHECK(battle_parse(&b2, buf) && memcmp(&b, &b2, sizeof(b)) == 0, "a new one read back: %s", buf);
+    const char* bad[] = { "", "1,2,3", "x,1,golem,1,2,0,0,0,0", "1,1,golem,1,2,0,0,0,0,9" };
+    for (int i = 0; i < 4; i++)
+        CHECK(!battle_parse(&b2, bad[i]) && b2.energy == BATTLE_ENERGY_MAX && b2.creature == CREATURE_NONE, "bad: '%s'", bad[i]);
+    CHECK(battle_parse(&b2, "500,7,nosuch,5,9,ff,ff,2,30") && b2.energy == BATTLE_ENERGY_MAX && b2.creature == CREATURE_NONE &&
+              b2.beaten == 2 && b2.won == 30, "lenient: capped energy, unknown creature dropped");
+    CHECK(battle_parse(&b2, "5,7,goblin,60,50,0,0,0,0") && b2.creature == CREATURE_NONE, "hp over max: a fresh one");
+    CHECK(battle_parse(&b2, "5,7,goblin,10,50,ffffffff,ffffffff,0,0") && b2.weak_known == g_creatures[CREATURE_GOBLIN].weak &&
+              b2.resist_known == g_creatures[CREATURE_GOBLIN].resist, "only its own types are kept");
+}
+
 int main(void)
 {
     test_new_game();
@@ -513,6 +709,7 @@ int main(void)
     test_playcoins();
     test_places();
     test_market();
+    test_battle();
     printf("%s: %d checks, %d failed (game + workspace)\n", s_failures ? "FAILED" : "OK", s_checks, s_failures);
     return s_failures ? 1 : 0;
 }

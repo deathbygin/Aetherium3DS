@@ -165,6 +165,76 @@ how to open them: the Mystic's Shack at 10 discoveries, the Market at 20, the Sc
 boxes there must match `source/places.c`. The same tool writes `source/map_shapes.h`, each building's
 hand-traced outline, which the highlight glow and the locked shading follow.
 
+The map is quietly alive (`map_fx.c`), all of it a pixel or a tiny soft puff to sit in the pixel art:
+wisps of pale blue and lilac magic rise off the Scrying Pool and light glints on its water; smoke curls
+from the Shack's chimney; glints run down the mountain stream; a twinkle of magic lights the Aetherium's
+spire every few seconds. Now and then (about every 20 s) a gust of wind streaks across with a curl and a
+leaf or two, and rarely (about once a minute) a flock of three to seven birds crosses the map in a loose
+V, three pixels each with a faint shadow far below, flapping and gliding. Over the Battlefield the effects
+follow the map's two versions: while it's hidden its fog bank slowly breathes and curls of fog drift off
+to the east; once revealed, faint smoke and the odd ember rise from the crater and a crow circles above
+it (during the reveal they fade in with the picture). Everything is worked out from the time since the
+Map opened and a seed that's new each time it opens, so the gusts and birds come at different moments.
+
+*Travellers.* Once visitors come (15 discoveries), the visitors the player has met (the Wanderer, and each
+one whose job element is discovered) walk the roads between the places, except one who's at the workbench
+now. Each is a 5x6 version of their workbench sprite (5x5 without a hat): white, two dark eyes (none from
+behind, walking away up the map), their scarf, and a brim in their hat's colour, with feet that step. They
+walk at 5 px/s, fading in and out at the doors, and vanish under the forest where the Pool road runs
+beneath it. The roads are point lists traced from the picture (`ROAD_*` in `map_fx.c`): the tower to the
+Shack, to the Pool and to the Market, and the Market up to the Pool road. Up to three walk at once, each
+lane with its own share of the visitors so nobody is on two roads at once; usually one or two are out.
+
+**The Battlefield's reveal.** The map's bottom-left corner starts in fog. At 50 discoveries (built-in
+elements; woven ones don't count) the ground shakes with a rumble and a dialog says "Something is
+happening on the map!". Closing it fades both screens to the Map, still shaking, where the fog thickens,
+drifts apart and thins out as the Battlefield fades in under it; then the shaking dies away and the
+Battlefield is chosen. It plays once (the save's `places=` line keeps it), and waits for a quiet
+workbench: no page, place, dialog or drag. Its picture is `gfx/ui/map_battlefield.png`, a patch traced
+by `tools/make_map_art.py` from `art/map_source_battlefield.jpg` (the same map with the fog lifted) in
+the map's own palette.
+
+**The Battlefield.** Map → Battlefield (once revealed) pits the player against one creature at a time.
+The top screen is its stage: the creature on scorched ground, its name, hit points, and a chip for each
+type it's weak to or resists (`?` until a spell finds it); a line of lore shows as it arrives. The bottom
+screen is the workbench in spell mode: dropping one element onto another doesn't combine them, it weaves
+them into a spell that is cast at once. Both elements are used up, and the spell costs 5 energy. The two
+icons rise from the bottom of the top screen, fuse, fly at the creature and burst there, each adding its
+category's layer (fire flames, water droplets, earth rocks, air swirls, weather lightning, material
+shards, life leaves, sky stars, animal claw slashes, people a ring of sparks; two of one category make a
+bigger one). The damage number rises from the creature, with WEAK and/or RESIST beside it.
+
+- *Damage:* each element does its price (at least 4), doubled if it has one of the creature's weak types
+  and halved if it has a resisted one (both: as it is). Types are the hidden ones visitors ask for.
+- *Creatures:* six, drawn from `art/creatures/*_source.jpg` by `tools/make_creature_art.py` (the magenta
+  backdrop keyed out, scaled to fit 300x126, `gfx/creatures.t3x`). Hit points are their base × (1 +
+  discoveries/100); never the same creature twice in a row.
+
+  | Creature | Base HP | Weak to | Resists |
+  |---|---|---|---|
+  | Goblin Cutthroat | 50 | sharp, bright | stone |
+  | Marsh Serpent | 90 | cold, sharp | wet |
+  | Skeleton Knight | 110 | healing, stone | sharp |
+  | Magma Boar | 100 | wet, cold | hot |
+  | Moss Golem | 150 | metal, tool | stone |
+  | Crawling Wraith | 70 | bright, precious | cold |
+- *Rewards:* a beaten creature pays its full hit points in Aether and leaves 1–3 discovered elements on
+  the workbench for free (lost if it's full). Each has a 4% chance of being an undiscovered element that
+  one combination makes: it's discovered as it lands (and sold, if the Market wants it). The next
+  creature comes about 3 s later.
+- *Energy:* up to 100, +1 for each minute by the 3DS clock (also while the game is off; if the clock goes
+  back, it starts again from then). The Mystic trades Play Coins for it.
+
+B, X or the map button goes back to the Map; there are no visitors or hints on the Battlefield. The rules
+are plain C in `battle.c` (tested); the save keeps them in its `battle=` line.
+
+*Corvin.* On the first visit the ghost of the player's predecessor, Corvin, fades onto the stage before any
+creature comes (`art/creatures/ghost_source.jpg`, traced by `tools/make_creature_art.py` with soft alpha
+into `creatures.t3x` after the creatures; his staff's glow and drifting motes are drawn in code). A dialog
+on the bottom screen gives his six-page rundown of the Battlefield (`g_ghost_lines` in `battle.c`): A or
+Next turns the page, B or START skips. When he fades away the first creature arrives. He comes once:
+the save keeps it in bit 14 of the `tutorial=` field (`SCENE_GHOST`), which no tip uses.
+
 **The Market.** Map → Market (it opens at 20 discoveries) shows three elements in demand each day.
 Each is one the player hasn't found yet but can make right now (both ingredients of one of its recipes
 are discovered). Discovering one, wherever the player is, sells it: it pays 5× its price once, with a
@@ -175,7 +245,9 @@ On the top screen the shopkeeper explains this in a speech bubble: his portrait 
 (tested); the save keeps them in its `market=` line.
 
 **The Mystic's Shack.** Map → Mystic's Shack trades the 3DS's own Play Coins (one for every 100 steps
-walked, up to 300) for Aether: 5 Aether per coin. Pick how many (D-pad: ±1 left/right, ±10 up/down, Y or
+walked, up to 300) for Aether: 5 Aether per coin. Once the Battlefield is revealed he also trades them for
+its energy, 5 per coin: an Aether / Energy choice (or X) sits above the amount, and the most he takes is
+enough to fill the energy. Pick how many (D-pad: ±1 left/right, ±10 up/down, Y or
 All for every coin), then Exchange and confirm. The coins are taken from the system first, then the Aether
 is added and the game saves; coins spent here are gone from every game. The count is read from
 `/gamecoin.dat` in the shared extdata archive 0xF000000B. Test builds use a stand-in
@@ -183,11 +255,11 @@ is added and the game saves; coins spent here are gone from every game. The coun
 The Mystic's portrait (`gfx/ui/mystic.png`, 72x75 pixels drawn 2x) is traced from `art/mystic_source.jpg` by
 `tools/make_mystic_portrait.py`; his glowing crystal and kindling eyes are drawn over it in `shack.c`.
 
-**Info and the tutorial.** START → Info explains the whole game in six tabs (Basics, Palette, Aether, Hints,
-Visitors, Weaving) of short topics: L/R or tap a tab, Up/Down or tap a topic. A new game opens with a short
+**Info and the tutorial.** START → Info explains the whole game in seven tabs (Basics, Palette, Aether,
+Battle, Hints, Visitors, Weaving) of short topics: L/R or tap a tab, Up/Down or tap a topic. A new game opens with a short
 tutorial: tips that introduce each part of the game the first time it shows up (placing and combining,
 Aether at the first discovery, a failed combination, the Palette, Clear, the first visitor, the Map when
-a second place opens, and the Scrying Pool when it opens). Placing and combining are notes you follow; the rest are dialogs closed with Got it
+a second place opens, the Scrying Pool when it opens). Placing and combining are notes you follow; the rest are dialogs closed with Got it
 (A). Each tip shows once; the save remembers which (`tutorial=` line, one fixed bit per tip, so removing
 a tip never shifts the others).
 
@@ -268,9 +340,13 @@ Progress is saved automatically to `sdmc:/3ds/Aetherium3DS/save.dat` (woven elem
 | `visitor_ui.c` + generated `visitor_art.c` | The visitor on the workspace: walking, the speech bubble, picking up, falling, reactions |
 | `guestbook.c` | Guestbook: every visitor, how often they were helped, their storyline |
 | `map.c` | The Map: the places as buildings on a map, their lore and stats |
+| `map_fx.c` | The Map's small signs of life: the Pool's wisps, smoke, glints, gusts, birds, the Battlefield's fog or crater, and visitors walking the roads |
 | `market.c`, `market_ui.c` | The Market: what's in demand each day and selling it (plain C, tested), and its screens |
-| `places.c` | The places: names, lore, buildings' boxes on the map, when each opens (plain C, tested) |
-| `shack.c` | The Mystic's Shack: Play Coins into Aether, with the Mystic on the top screen |
+| `places.c` | The places: names, lore, buildings' boxes on the map, when each opens or is revealed (plain C, tested) |
+| `reveal.c` | A hidden place's reveal: the shaking, the rumble, the dialog and the fade to the Map |
+| `shack.c` | The Mystic's Shack: Play Coins into Aether (or the Battlefield's energy), with the Mystic on the top screen |
+| `battle.c` | The Battlefield's rules: energy, the creatures, spell damage, rewards and its save line (plain C, tested) |
+| `battle_ui.c`, `spell_fx.c` | The Battlefield's top screen: the creature's stage, hit points and hit text, and the spells' flight and bursts |
 | `playcoin.c`, `playcoin_fs.c` | Play Coins: the `gamecoin.dat` layout and exchange limits (plain C, tested), and reading and spending them on the console |
 | `info.c`, `info_text.c` | Info page: tabs of topics on how the game works (the text is plain data, tested to fit) |
 | `tutorial.c`, `tutorial_ui.c` | First-game tutorial: which tip is due (plain C, tested) and the notes and dialogs |

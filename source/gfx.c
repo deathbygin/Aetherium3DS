@@ -22,6 +22,7 @@ static C2D_TextBuf s_textBuf;
 static C2D_SpriteSheet s_font;
 static C2D_SpriteSheet s_art;
 static C2D_SpriteSheet s_logo;
+static C2D_SpriteSheet s_creatures;  // the Battlefield's (tools/make_creature_art.py)
 
 // Woven elements' sprites: one 512x512 texture of 16x16 cells, each 32x32.
 #define WOVEN_TEX     512
@@ -58,6 +59,10 @@ bool gfx_init(void)
     s_logo = C2D_SpriteSheetLoad("romfs:/gfx/logo.t3x");  // smooth script: linear filter
     if (!s_logo)
         return false;
+    s_creatures = C2D_SpriteSheetLoad("romfs:/gfx/creatures.t3x");
+    if (!s_creatures)
+        return false;
+    C3D_TexSetFilter(C2D_SpriteSheetGetImage(s_creatures, 0).tex, GPU_NEAREST, GPU_NEAREST);
 
     s_woven_ok = C3D_TexInit(&s_woven, WOVEN_TEX, WOVEN_TEX, GPU_RGBA8);
     if (s_woven_ok) {
@@ -96,6 +101,9 @@ void gfx_exit(void)
     if (s_logo)
         C2D_SpriteSheetFree(s_logo);
     s_logo = NULL;
+    if (s_creatures)
+        C2D_SpriteSheetFree(s_creatures);
+    s_creatures = NULL;
     s_font = NULL;
     s_textBuf = NULL;
     s_icons = NULL;
@@ -334,6 +342,43 @@ void gfx_art(int index, float x, float y)
 {
     if (s_art && index >= 0 && (size_t)index < C2D_SpriteSheetCount(s_art))
         C2D_DrawImageAt(C2D_SpriteSheetGetImage(s_art, index), (int)x, (int)y, 0.5f, NULL, 1.0f, 1.0f);
+}
+
+void gfx_art_fade(int index, float x, float y, float alpha)
+{
+    if (alpha <= 0 || !s_art || index < 0 || (size_t)index >= C2D_SpriteSheetCount(s_art))
+        return;
+    C2D_ImageTint tint;
+    C2D_AlphaImageTint(&tint, alpha > 1 ? 1 : alpha);
+    C2D_DrawImageAt(C2D_SpriteSheetGetImage(s_art, index), (int)x, (int)y, 0.5f, &tint, 1.0f, 1.0f);
+}
+
+void gfx_creature(int index, float cx, float bottom, float sx, float sy, float alpha, u32 flash, float flash_amt)
+{
+    if (alpha <= 0 || !s_creatures || index < 0 || (size_t)index >= C2D_SpriteSheetCount(s_creatures))
+        return;
+    C2D_Image img = C2D_SpriteSheetGetImage(s_creatures, index);
+    float w = img.subtex->width * sx, h = img.subtex->height * sy;
+    if (alpha > 1)
+        alpha = 1;
+    if (flash_amt < 0)
+        flash_amt = 0;
+    if (flash_amt > 1)
+        flash_amt = 1;
+    C2D_ImageTint tint;
+    u32 c = (flash & 0x00FFFFFF) | ((u32)(alpha * 255.0f + 0.5f) << 24);
+    C2D_PlainImageTint(&tint, c, flash_amt);
+    C2D_DrawImageAt(img, (int)(cx - w / 2), (int)(bottom - h), 0.5f, &tint, sx, sy);
+}
+
+void gfx_creature_size(int index, int* w, int* h)
+{
+    *w = *h = 0;
+    if (!s_creatures || index < 0 || (size_t)index >= C2D_SpriteSheetCount(s_creatures))
+        return;
+    C2D_Image img = C2D_SpriteSheetGetImage(s_creatures, index);
+    *w = img.subtex->width;
+    *h = img.subtex->height;
 }
 
 // --- Rounded shapes -------------------------------------------------------------------

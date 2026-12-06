@@ -18,9 +18,11 @@
 typedef struct {
     int shared;  // woven elements sent from the Scrying Pool
     int scryed;  // friends' elements received there
-    int coins;   // Play Coins given to the Mystic
+    int coins;   // Play Coins given to the Mystic (for Aether or energy)
     int sold;    // elements sold to the Market (in demand when discovered)
     int earned;  // Aether the Market paid for them
+    int revealed;  // places whose fog has lifted (their reveal has played), as bits 1 << PlaceId
+    int energy_coins;  // of the coins, those traded for the Battlefield's energy
 } PlaceStats;
 
 typedef struct {

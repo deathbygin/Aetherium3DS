@@ -11,7 +11,7 @@
 #include "theme.h"
 
 // Order of the images in ui_art.t3x (tools/gen_ui_art.py)
-enum { UI_ART_WOOD, UI_ART_FELT, UI_ART_SHELF, UI_ART_MYSTIC, UI_ART_MAP, UI_ART_MERCHANT };
+enum { UI_ART_WOOD, UI_ART_FELT, UI_ART_SHELF, UI_ART_MYSTIC, UI_ART_MAP, UI_ART_MERCHANT, UI_ART_MAP_BATTLEFIELD };
 
 typedef enum {
     UI_ID_NONE = -1,
@@ -26,9 +26,11 @@ typedef enum {
     UI_ID_INFO0 = UI_ID_GUEST0 + 24,   // Info page: UI_ID_INFO0 + control (Close, tabs, topics)
     UI_ID_TIP0 = UI_ID_INFO0 + 16,     // tutorial tips: UI_ID_TIP0 + control
     UI_ID_SHACK0 = UI_ID_TIP0 + 4,     // the Mystic's Shack: UI_ID_SHACK0 + control
-    UI_ID_MAP0 = UI_ID_SHACK0 + 8,     // the Map: UI_ID_MAP0 + control
+    UI_ID_MAP0 = UI_ID_SHACK0 + 10,    // the Map: UI_ID_MAP0 + control
     UI_ID_MARKET0 = UI_ID_MAP0 + 4,    // the Market: UI_ID_MARKET0 + control
-    UI_ID_COUNT = UI_ID_MARKET0 + 4,
+    UI_ID_REVEAL0 = UI_ID_MARKET0 + 4, // the reveal's dialog
+    UI_ID_GHOST = UI_ID_REVEAL0 + 1,   // Corvin's welcome: Next
+    UI_ID_COUNT = UI_ID_GHOST + 1,
 } UiId;
 
 // Control flags
@@ -69,6 +71,12 @@ void ui_progress(float x, float y, float w, float t);
 // A price: a small tag with an Aether gem and the amount, its right edge at x and top at y.
 // Red when the player can't pay it. Returns its width.
 float ui_price(float x, float y, int cost, bool afford);
+// The ring round the chosen button of a choice (drawn after the button, w x h its size).
+void ui_chosen(float x, float y, float w, float h);
+// A lightning bolt (energy), about 8 x 13 px at scale 1, centred on (cx, cy).
+void ui_bolt(float cx, float cy, float scale);
+// The Battlefield's energy in a well: the bolt, the amount and a bar (red when below a spell).
+void ui_energy(float x, float y, float w, float h, int energy, int max);
 // Parchment card (shadow, ruled frame, brass pins, folded corner).
 void ui_card(float x, float y, float w, float h, int flags);
 // Parchment disc behind a 2x icon on a card.

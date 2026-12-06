@@ -11,8 +11,8 @@
 // Bottom screen: a row of tabs, the tab's topics as buttons, Close at the foot.
 #define TAB_Y     6
 #define TAB_H     22
-#define TAB_W     48
-#define TAB_GAP   4
+#define TAB_W     INFO_TAB_W
+#define TAB_GAP   2
 #define TAB_X0    ((BOTTOM_W - INFO_TABS * TAB_W - (INFO_TABS - 1) * TAB_GAP) / 2)
 #define TOPIC_X   40
 #define TOPIC_W   (BOTTOM_W - 2 * TOPIC_X)

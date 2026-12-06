@@ -108,14 +108,21 @@ size_t save_serialize(const SaveData* d, char* buf, size_t cap)
     if (!appendf(buf, cap, &n, "aether=%d\n", d->game.aether))
         return 0;
     const PlaceStats* ps = &d->game.places;
-    if ((ps->shared || ps->scryed || ps->coins || ps->sold || ps->earned) &&
-        !appendf(buf, cap, &n, "places=%d,%d,%d,%d,%d\n", ps->shared, ps->scryed, ps->coins, ps->sold,
-                 ps->earned))
+    if ((ps->shared || ps->scryed || ps->coins || ps->sold || ps->earned || ps->revealed || ps->energy_coins) &&
+        !appendf(buf, cap, &n, "places=%d,%d,%d,%d,%d,%d,%d\n", ps->shared, ps->scryed, ps->coins, ps->sold,
+                 ps->earned, ps->revealed, ps->energy_coins))
         return 0;
     if (d->market.day != MARKET_NO_DAY) {
         char m[160];
         market_format(&d->market, m, sizeof(m));
         if (!appendf(buf, cap, &n, "market=%s\n", m))
+            return 0;
+    }
+    const BattleState* bt = &d->battle;
+    if (bt->stamp != BATTLE_NO_STAMP || bt->creature != CREATURE_NONE || bt->beaten) {
+        char m[160];
+        battle_format(bt, m, sizeof(m));
+        if (!appendf(buf, cap, &n, "battle=%s\n", m))
             return 0;
     }
     const VisitState* v = &d->visit;
@@ -418,14 +425,16 @@ static void reset_data(SaveData* d)
     visit_new(&d->visit);
     tutorial_new(&d->tutorial);
     market_new(&d->market);
+    battle_new(&d->battle);
 }
 
-// places=shared,scryed,coins,sold,earned: each a count from 0; a bad or missing field reads as 0.
+// places=shared,scryed,coins,sold,earned,revealed,energy_coins: each a number from 0; a bad or missing field
+// (older saves have fewer) reads as 0.
 static void parse_places(const char* value, PlaceStats* out)
 {
-    int v[5] = { 0, 0, 0, 0, 0 };
+    int v[7] = { 0, 0, 0, 0, 0, 0, 0 };
     const char* p = value;
-    for (int i = 0; i < 5 && p; i++) {
+    for (int i = 0; i < 7 && p; i++) {
         char* end;
         long x = strtol(p, &end, 10);
         if (end != p && x > 0 && x < 1000000000L)
@@ -439,6 +448,8 @@ static void parse_places(const char* value, PlaceStats* out)
     out->coins = v[2];
     out->sold = v[3];
     out->earned = v[4];
+    out->revealed = v[5];
+    out->energy_coins = v[6] > v[2] ? v[2] : v[6];  // never more than all the coins
 }
 
 bool save_parse(const char* text, size_t len, SaveData* out)
@@ -529,6 +540,8 @@ bool save_parse(const char* text, size_t len, SaveData* out)
                 parse_places(value, &out->game.places);
             else if (strcmp(key, "market") == 0)
                 market_parse(&out->market, value);
+            else if (strcmp(key, "battle") == 0)
+                battle_parse(&out->battle, value);
         }
         line = nl ? nl + 1 : NULL;
     }

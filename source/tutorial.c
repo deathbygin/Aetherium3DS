@@ -56,6 +56,17 @@ bool tutorial_seen(const TutorialState* t, TipId tip)
     return tip >= 0 && tip < TIP_COUNT && (t->seen >> g_tips[tip].bit) & 1u;
 }
 
+bool tutorial_scene_seen(const TutorialState* t, int scene)
+{
+    return scene >= 0 && scene < 32 && (t->seen >> scene) & 1u;
+}
+
+void tutorial_scene_mark(TutorialState* t, int scene)
+{
+    if (scene >= 0 && scene < 32)
+        t->seen |= 1u << scene;
+}
+
 void tutorial_mark(TutorialState* t, TipId tip)
 {
     if (tip >= 0 && tip < TIP_COUNT)

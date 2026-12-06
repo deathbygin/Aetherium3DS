@@ -16,19 +16,28 @@ Each building's outline, traced by hand round its silhouette, is SHAPES below. F
 writes source/map_shapes.h: the building's own pixels (a locked place is shaded over them) and the
 two rings of pixels just outside it (the glow round the highlighted place), as rows of runs.
 
+The Battlefield starts hidden in fog. art/map_source_battlefield.jpg is the same map with the fog
+lifted; the tool traces it with the same palette and writes gfx/ui/map_battlefield.png, the patch
+the reveal fades in over the map (reveal.c, map.c). The atlas has no alpha, so the patch is a
+rectangle: the new picture where the two sources differ, the old map's own pixels elsewhere, so
+only the fog changes. Its place on the map is MAP_PATCH_X/Y in map_shapes.h.
+
 Usage: python tools/make_map_art.py [--boxes]       (Windows python: needs Pillow)
-       python tools/make_map_art.py --shapes-only   (just map_shapes.h, after changing SHAPES)
+       python tools/make_map_art.py --shapes-only   (just map_shapes.h, after changing SHAPES;
+                                                     it still traces, to place the patch)
 Then:  python tools/gen_ui_art.py (writes the atlas list) and make.
 """
 import os
 import sys
 from collections import Counter
 
-from PIL import Image, ImageDraw, ImageEnhance, ImageFilter
+from PIL import Image, ImageChops, ImageDraw, ImageEnhance, ImageFilter
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "art", "map_source.jpg")
 OUT = os.path.join(ROOT, "gfx", "ui", "map.png")
+SRC_BATTLE = os.path.join(ROOT, "art", "map_source_battlefield.jpg")
+OUT_PATCH = os.path.join(ROOT, "gfx", "ui", "map_battlefield.png")
 BOXES = os.path.join(ROOT, "art", "map_boxes.png")
 SHAPES_H = os.path.join(ROOT, "source", "map_shapes.h")
 GW, GH = 320, 240
@@ -41,12 +50,21 @@ KEEP = [
     ((678, 552, 722, 572), 3),    # the market's red awning
     ((742, 562, 784, 584), 3),    # ... and its blue one
 ]
+# The same, in the Battlefield's source (scaled to the first one's size)
+KEEP_BATTLE = [
+    ((60, 640, 440, 840), 6),     # the crater, its ash and the old weapons
+]
+# Where the fog lifts, in screen pixels: changes outside this box are only the two pictures'
+# small differences (their JPEG noise), not the fog
+PATCH_AREA = (0, 128, 176, 240)
+BATTLEFIELD_BOX = (15, 168, 100, 56, (60, 228))
 # The buildings as buttons, in screen pixels: x, y, w, h, then where the name's centre goes
 BUILDINGS = {
     "aetherium": (25, 54, 57, 91, (53, 152)),
     "shack": (213, 43, 40, 37, (233, 88)),
     "market": (162, 145, 55, 41, (189, 192)),
     "pool": (236, 124, 68, 50, (270, 182)),
+    "battlefield": BATTLEFIELD_BOX,
 }
 # Each building's silhouette as a polygon in screen pixels (pixel corners), in g_places order
 SHAPES = {
@@ -71,6 +89,11 @@ SHAPES = {
         (298, 166), (292, 166), (290, 170), (285, 170), (282, 172), (278, 172), (276, 168),
         (264, 168), (262, 173), (256, 173), (255, 168), (250, 168), (245, 168), (244, 165),
         (241, 163), (240, 159), (237, 158), (237, 140), (238, 135), (241, 135), (242, 130)],
+    "battlefield": [  # the scorched clearing and its crater, inside the ring of trees
+        (22, 178), (30, 172), (45, 171), (56, 172), (64, 175), (74, 177), (84, 178), (94, 181),
+        (101, 186), (106, 193), (110, 200), (108, 207), (101, 210), (93, 211), (88, 214), (81, 219),
+        (70, 222), (62, 221), (57, 216), (50, 213), (40, 211), (30, 209), (24, 205), (20, 199),
+        (19, 190), (19, 183)],
 }
 
 
@@ -104,7 +127,7 @@ def runs(mask, without=None):
     return out
 
 
-def write_shapes():
+def write_shapes(patch_xy):
     def arr(name, rs):
         rows = ", ".join(f"{{{x}, {y}, {w}}}" for x, y, w in rs)
         return f"static const MapRun {name}[] = {{ {rows} }};\n"
@@ -131,28 +154,28 @@ def write_shapes():
         f.write("\nstatic const MapShape MAP_SHAPES[] = {\n")
         f.writelines(table)
         f.write("};\n")
+        f.write("\n// The Battlefield's patch (gfx/ui/map_battlefield.png): where it goes on the map\n"
+                f"#define MAP_PATCH_X {patch_xy[0]}\n#define MAP_PATCH_Y {patch_xy[1]}\n")
     print(SHAPES_H)
 
 
-def main():
-    write_shapes()
-    if "--shapes-only" in sys.argv:
-        return
-    src = Image.open(SRC).convert("RGB")
+def crop43(src):
+    """The source cropped to the screen's 4:3 shape."""
     w = round(src.height * GW / GH)
     x0 = (src.width - w) // 2
-    crop = prep(src.crop((x0, 0, x0 + w, src.height)))
+    return src.crop((x0, 0, x0 + w, src.height))
 
-    pal = crop.quantize(colors=MAIN, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).getpalette()[:MAIN * 3]
-    for (bx0, by0, bx1, by1), n in KEEP:
-        part = prep(src.crop((bx0, by0, bx1, by1)))
-        pal += part.quantize(colors=n, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).getpalette()[:n * 3]
-    count = len(pal) // 3
-    pal += [0] * (768 - len(pal))
+
+def colours(img, n):
+    return img.quantize(colors=n, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).getpalette()[:n * 3]
+
+
+def trace(crop, pal):
+    """crop (already prepped) as GW x GH pixel art in the palette pal."""
+    full = pal + [0] * (768 - len(pal))
     palimg = Image.new("P", (1, 1))
-    palimg.putpalette(pal)
+    palimg.putpalette(full)
     q = crop.quantize(palette=palimg, dither=Image.Dither.NONE).load()
-
     out = Image.new("RGB", (GW, GH))
     cw, ch = crop.width / GW, crop.height / GH
     for y in range(GH):
@@ -161,10 +184,50 @@ def main():
             cnt = Counter(q[i, j] for j in range(b0, b1) for i in range(a0, a1))
             cnt[q[(a0 + a1) // 2, (b0 + b1) // 2]] += 2
             k = cnt.most_common(1)[0][0]
-            out.putpixel((x, y), tuple(pal[k * 3:k * 3 + 3]))
+            out.putpixel((x, y), tuple(full[k * 3:k * 3 + 3]))
+    return out
+
+
+def fog_mask(old_crop, new_crop):
+    """Where the Battlefield's source differs from the map's, in screen pixels (255: differs)."""
+    a = old_crop.resize((GW, GH), Image.BOX)
+    b = new_crop.resize((GW, GH), Image.BOX)
+    d = ImageChops.difference(a, b).convert("L").filter(ImageFilter.GaussianBlur(1.5))
+    m = d.point(lambda v: 255 if v >= 22 else 0).filter(ImageFilter.MaxFilter(5))
+    keep = Image.new("L", (GW, GH), 0)
+    ImageDraw.Draw(keep).rectangle((PATCH_AREA[0], PATCH_AREA[1], PATCH_AREA[2] - 1, PATCH_AREA[3] - 1), fill=255)
+    return ImageChops.multiply(m, keep)
+
+
+def main():
+    src = Image.open(SRC).convert("RGB")
+    crop = prep(crop43(src))
+    pal = colours(crop, MAIN)
+    for box, n in KEEP:
+        pal += colours(prep(src.crop(box)), n)
+    count = len(pal) // 3
+    out = trace(crop, pal)
+
+    # The Battlefield: its picture where the fog was, the map's own pixels round it. Its own few
+    # colours join the palette only for it, so the map itself stays as it was.
+    battle = Image.open(SRC_BATTLE).convert("RGB").resize(src.size, Image.LANCZOS)
+    bpal = pal[:]
+    for box, n in KEEP_BATTLE:
+        bpal += colours(prep(battle.crop(box)), n)
+    bcrop = prep(crop43(battle))
+    revealed = Image.composite(trace(bcrop, bpal), out, fog_mask(crop, bcrop))
+    box = ImageChops.difference(out, revealed).getbbox()
+    write_shapes(box[:2])
+    if "--shapes-only" in sys.argv:
+        return
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     out.save(OUT)
     print(f"{OUT}: {GW}x{GH}, {count} colours in the palette")
+    patch = revealed.crop(box)
+    patch.save(OUT_PATCH)
+    print(f"{OUT_PATCH}: {patch.width}x{patch.height} at ({box[0]}, {box[1]})")
+    if "--boxes" in sys.argv:
+        out = revealed
 
     if "--boxes" in sys.argv:
         big = out.resize((GW * 3, GH * 3), Image.NEAREST)

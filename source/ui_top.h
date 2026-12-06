@@ -30,3 +30,7 @@ void ui_top_update(float dt);
 void ui_top_draw(void);
 // Just the desk, header and Aether counter (for screens that draw their own card).
 void ui_top_draw_header(void);
+// The same with another title, note and bar (the Battlefield: its energy).
+void ui_top_draw_header_as(const char* title, const char* note, float progress);
+// The toast in the footer, if one is up (true); screens that draw their own footer call it first.
+bool ui_top_draw_toast(void);

@@ -55,8 +55,15 @@ void gfx_circle(float cx, float cy, float r, u32 color);
 void gfx_triangle(float x0, float y0, float x1, float y1, float x2, float y2, u32 color);
 // Static UI art from ui_art.t3x (UI_ART_* in ui.h), drawn 1:1 with its top-left at (x, y).
 void gfx_art(int index, float x, float y);
+// The same, faded to alpha (0..1).
+void gfx_art_fade(int index, float x, float y, float alpha);
 // The part (sx, sy, w, h) of an art image, drawn with its top-left at (x, y).
 void gfx_art_part(int index, float sx, float sy, float w, float h, float x, float y);
+// Creature `index` (CreatureId; creatures.t3x) centred on cx and standing on `bottom`, scaled
+// by sx, sy (a flinch squashes it), faded to alpha and mixed flash_amt (0..1) towards `flash`.
+void gfx_creature(int index, float cx, float bottom, float sx, float sy, float alpha, u32 flash, float flash_amt);
+// Its picture's size, or 0 x 0.
+void gfx_creature_size(int index, int* w, int* h);
 // Title logo `index` (logo.t3x, tools/gen_logo.py), centred on cx with its top at y.
 // Returns its height.
 float gfx_logo(int index, float cx, float y);

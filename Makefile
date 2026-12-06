@@ -207,7 +207,7 @@ TESTS		:=	elements game save progress wav palette sprite share visitors text
 TEST_SRCS	:=	source/elements.c source/elements_data.c source/game.c source/workspace.c source/save.c source/market.c \
 				source/hints.c source/codex.c source/wav.c source/palette.c source/sprite.c \
 				source/share.c source/share_qr.c source/visit.c source/visitors_data.c \
-				source/info_text.c source/tutorial.c source/playcoin.c source/places.c
+				source/info_text.c source/tutorial.c source/playcoin.c source/places.c source/battle.c
 # Vendored libraries: compiled once for the host, without -Werror (their code, unchanged)
 TEST_LIBS	:=	source/third_party/qrcodegen/qrcodegen.c $(wildcard source/third_party/quirc/*.c)
 

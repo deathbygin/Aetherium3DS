@@ -9,6 +9,7 @@
 #include "layout.h"
 #include "market.h"
 #include "places.h"
+#include "battle.h"
 #include "pxfont_glyphs.h"
 #include "tutorial.h"
 
@@ -90,6 +91,8 @@ static void test_info_fits(void)
         const InfoTab* tab = &g_info_tabs[t];
         CHECK(tab->name && tab->count > 0 && tab->count <= INFO_TOPICS_MAX, "tab %d", t);
         CHECK(all_in_font(tab->name), "tab name %s", tab->name);
+        CHECK(width_n(tab->name, tab->name + strlen(tab->name)) <= INFO_TAB_W - 4, "tab name %s too wide",
+              tab->name);
         for (int i = 0; i < tab->count; i++) {
             const InfoTopic* tp = &tab->topics[i];
             CHECK(tp->title && tp->text, "%s topic %d", tab->name, i);
@@ -192,7 +195,7 @@ static void test_tutorial_pool_first(void)
 static void test_tutorial_save_bits(void)
 {
     for (int i = 0; i < TIP_COUNT; i++) {
-        CHECK(g_tips[i].bit < 32, "tip %d: bit %d", i, g_tips[i].bit);
+        CHECK(g_tips[i].bit < 32 && g_tips[i].bit != SCENE_GHOST, "tip %d: bit %d", i, g_tips[i].bit);
         for (int j = i + 1; j < TIP_COUNT; j++)
             CHECK(g_tips[i].bit != g_tips[j].bit, "tips %d and %d share bit %d", i, j, g_tips[i].bit);
     }
@@ -203,6 +206,27 @@ static void test_tutorial_save_bits(void)
     t.seen = 0xfff;  // everything up to the map tip, in the old numbering
     CHECK(tutorial_seen(&t, TIP_VISITOR) && tutorial_seen(&t, TIP_CLEAR) && !tutorial_seen(&t, TIP_MAP) &&
               !tutorial_seen(&t, TIP_POOL), "old bits keep their tips");
+    t.seen = 0;
+    CHECK(!tutorial_scene_seen(&t, SCENE_GHOST), "Corvin not met");
+    tutorial_scene_mark(&t, SCENE_GHOST);
+    CHECK(tutorial_scene_seen(&t, SCENE_GHOST) && t.seen == 1u << SCENE_GHOST, "met: its own bit");
+    for (int i = 0; i < TIP_COUNT; i++)
+        CHECK(!tutorial_seen(&t, (TipId)i), "tip %d untouched", i);
+}
+
+// Corvin's welcome on the Battlefield: each page fits the dialog, and he says who he is.
+static void test_ghost_fits(void)
+{
+    int widest;
+    CHECK(all_in_font(GHOST_NAME) && width_n(GHOST_NAME, GHOST_NAME + strlen(GHOST_NAME)) <= GHOST_TEXT_W,
+          "the ghost's name");
+    for (int i = 0; i < GHOST_PAGES; i++) {
+        const char* s = g_ghost_lines[i];
+        CHECK(s && all_in_font(s), "page %d: character not in the font", i);
+        CHECK(wrap_lines(s, GHOST_TEXT_W, &widest) <= GHOST_TEXT_LINES, "page %d: %d lines", i,
+              wrap_lines(s, GHOST_TEXT_W, &widest));
+    }
+    CHECK(strstr(g_ghost_lines[0], "predecessor"), "he introduces himself");
 }
 
 static void test_tutorial_new_game_quick_player(void)
@@ -249,6 +273,15 @@ static void test_keeper_fits(void)
               strstr(g_keeper_lines[KEEPER_ASK], "100 Aether"), "refresh price in his words");
 }
 
+// The reveal's dialog: its one line fits across it
+static void test_reveal_fits(void)
+{
+    int widest;
+    CHECK(all_in_font(PLACE_REVEAL_TEXT), "reveal text: character not in the font");
+    CHECK(wrap_lines(PLACE_REVEAL_TEXT, PLACE_REVEAL_TEXT_W, &widest) == 1, "reveal text: more than one line (%d px)",
+          widest);
+}
+
 static void test_places_fit(void)
 {
     for (int p = 0; p < PLACE_COUNT; p++) {
@@ -268,11 +301,37 @@ static void test_places_fit(void)
     }
 }
 
+// The Battlefield's creatures: the name beside the hit points, the lore as one arrives, and the
+// "Weak to" / "Resists" rows (every type found: label and chips, 10 px padding and 3 px gaps)
+// staying clear of the hit point numbers on the left.
+static void test_creatures_fit(void)
+{
+    for (int c = 0; c < CREATURE_COUNT; c++) {
+        const CreatureInfo* ci = &g_creatures[c];
+        int widest;
+        CHECK(all_in_font(ci->name) && all_in_font(ci->lore), "%s: character not in the font", ci->name);
+        CHECK(width_n(ci->name, ci->name + strlen(ci->name)) <= CREATURE_NAME_W, "%s: name too wide", ci->name);
+        CHECK(wrap_lines(ci->lore, CREATURE_LORE_W, &widest) <= CREATURE_LORE_LINES, "%s: lore too long", ci->name);
+        uint32_t rows[2] = { ci->weak, ci->resist };
+        const char* labels[2] = { "Weak to", "Resists" };
+        for (int r = 0; r < 2; r++) {
+            int w = width_n(labels[r], labels[r] + strlen(labels[r])) + 2;
+            for (int t = 0; t < TRAIT_COUNT; t++)
+                if (rows[r] & (1u << t))
+                    w += width_n(g_traits[t].name, g_traits[t].name + strlen(g_traits[t].name)) + 10 + 3;
+            CHECK(w <= 150, "%s: %s row %d px", ci->name, labels[r], w);
+        }
+    }
+}
+
 int main(void)
 {
     test_info_fits();
     test_tips_fit();
     test_places_fit();
+    test_reveal_fits();
+    test_creatures_fit();
+    test_ghost_fits();
     test_keeper_fits();
     test_tutorial_order();
     test_tutorial_pool_first();

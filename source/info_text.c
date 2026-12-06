@@ -81,7 +81,35 @@ const InfoTab g_info_tabs[INFO_TABS] = {
           "The Mystic's Shack, on the Map, trades your 3DS's Play Coins for Aether: 5 Aether "
           "for each coin. Your 3DS earns a coin for every 100 steps you walk with it, up to 300.\n\n"
           "Choose how many to give, then confirm. Play Coins are shared with every game, and "
-          "coins you give can't be taken back." },
+          "coins you give can't be taken back. Once the Battlefield appears, he trades them for "
+          "its energy too." },
+    } },
+    { "Battle", 5, {
+        { "The Battlefield",
+          "At 50 discoveries the fog lifts on the Map and the Battlefield appears. Go there to "
+          "fight its creatures with spells. Corvin, the keeper before you, explains it there.\n\n"
+          "The top screen shows the creature, its hit points and what you know about it. The "
+          "bottom screen is your workbench. B or the map button goes back to the Map." },
+        { "Casting spells",
+          "Put two elements on the workbench and drop one onto the other. On the Battlefield "
+          "they don't combine: they become a spell, cast at once, and both are used up.\n\n"
+          "A spell's damage is the two elements' prices added together (at least 4 each). "
+          "Each spell costs 5 energy." },
+        { "Weak and resist",
+          "Each creature is weak to some hidden types and resists others (see Hidden types in "
+          "the Visitors tab). An element with a weak type does double damage; one with a "
+          "resisted type, half.\n\n"
+          "WEAK or RESIST shows on the hit, and the top screen fills in what you've found." },
+        { "Energy",
+          "You have up to 100 energy, and it comes back at 1 a minute, even while the game "
+          "is off.\n\n"
+          "The Mystic's Shack trades Play Coins for energy too: 5 for each coin. Choose Energy "
+          "above the amount to give." },
+        { "Rewards",
+          "A beaten creature pays its hit points in Aether and leaves 1 to 3 elements on your "
+          "workbench, free, for spells or combining.\n\n"
+          "Very rarely, one is an element you haven't found yet. The next creature comes a "
+          "moment later: the more you've discovered, the tougher they are." },
     } },
     { "Hints", 2, {
         { "Using a hint",

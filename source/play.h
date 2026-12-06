@@ -29,6 +29,25 @@ void play_apply_weave(const WeaveRequest* r, ElementId result);
 // Shows the woven element with a pop and a burst, and puts it in an empty toolbar slot.
 void play_reveal_weave(void);
 
+// --- The Battlefield's spell mode ---------------------------------------------------
+// Dropping one element on another weaves them into a spell instead of combining: both leave
+// the workspace and main gets a SpellRequest. Visitors stay away and the Hint button shows the
+// energy instead.
+typedef struct {
+    ElementId a, b;  // dropped, and the one it was dropped on
+    float x, y;      // where (the centre of b)
+} SpellRequest;
+
+void play_set_spell_mode(bool on);
+bool play_spell_mode(void);
+// Set each frame by main: the energy shown, and whether a spell can be cast now (if not, `why`
+// is said and the pair bounces apart like a failed combination).
+void play_spell_status(int energy, bool can_cast, const char* why);
+// True once after a spell was woven; fills *out.
+bool play_take_spell(SpellRequest* out);
+// Puts `e` on the workspace for free (a creature's reward), with a pop. False if it's full.
+bool play_gift_element(ElementId e);
+
 // Starts play on `g` with an empty workspace (or a copy of `ws` if not NULL).
 // `hints` is only read, for the Hint button's counter. New discoveries fill empty
 // slots of `palette`, which is otherwise changed only on the Palette page.
