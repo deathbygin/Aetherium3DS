@@ -23,6 +23,7 @@ static C2D_SpriteSheet s_font;
 static C2D_SpriteSheet s_art;
 static C2D_SpriteSheet s_logo;
 static C2D_SpriteSheet s_creatures;  // the Battlefield's (tools/make_creature_art.py)
+static bool s_icon_outline_white;    // the icon atlas's outline pixels are white, not ink
 
 // Woven elements' sprites: one 512x512 texture of 16x16 cells, each 32x32.
 #define WOVEN_TEX     512
@@ -31,6 +32,39 @@ static C2D_SpriteSheet s_creatures;  // the Battlefield's (tools/make_creature_a
 static C3D_Tex s_woven;
 static bool s_woven_ok;
 static Tex3DS_SubTexture s_woven_sub[WOVEN_MAX];
+
+// The icons' outline is one exact colour (T_OUTLINE, #181222) and nothing else in an icon uses it, so the
+// setting swaps every pixel of that colour in the loaded atlas for white, or back (tools/gen_icons.py checks\n// that no icon uses either colour for anything else). Pixels are 0xRRGGBBAA
+// in any texture layout, so the swap needs no knowledge of the tiling.
+#define ICON_OUTLINE_INK   0x181222FFu
+#define ICON_OUTLINE_WHITE 0xFDFDFDFFu  // not pure white: icons use that, and switching back must not touch it
+
+void gfx_set_icon_outline(bool white)
+{
+    if (!s_icons || white == s_icon_outline_white)
+        return;
+    uint32_t from = white ? ICON_OUTLINE_INK : ICON_OUTLINE_WHITE;
+    uint32_t to = white ? ICON_OUTLINE_WHITE : ICON_OUTLINE_INK;
+    C3D_Tex* done[8];
+    int n_done = 0;
+    size_t n = C2D_SpriteSheetCount(s_icons);
+    for (size_t i = 0; i < n; i++) {
+        C3D_Tex* tex = C2D_SpriteSheetGetImage(s_icons, i).tex;
+        bool seen = false;
+        for (int k = 0; k < n_done; k++)
+            seen = seen || done[k] == tex;
+        if (seen || n_done == (int)(sizeof(done) / sizeof(done[0])))
+            continue;
+        done[n_done++] = tex;
+        uint32_t* px = (uint32_t*)tex->data;
+        size_t count = tex->size / sizeof(uint32_t);
+        for (size_t j = 0; j < count; j++)
+            if (px[j] == from)
+                px[j] = to;
+        C3D_TexFlush(tex);
+    }
+    s_icon_outline_white = white;
+}
 
 bool gfx_init(void)
 {
@@ -46,6 +80,8 @@ bool gfx_init(void)
         C2D_Image img = C2D_SpriteSheetGetImage(s_icons, i);
         C3D_TexSetFilter(img.tex, GPU_NEAREST, GPU_NEAREST);
     }
+
+    s_icon_outline_white = false;  // as drawn (art/STYLE_GUIDE.md)
 
     s_font = C2D_SpriteSheetLoad("romfs:/gfx/font_px.t3x");
     if (s_font)

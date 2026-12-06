@@ -40,6 +40,46 @@ const CreatureInfo g_creatures[CREATURE_COUNT] = {
         "What's left of a soldier who never went home. It drags itself towards the living.",
         70, T(BRIGHT) | T(PRECIOUS), T(COLD),
     },
+    [CREATURE_SPIDER] = {
+        "spider", "Cave Weaver",
+        "It spins its webs across the old trenches and waits for something to blunder in.",
+        80, T(HOT) | T(BRIGHT), T(SHARP),
+    },
+    [CREATURE_SCARECROW] = {
+        "scarecrow", "Hollow Scarecrow",
+        "Stuffed with straw and old grudges. The crow on its shoulder does the thinking.",
+        70, T(HOT) | T(FUEL), T(SHARP),
+    },
+    [CREATURE_MIMIC] = {
+        "mimic", "Greedy Mimic",
+        "It looks like treasure until it bites, and it can't resist anything that glitters.",
+        90, T(PRECIOUS) | T(TOOL), T(METAL),
+    },
+    [CREATURE_TREANT] = {
+        "treant", "Bark Brute",
+        "An old oak that took the battle personally. Its roots still remember the axes.",
+        140, T(HOT) | T(TOOL), T(WET),
+    },
+    [CREATURE_SPORELING] = {
+        "sporeling", "Sporeling Shambler",
+        "A walking crop of mushrooms. Every step it takes leaves a cloud of spores behind.",
+        100, T(BRIGHT) | T(FUEL), T(WET),
+    },
+    [CREATURE_SCORPION] = {
+        "scorpion", "Dune Scorpion",
+        "It crawled in from the desert, drawn by the warmth of the battle's fires.",
+        110, T(COLD) | T(STONE), T(HOT),
+    },
+    [CREATURE_GHOUL] = {
+        "ghoul", "Lantern Ghoul",
+        "It wanders the field by lantern light, looking for something it lost long ago.",
+        90, T(WET) | T(DRINK), T(BRIGHT),
+    },
+    [CREATURE_RATKING] = {
+        "ratking", "Rat King",
+        "A dozen rats, hopelessly tangled, and one of them wears a crown. Always hungry.",
+        75, T(FOOD) | T(SWEET), T(STONE),
+    },
 };
 
 const char* const g_ghost_lines[GHOST_PAGES] = {

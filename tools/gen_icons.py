@@ -79,7 +79,7 @@ def main():
     for p in problems:
         print("problem:", p)
     print(f"gen_icons: drew {made} icons ({len(entries) - made} final); preview: {PREVIEW}")
-    return 1 if any("no design" in p for p in problems) else 0
+    return 1 if any("no design" in p or "outline colour" in p for p in problems) else 0
 
 
 if __name__ == "__main__":

@@ -19,6 +19,10 @@ void gfx_exit(void);
 // Call once per frame before drawing any text.
 void gfx_begin_frame(void);
 
+// Outline the built-in element icons in white instead of the usual dark ink (the Icon outline setting).
+// Woven elements keep the colours the player drew them in.
+void gfx_set_icon_outline(bool white);
+
 // Built-in icons only; woven elements (ids from ELEMENT_COUNT) draw from their own texture.
 size_t gfx_icon_count(void);
 // Sets woven element i's 32x32 sprite (pixels 0xRRGGBBAA, row by row).

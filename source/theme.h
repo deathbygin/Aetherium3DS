@@ -127,6 +127,8 @@
 #define T_HIT_RESIST    RGB(176, 184, 196)    // RESIST
 #define T_HIT_EDGE      RGB(34, 16, 10)       // their outline
 #define T_CREATURE_FLASH RGB(255, 255, 255)   // a creature hit
+#define T_LANTERN_GLOW_A(a) RGBA(255, 176, 72, (a))  // the Lantern Ghoul's lantern
+#define T_LANTERN_CORE_A(a) RGBA(255, 232, 150, (a))
 #define T_RGB_GHOST_MOTE 0xBFEAF2             // motes drifting off Corvin's ghost
 #define T_WEAK_CHIP     RGB(214, 150, 30)     // a found weakness on its card
 #define T_RESIST_CHIP   RGB(110, 118, 132)

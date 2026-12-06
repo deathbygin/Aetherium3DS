@@ -33,6 +33,12 @@ SOIL, BROWN, TAN, SAND, BARK = "#7B4A2A", "#8A5A32", "#B98D62", "#E0BE7A", "#A07
 GREEN, LEAF, DARKLEAF, LIME = "#3F9A3A", "#4FAF45", "#2F7A3A", "#8FD16A"
 DARK, WHITE = "#2A2030", "#F4F6FA"
 
+# Materials: anything made of wood, metal or building stone uses these, so it matches from icon to icon.
+# Each is a part's base colour (the renderer derives its light and shadow); pick the tone for the part's role.
+WOOD_DEEP, WOOD_DARK, WOOD, WOOD_LIGHT = "#5A3A1A", "#8A5A2E", BARK, "#C8944A"  # grain/rims, frames, logs and handles, cut planks
+IRON, STEEL, STEEL_HI = "#6E7686", "#8C96A8", "#D0D8E4"                         # dark metal, steel, its shine
+STONE_W = "#B8B4C4"                                                             # dressed building stone
+
 
 def mound(x0, x1, top, bottom=29):
     """A pile: the top of an ellipse, flat at the bottom."""
@@ -73,6 +79,43 @@ def pine(cx, top, h, w):
 
 
 # === Base elements ====================================================================
+# Fire, Water, Steam and Life began as the hand-made Phase 0 references (art/phase0/style_A_crisp_outline);
+# these are the same shapes, so they're shaded like every other icon.
+@icon
+def fire():  # a flame: outer flame, inner flame, hot core
+    return [
+        L(RED, E(7, 13, 25, 29.5), P((7.4, 21), (8.5, 10), (12.5, 14.5), (16, 1.8), (19.8, 12), (23, 7), (24.6, 21))),
+        L(ORANGE, E(10.5, 17.5, 21.5, 28), P((10.8, 23), (12.5, 14.5), (15, 18), (17, 9.5), (19.3, 17), (21.2, 23))),
+        L(YELLOW, E(13.2, 21.5, 18.8, 27)),
+    ]
+
+
+@icon
+def water():  # a drop, with a shine
+    return [
+        L(BLUE, E(7.5, 12, 24.5, 29.5), P((8.1, 17.5), (16, 1.8), (23.9, 17.5))),
+        L(ICE, E(10.5, 16, 13.5, 22), shade="flat"),
+    ]
+
+
+@icon
+def steam():  # a low cloud with wisps rising off it
+    return [
+        L(PALE, E(2.5, 18, 13, 28.5), E(8, 13.5, 19.5, 25), E(15, 14.5, 26.5, 26), E(20, 19, 29.5, 28.5), E(4, 20, 28, 29.5)),
+        L("#D7E4F0", Ln(vwave(9.5, 12, 3, 1.5, 1), 2.2), Ln(vwave(16.5, 11, 2.6, 1.5, 1, math.pi), 2.2),
+          Ln(vwave(23, 12.5, 4, 1.5, 1), 2.2), shade="flat"),
+    ]
+
+
+@icon
+def life():  # a sprout in a little mound of soil
+    return [
+        L(SOIL, E(6, 24.5, 26, 31)),
+        L(GREEN, Ln([(16, 27), (16, 21), (15.5, 15)], 2.6), leaf((16, 19.5), (4.5, 11.5), 4.2), leaf((16, 15.5), (27.5, 4.5), 5.2)),
+        L(LIME, Ln([(16.5, 15), (24, 7.5)], 1.2), shade="flat"),
+    ]
+
+
 @icon
 def earth():  # a chunk of dirt
     return [
@@ -419,7 +462,7 @@ def tornado():
     return [
         L("#8C96A8", E(3, 3, 29, 9), E(6.5, 7.5, 25.5, 13), E(9.5, 11.5, 22.5, 17), E(12, 15.5, 20.5, 21),
           E(13.5, 19.5, 19, 25), E(14.5, 23.5, 18, 29.5)),
-        L("#C8D0DC", Ln(hwave(8, 22, 9.5, 0.6, periods=0.5), 1.3), Ln(hwave(11, 20, 15, 0.6, periods=0.5), 1.3),
+        L(STEEL_HI, Ln(hwave(8, 22, 9.5, 0.6, periods=0.5), 1.3), Ln(hwave(11, 20, 15, 0.6, periods=0.5), 1.3),
           shade="flat"),
         L("#7A5038", C(6, 20, 1.4), C(25, 16, 1.2), C(23.5, 24, 1.1)),
     ]

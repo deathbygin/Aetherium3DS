@@ -7,6 +7,13 @@ An icon is a list of layers, bottom to top. Each layer is made with L(colour, *o
   cast    the layer casts a 1 px shadow down-right onto the layers below it
   clip    index of an earlier layer: this layer is limited to that layer's shape
 The outline (1 px, 4-connected, #181222) goes around the union of all layers.
+
+Shading of "auto" layers (see art/STYLE_GUIDE.md, Lighting):
+  - every part: light on edges facing the top-left, shadow on edges facing the bottom-right
+  - bigger rounded parts (FORM_MIN px or more, not boxy): broad form shading across the whole shape too
+  - bigger parts: a darker rim along the silhouette's bottom-right edge, and a small soft highlight spot
+    (not on boxy parts, where it would read as a stray pixel)
+  - every solid part (CAST_MIN px or more) casts a contact shadow down-right onto the bigger parts below it
 """
 import math
 
@@ -16,6 +23,12 @@ from PIL import Image, ImageDraw, ImageFilter
 SIZE = 32
 SS = 8
 OUTLINE = (24, 18, 34)
+OUTLINE_WHITE = (253, 253, 253)  # the game's white outline (gfx_set_icon_outline): never used inside an icon
+FORM_MIN = 80      # px: parts this big get form shading, a rim and a highlight spot
+CAST_MIN = 10      # px: auto parts this big cast a contact shadow without being asked to
+BOXY = 0.86        # a part filling this much of its bounding box is a flat panel: no form shading
+FORM_LIT, FORM_SHADOW = 0.70, 0.30
+SPOT, RIM = 3, -3  # extra tones: the highlight spot and the rim
 
 
 # --- Shapes ---------------------------------------------------------------------
@@ -226,13 +239,26 @@ def ramp(hexcol):
         rr, gg, bb = colorsys.hsv_to_rgb(hh % 1, min(max(ss, 0), 1), min(max(vv, 0), 1))
         return (int(rr * 255), int(gg * 255), int(bb * 255))
 
-    return {
+    r = {
         -2: mk(_shift_hue(h, blue, 0.06), s + 0.12, v * 0.62),
         -1: mk(_shift_hue(h, blue, 0.03), s + 0.06, v * 0.80),
         0: mk(h, s, v),
         1: mk(_shift_hue(h, yellow, 0.03), s - 0.12, v * 1.12 + 0.05),
         2: mk(_shift_hue(h, yellow, 0.05), s * 0.35, 1.0),
     }
+    r[SPOT] = _mix(r[1], r[2], 0.5)
+    r[RIM] = _mix(r[-1], r[-2], 0.6)
+    return r
+
+
+def _mix(a, b, t):
+    return tuple(int(round(a[i] + (b[i] - a[i]) * t)) for i in range(3))
+
+
+def boxy(mask):
+    """A part that nearly fills its bounding box: a flat panel, not a rounded form."""
+    ys, xs = np.nonzero(mask)
+    return mask.sum() / ((ys.max() - ys.min() + 1) * (xs.max() - xs.min() + 1)) >= BOXY
 
 
 LIGHT = np.array([-1.0, -1.0, 1.1])
@@ -279,26 +305,52 @@ def render(layers):
     own = np.full((SIZE, SIZE), -1)
     for i, m in enumerate(masks):
         own[m] = i
+    union = own >= 0
     tone = np.zeros((SIZE, SIZE), int)
+    light, form = {}, set()
     for i, (lay, m) in enumerate(zip(layers, masks)):
         sel = own == i
-        if lay.shade == "auto":
+        if lay.shade == "auto" and m.any():
             d = lighting(m)
-            t = np.where(d > 0.62, 1, np.where(d < -0.10, -1, 0))
-        elif lay.shade == "flat":
+            if sel.sum() >= FORM_MIN and not boxy(m):
+                d = d + 1.5 * (lighting(m, 5.0) - 0.61)  # the wider blur gives the shape's overall roundness
+                t = np.where(d > FORM_LIT, 1, np.where(d < FORM_SHADOW, -1, 0))
+                form.add(i)
+            else:
+                t = np.where(d > 0.62, 1, np.where(d < -0.10, -1, 0))
+            light[i] = d
+        elif lay.shade == "flat" or lay.shade == "auto":
             t = np.zeros_like(tone)
         else:
             t = np.full_like(tone, int(lay.shade))
         tone[sel] = t[sel]
     tone = clean_isolated(tone, own)
+    big = np.isin(own, [j for j in range(len(layers)) if (own == j).sum() >= FORM_MIN])
     for i, (lay, m) in enumerate(zip(layers, masks)):
-        if not lay.cast:
+        auto = lay.shade == "auto" and (own == i).sum() >= CAST_MIN
+        if not (lay.cast or auto):
             continue
         sh = np.zeros_like(m)
         sh[1:, 1:] = m[:-1, :-1]
         hit = sh & ~m & (own >= 0) & (own < i)
+        if not lay.cast:
+            hit &= big  # unasked-for shadows only fall on bigger parts: on a small face they read as smudges
         tone[hit] = np.maximum(tone[hit] - 1, -2)
-    union = own >= 0
+    pad = np.pad(union, 1)
+    open_br = union & (~pad[2:, 1:-1] | ~pad[1:-1, 2:])  # on the silhouette's edge, open below or to the right
+    for i, d in light.items():
+        sel = own == i
+        area = sel.sum()
+        if area < FORM_MIN:
+            continue
+        tone[sel & open_br & (tone == -1)] = RIM
+        if i not in form:
+            continue
+        cand = sel & (tone == 1) & (d > 0.78)
+        if cand.sum() >= 2:
+            k = int(min(8, max(2, area * 0.035)))
+            vals = np.sort(d[cand])[::-1]
+            tone[cand & (d >= vals[min(k, len(vals)) - 1])] = SPOT
     rgba = np.zeros((SIZE, SIZE, 4), np.uint8)
     ramps = [ramp(l.color) for l in layers]
     for y, x in zip(*np.nonzero(union)):
@@ -306,6 +358,11 @@ def render(layers):
     for y, x in zip(*np.nonzero(outline_pixels(union))):
         rgba[y, x] = (*OUTLINE, 255)
     warnings = []
+    # the game swaps the outline colour for OUTLINE_WHITE when the player picks white outlines (gfx.c), so
+    # neither colour may appear inside an icon
+    fill = rgba[union][:, :3]
+    if (fill == OUTLINE).all(-1).any() or (fill == OUTLINE_WHITE).all(-1).any():
+        warnings.append("uses an outline colour inside the icon (breaks the white-outline setting)")
     if union[0, :].any() or union[-1, :].any() or union[:, 0].any() or union[:, -1].any():
         warnings.append("touches the edge (no room for the outline)")
     if union.sum() < 120:

@@ -20,7 +20,16 @@ SRC = ROOT / "art" / "creatures"
 OUT = ROOT / "gfx" / "creatures"
 T3S = ROOT / "gfx" / "creatures.t3s"
 
-CREATURES = ["goblin", "serpent", "skeleton", "boar", "golem", "wraith"]  # = CreatureId
+CREATURES = ["goblin", "serpent", "skeleton", "boar", "golem", "wraith",  # = CreatureId
+             "spider", "scarecrow", "mimic", "treant", "sporeling", "scorpion", "ghoul", "ratking"]
+# The first six were drawn on KEY's magenta; the rest on their own shades, read off their edges
+OWN_KEY = {"spider", "scarecrow", "mimic", "treant", "sporeling", "scorpion", "ghoul", "ratking"}
+# Thin straw and web strands, mixed with the magenta: take more of the pink back out
+LOW_SPILL = {"spider": 6.0, "scarecrow": 6.0}
+# The ghoul's lantern glow is the magenta lit orange (very red, bluer than green): it goes with the
+# background, and battle_ui.c draws a glow of its own round the flame. The scarecrow's straw tips,
+# half straw and half magenta, go too (salmon pink otherwise)
+HALO = {"ghoul": (180, 10), "scarecrow": (140, 0)}  # (red above, blue above green by): background
 MAX_W, MAX_H = 300, 126   # battle_ui.c's stage (CREATURE_MAX_W/H there)
 KEY = np.array([238.0, 8.0, 228.0])  # the background's magenta
 # After the creatures: Corvin, the ghost of the keeper before the player (battle_ui.c's welcome,
@@ -31,7 +40,7 @@ MIN_SPECK = 40            # source pixels: smaller separate bits are dropped
 SPILL = 28.0              # kept colours are allowed this much magenta-ness (pink dust has ~10)
 
 
-def key_out(rgb, key=KEY):
+def key_out(rgb, key=KEY, spill=None):
     """Alpha (0..1) and the colour with the background unmixed from its edges."""
     r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
     m = np.minimum(r, b) - g
@@ -40,7 +49,7 @@ def key_out(rgb, key=KEY):
     col = np.clip((rgb - (1.0 - a) * np.asarray(key)) / a, 0, 255)
     col = np.where(alpha[..., None] >= 1.0, rgb, col)
     # Despill: what's still more magenta than SPILL comes off red and blue together
-    excess = np.maximum(np.minimum(col[..., 0], col[..., 2]) - col[..., 1] - SPILL, 0)[..., None]
+    excess = np.maximum(np.minimum(col[..., 0], col[..., 2]) - col[..., 1] - (SPILL if spill is None else spill), 0)[..., None]
     col = col - excess * np.array([1.0, 0.0, 1.0])
     return alpha, col
 
@@ -69,9 +78,21 @@ def drop_specks(mask, min_speck=MIN_SPECK):
     return out
 
 
+def edge_key(rgb):
+    """The background's colour: the median of the picture's border pixels."""
+    border = np.concatenate([rgb[0], rgb[-1], rgb[:, 0], rgb[:, -1]])
+    return np.median(border, axis=0)
+
+
 def make(name, max_w=MAX_W, max_h=MAX_H, key=KEY, min_speck=MIN_SPECK, soft=False):
     rgb = np.asarray(Image.open(SRC / f"{name}_source.jpg").convert("RGB")).astype(float)
-    alpha, col = key_out(rgb, key)
+    if name in OWN_KEY:
+        key = edge_key(rgb)
+    alpha, col = key_out(rgb, key, LOW_SPILL.get(name))
+    if name in HALO:
+        r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
+        red, over = HALO[name]
+        alpha = np.where((r > red) & (b > g + over), 0.0, alpha)
     keep = drop_specks(alpha > 0.5, min_speck)
     alpha = np.where(keep | ((alpha > 0) & np.roll(keep, 1, 0)) | ((alpha > 0) & np.roll(keep, 1, 1)), alpha, 0)
     ys, xs = np.nonzero(alpha > 0.5)
@@ -114,7 +135,8 @@ def main():
     if "--preview" in sys.argv:
         path = sys.argv[sys.argv.index("--preview") + 1]
         cw, ch = MAX_W + 8, MAX_H + 8
-        sheet = Image.new("RGBA", (cw * 3, ch * 3), (40, 34, 52, 255))
+        rows = (len(pics) + 2) // 3
+        sheet = Image.new("RGBA", (cw * 3, ch * rows), (40, 34, 52, 255))
         for i, im in enumerate(pics):
             x = (i % 3) * cw + (cw - im.size[0]) // 2
             y = (i // 3) * ch + ch - 4 - im.size[1]

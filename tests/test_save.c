@@ -58,11 +58,21 @@ static void test_settings(void)
     a.settings.sfx_vol = 100;
     a.settings.weave_prompt = 0;
     size_t n = save_serialize(&a, s_buf, sizeof(s_buf));
-    CHECK(strstr(s_buf, "\nsettings=30,100,0,0,1\n") != NULL, "settings line:\n%s", s_buf);
+    CHECK(strstr(s_buf, "\nsettings=30,100,0,0,1,0\n") != NULL, "settings line:\n%s", s_buf);
     CHECK(save_parse(s_buf, n, &b), "parse");
     CHECK(b.settings.music_vol == 30 && b.settings.sfx_vol == 100, "settings round trip %d %d",
           b.settings.music_vol, b.settings.sfx_vol);
     CHECK(b.settings.weave_prompt == 0, "weave prompt round trip");
+    CHECK(b.settings.white_outline == 0, "dark outline by default");
+
+    a.settings.white_outline = 1;
+    n = save_serialize(&a, s_buf, sizeof(s_buf));
+    CHECK(strstr(s_buf, "\nsettings=30,100,0,0,1,1\n") != NULL, "white outline written:\n%s", s_buf);
+    CHECK(save_parse(s_buf, n, &b) && b.settings.white_outline == 1, "white outline round trip");
+    char old5[512];
+    n = make_save("settings=50,50,0,1,1\n", old5, sizeof(old5));
+    CHECK(save_parse(old5, n, &b) && b.settings.white_outline == 0 && b.settings.visitors == 1,
+          "five-value settings line (older saves): dark outline");
 
     char text[512];
     n = make_save("discovered=fire\n", text, sizeof(text));
@@ -368,7 +378,7 @@ static void test_woven(void)
     CHECK(strstr(s_buf, "\nwoven=~0,water,") != NULL || strstr(s_buf, "\nwoven=water,~0,") != NULL,
           "woven ingredient by ~id:\n%s", s_buf);
     CHECK(strstr(s_buf, "~1@100,60") != NULL, "workspace keeps woven items:\n%s", s_buf);
-    CHECK(strstr(s_buf, ",0,1\npalette=") != NULL, "weave prompt setting off (then visitors on)");
+    CHECK(strstr(s_buf, ",0,1,0\npalette=") != NULL, "weave prompt setting off (then visitors on, dark outline)");
 
     CHECK(save_parse(s_buf, n, &b), "parse");
     CHECK(b.game.woven_count == 2, "count %d", b.game.woven_count);

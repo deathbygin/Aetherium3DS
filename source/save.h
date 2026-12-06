@@ -29,7 +29,8 @@
 //   visit=95,farmer_dry (seconds until the next visitor; the current visitor's request, or -)
 //   helped=farmer:3,sailor:1 (times each visitor was helped; omitted when none)
 //   chains=voyage:2    (storyline steps finished; omitted when none)
-//   settings=60,80,0,1,1 (music and sound volume 0-100, unused (always 0), weave prompt, visitors)
+//   settings=60,80,0,1,1,0 (music and sound volume 0-100, unused (always 0), weave prompt, visitors,
+//                        white icon outlines)
 //   palette=fire,water,-,air,steam  (toolbar slots; - = empty)
 //   crc=1a2b3c4d
 // Elements are stored by string id. The CRC32 covers every byte before the crc line.

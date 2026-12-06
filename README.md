@@ -132,9 +132,14 @@ versions so that a new CIA installs over the old one.
 | Touch: tap the visitor | They say their request again |
 | Touch: drag the visitor | Pick them up: drop them on Clear to send them away; anywhere else they fall and walk back |
 | X, or tap the map (top right) | Open the Map (see below) |
-| START | Menu: Resume, Info, Guestbook, Music and Sounds volume (Left/Right or tap either half), Weave prompt, Visitors, Start over, Save & quit |
+| START | Menu: Resume, Info, Guestbook, Music and Sounds volume (Left/Right or tap either half), Weave prompt, Visitors, Icon outline (Dark or White), Start over, Save & quit |
 
 The top screen shows the last element you touched; a new discovery stays there until you touch a different element.
+
+*Icon outline.* Element icons are outlined in dark ink; START → Icon outline switches them to white (and back).
+The game swaps the outline's exact colour in the loaded icon atlas (`gfx_set_icon_outline`), so it costs no
+extra textures; woven elements keep the colours their player drew. `tools/icon_lib.py` refuses an icon that uses
+either outline colour inside its picture.
 The toolbar at the bottom has 5 element slots and the Palette button. New discoveries fill empty slots.
 The **Palette page** lists every discovered element:
 
@@ -206,9 +211,11 @@ bigger one). The damage number rises from the creature, with WEAK and/or RESIST 
 
 - *Damage:* each element does its price (at least 4), doubled if it has one of the creature's weak types
   and halved if it has a resisted one (both: as it is). Types are the hidden ones visitors ask for.
-- *Creatures:* six, drawn from `art/creatures/*_source.jpg` by `tools/make_creature_art.py` (the magenta
-  backdrop keyed out, scaled to fit 300x126, `gfx/creatures.t3x`). Hit points are their base × (1 +
-  discoveries/100); never the same creature twice in a row.
+- *Creatures:* fourteen, drawn from `art/creatures/*_source.jpg` by `tools/make_creature_art.py` (the
+  backdrop keyed out: magenta for the first six, the shade read off each picture's border for the rest;
+  scaled to fit 300x126, `gfx/creatures.t3x`). The Lantern Ghoul's flame glow is drawn in `battle_ui.c`,
+  since its painted glow went with the backdrop. Hit points are their base × (1 + discoveries/100); never
+  the same creature twice in a row.
 
   | Creature | Base HP | Weak to | Resists |
   |---|---|---|---|
@@ -218,6 +225,14 @@ bigger one). The damage number rises from the creature, with WEAK and/or RESIST 
   | Magma Boar | 100 | wet, cold | hot |
   | Moss Golem | 150 | metal, tool | stone |
   | Crawling Wraith | 70 | bright, precious | cold |
+  | Cave Weaver | 80 | hot, bright | sharp |
+  | Hollow Scarecrow | 70 | hot, fuel | sharp |
+  | Greedy Mimic | 90 | precious, tool | metal |
+  | Bark Brute | 140 | hot, tool | wet |
+  | Sporeling Shambler | 100 | bright, fuel | wet |
+  | Dune Scorpion | 110 | cold, stone | hot |
+  | Lantern Ghoul | 90 | wet, drink | bright |
+  | Rat King | 75 | food, sweet | stone |
 - *Rewards:* a beaten creature pays its full hit points in Aether and leaves 1–3 discovered elements on
   the workbench for free (lost if it's full). Each has a 4% chance of being an undiscovered element that
   one combination makes: it's discovered as it lands (and sold, if the Market wants it). The next
@@ -329,7 +344,7 @@ Progress is saved automatically to `sdmc:/3ds/Aetherium3DS/save.dat` (woven elem
 | `palette.c` | Toolbar slots and name search (plain C, tested) |
 | `wav.c` | WAV parser (plain C, tested) |
 | `audio.c` | Sound effects and music through ndsp |
-| `settings.h` | Volume, Weave prompt and Visitors settings (saved as `settings=music,sfx,0,weave,visitors`) |
+| `settings.h` | Volume, Weave prompt, Visitors and Icon outline settings (saved as `settings=music,sfx,0,weave,visitors,outline`) |
 | `sprite.c` | The weaving editor's 32x32 drawing: brush, line, flood fill, undo/redo, swatches (plain C, tested) |
 | `weave.c` | Weaving: the prompt, the form, the sprite editor and the weaving animation |
 | `share.c` | Share codes: packing a woven element (recipe, text, palette-compressed sprite, CRC) and the import checks (plain C, tested) |

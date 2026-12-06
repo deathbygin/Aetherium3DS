@@ -329,6 +329,10 @@ static void draw_info(void)
     draw_types(56, "Resists", c->resist, s_b->resist_known, T_RESIST_CHIP);
 }
 
+// The Lantern Ghoul's flame, in its picture (gfx/creatures/ghoul.png)
+#define GHOUL_LANTERN_X 12
+#define GHOUL_LANTERN_Y 86
+
 static void draw_creature(void)
 {
     int w, h;
@@ -353,6 +357,14 @@ static void draw_creature(void)
     if (s_phase == PH_BEATEN && s_t < 0.3f)
         flash = 1;
     gfx_creature(s_b->creature, CREATURE_CX + dx, FOOT_Y, sx, sy + breathe, alpha, T_CREATURE_FLASH, flash * 0.85f);
+    if (s_b->creature == CREATURE_GHOUL) {  // its lantern's light (the picture lost its glow with the backdrop)
+        float lx = CREATURE_CX + dx + (GHOUL_LANTERN_X - w / 2.0f) * sx;
+        float ly = FOOT_Y - (h - GHOUL_LANTERN_Y) * (sy + breathe);
+        float k = 0.75f + 0.15f * sinf(s_time * 9.0f) + 0.1f * sinf(s_time * 23.0f);  // a flicker
+        gfx_circle(lx, ly, 15 + 3 * k, T_LANTERN_GLOW_A((u8)(34 * k * alpha)));
+        gfx_circle(lx, ly, 9 + 2 * k, T_LANTERN_GLOW_A((u8)(46 * k * alpha)));
+        gfx_circle(lx, ly, 4 + k, T_LANTERN_CORE_A((u8)(60 * k * alpha)));
+    }
 }
 
 static void outlined(float x, float y, float size, u32 color, u32 edge, const char* s)

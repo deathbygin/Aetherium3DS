@@ -190,6 +190,7 @@ static void start_game(void)
     s_had_save = status == SAVE_OK;
     s_settings = s_save.settings;  // defaults unless loaded
     audio_set_volumes(s_settings.music_vol, s_settings.sfx_vol);
+    gfx_set_icon_outline(s_settings.white_outline);
     if (status == SAVE_OK) {
         s_game = s_save.game;
         s_hints = s_save.hints;
@@ -691,6 +692,7 @@ int main(void)
                     case MENU_INFO:     info_open(); break;
                     case MENU_SETTINGS:
                         audio_set_volumes(s_settings.music_vol, s_settings.sfx_vol);
+                        gfx_set_icon_outline(s_settings.white_outline);
                         audio_play(SFX_CLICK);  // a sample of the new sound volume
                         s_settings_dirty = true;
                         break;

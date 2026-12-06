@@ -486,7 +486,7 @@ static void test_save(void)
     CHECK(strstr(s_buf, "visit=123,farmer_dry\n") != NULL, "visit line");
     CHECK(strstr(s_buf, "helped=farmer:4\n") != NULL, "helped line");
     CHECK(strstr(s_buf, "chains=voyage:2\n") != NULL, "chains line");
-    CHECK(strstr(s_buf, "settings=60,80,0,1,0\n") != NULL, "settings with visitors off");
+    CHECK(strstr(s_buf, "settings=60,80,0,1,0,0\n") != NULL, "settings with visitors off");
     CHECK(save_parse(s_buf, n, &b), "parsed");
     CHECK(b.visit.wait == 123 && b.visit.request == a.visit.request, "wait and request back");
     CHECK(b.visit.helped[visit_find_visitor("farmer")] == 4, "helped back");

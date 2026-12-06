@@ -9,11 +9,11 @@
 #define PANEL_H 224
 #define BTN_X   70
 #define BTN_W   180
-#define BTN_H   18
+#define BTN_H   17
 #define BTN_Y0  40
-#define BTN_DY  19  // nine rows
+#define BTN_DY  18  // ten rows
 
-typedef enum { ITEM_ACTION, ITEM_MUSIC, ITEM_SOUNDS, ITEM_WEAVE, ITEM_VISITORS } ItemKind;
+typedef enum { ITEM_ACTION, ITEM_MUSIC, ITEM_SOUNDS, ITEM_WEAVE, ITEM_VISITORS, ITEM_OUTLINE } ItemKind;
 
 typedef struct {
     const char* label;
@@ -29,6 +29,7 @@ static const MenuItem MAIN_ITEMS[] = {
     { "Sounds", ITEM_SOUNDS, MENU_NONE },
     { "Weave prompt", ITEM_WEAVE, MENU_NONE },
     { "Visitors", ITEM_VISITORS, MENU_NONE },
+    { "Icon outline", ITEM_OUTLINE, MENU_NONE },
     { "Start over", ITEM_ACTION, MENU_NEW_GAME },
     { "Save & quit", ITEM_ACTION, MENU_QUIT },
 };
@@ -38,7 +39,7 @@ static const MenuItem CONFIRM_ITEMS[] = {
 };
 #define MAIN_COUNT    ((int)(sizeof(MAIN_ITEMS) / sizeof(MAIN_ITEMS[0])))
 #define CONFIRM_COUNT ((int)(sizeof(CONFIRM_ITEMS) / sizeof(CONFIRM_ITEMS[0])))
-#define START_OVER    7  // index of "Start over" in MAIN_ITEMS
+#define START_OVER    8  // index of "Start over" in MAIN_ITEMS
 
 static bool s_open;
 static bool s_confirm;
@@ -84,12 +85,18 @@ static int* volume_of(const MenuItem* it)
 }
 
 // Steps a volume row by delta (in VOLUME_STEP units); wrap lets A cycle 100 -> 0.
-// Any step flips a toggle (Weave prompt, Visitors).
+// Any step flips a toggle (Weave prompt, Visitors, Icon outline).
+static int* toggle_of(const MenuItem* it)
+{
+    return it->kind == ITEM_WEAVE      ? &s_settings->weave_prompt
+           : it->kind == ITEM_VISITORS ? &s_settings->visitors
+           : it->kind == ITEM_OUTLINE  ? &s_settings->white_outline
+                                       : NULL;
+}
+
 static MenuAction adjust(int i, int delta, bool wrap)
 {
-    int* toggle = items()[i].kind == ITEM_WEAVE      ? &s_settings->weave_prompt
-                  : items()[i].kind == ITEM_VISITORS ? &s_settings->visitors
-                                                     : NULL;
+    int* toggle = toggle_of(&items()[i]);
     if (toggle) {
         *toggle = !*toggle;
         audio_play(SFX_CLICK);
@@ -195,7 +202,8 @@ static void draw_volume(float y, bool sel, const char* label, int vol)
     ui_slider(BTN_X + 78, y + 7, BTN_W - 98, (float)vol / VOLUME_MAX, sel);
 }
 
-static void draw_toggle(float y, bool sel, const char* label, bool on)
+// A two-way switch; on_text/off_text name the two sides (On/Off, or White/Dark).
+static void draw_toggle(float y, bool sel, const char* label, bool on, const char* on_text, const char* off_text)
 {
     draw_row(y, sel);
     gfx_text(BTN_X + 10, y + 3, 13, sel ? T_INK : T_INK_DIM, TEXT_LEFT, "%s", label);
@@ -204,7 +212,7 @@ static void draw_toggle(float y, bool sel, const char* label, bool on)
     gfx_rrect(sx, sy, 30, 12, 6, on ? T_BRASS_DARK : T_WELL_LIP);
     gfx_rrect(sx + 1, sy + 1, 28, 10, 5, on ? T_BRASS : T_WELL);
     gfx_circle(on ? sx + 23 : sx + 7, sy + 6, 5, sel ? T_BRASS_LIGHT : T_PARCH);
-    gfx_text(sx - 6, y + 3, 12, sel ? T_INK_RED : T_INK_DIM, TEXT_RIGHT, on ? "On" : "Off");
+    gfx_text(sx - 6, y + 3, 12, sel ? T_INK_RED : T_INK_DIM, TEXT_RIGHT, on ? on_text : off_text);
 }
 
 void menu_draw(void)
@@ -226,8 +234,9 @@ void menu_draw(void)
         int* v = volume_of(it);
         if (v) {
             draw_volume(y, sel, it->label, *v);
-        } else if (it->kind == ITEM_WEAVE || it->kind == ITEM_VISITORS) {
-            draw_toggle(y, sel, it->label, it->kind == ITEM_WEAVE ? s_settings->weave_prompt : s_settings->visitors);
+        } else if (toggle_of(it)) {
+            bool outline = it->kind == ITEM_OUTLINE;
+            draw_toggle(y, sel, it->label, *toggle_of(it), outline ? "White" : "On", outline ? "Dark" : "Off");
         } else {
             int flags = (sel ? UI_FOCUS : 0) | (it->action == MENU_NEW_GAME ? UI_DANGER : 0);
             ui_button(UI_ID_MENU0 + i, BTN_X, y, BTN_W, BTN_H, it->label, 14, flags);

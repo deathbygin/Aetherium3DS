@@ -143,8 +143,8 @@ size_t save_serialize(const SaveData* d, char* buf, size_t cap)
         if (any && !appendf(buf, cap, &n, "\n"))
             return 0;
     }
-    if (!appendf(buf, cap, &n, "settings=%d,%d,%d,%d,%d\npalette=", d->settings.music_vol, d->settings.sfx_vol,
-                 0, d->settings.weave_prompt ? 1 : 0, d->settings.visitors ? 1 : 0))
+    if (!appendf(buf, cap, &n, "settings=%d,%d,%d,%d,%d,%d\npalette=", d->settings.music_vol, d->settings.sfx_vol,
+                 0, d->settings.weave_prompt ? 1 : 0, d->settings.visitors ? 1 : 0, d->settings.white_outline ? 1 : 0))
         return 0;
     for (int i = 0; i < PALETTE_SLOTS; i++) {
         ElementId e = d->palette.slot[i];
@@ -358,6 +358,12 @@ static void parse_settings(char* value, Settings* st)
                 long vis = strtol(vis_start, &end, 10);
                 if (end != vis_start)
                     st->visitors = vis != 0;
+                if (end != vis_start && *end == ',') {  // optional sixth value (white icon outlines)
+                    char* out_start = end + 1;
+                    long out = strtol(out_start, &end, 10);
+                    if (end != out_start)
+                        st->white_outline = out != 0;
+                }
             }
         }
     }

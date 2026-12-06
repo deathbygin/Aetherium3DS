@@ -34,6 +34,14 @@ Chosen in Phase 0. The reference icons are in `art/phase0/style_A_crisp_outline/
 ## Lighting
 - The light comes **from the top-left**, the same for every icon.
 - The light tone goes on surfaces facing the top-left, the shadow tone on surfaces facing the bottom-right, and the base colour fills the rest.
+- Bigger rounded parts (80 px or more, not flat panels) are shaded as forms: the lit side and the shadow side
+  each cover a broad area of the shape, not just its edges. They also get two extra tones:
+  - a **rim**: the silhouette's bottom-right edge, a step darker than the shadow (60% of the way to tone −2);
+  - a **highlight spot**: 2–8 px where the light hits hardest, halfway between the light tone and near-white.
+  Flat panels (a part that fills 86% or more of its bounding box: walls, pages, frames) keep edge shading and
+  the rim, but get no broad shading and no highlight.
+- Every solid part casts a 1 px contact shadow down-right onto the bigger parts beneath it; a part can ask
+  for one onto anything (`cast=True`). Small parts such as faces don't receive unasked-for shadows.
 - Avoid single stray pixels: each pixel should share its tone with at least one neighbour.
 - No dithering and no gradients.
 
@@ -52,6 +60,15 @@ Chosen in Phase 0. The reference icons are in `art/phase0/style_A_crisp_outline/
 
 Add a category's colours here before using them in an icon.
 
+## Materials
+Anything made of wood, metal or building stone uses the shared colours in `tools/icon_art.py`, so a chair,
+a cart and a ladder are the same wood:
+| Material | Constants (base colours) |
+|---|---|
+| Wood | `WOOD_DEEP` `#5A3A1A` grain and rims · `WOOD_DARK` `#8A5A2E` frames and dark planks · `WOOD` `#A0703A` logs and handles · `WOOD_LIGHT` `#C8944A` cut planks |
+| Metal | `IRON` `#6E7686` dark metal · `STEEL` `#8C96A8` · `STEEL_HI` `#D0D8E4` its shine |
+| Stone | `STONE_W` `#B8B4C4` dressed building stone |
+
 ## Files
 - Icons are designed in code in `tools/icon_art.py` and rendered by `tools/icon_lib.py` (`python tools/gen_icons.py`);
   `art/icons_preview.png` shows the whole set.
@@ -60,7 +77,7 @@ Add a category's colours here before using them in an icon.
 
 ## Checklist for each new icon
 - [ ] Can you tell what it is from the silhouette alone, at 1×?
-- [ ] At most three parts, each with three tones
+- [ ] At most three parts, each with three tones (plus the rim and highlight the renderer adds to big parts)
 - [ ] Light from the top-left; no stray single pixels
 - [ ] 1 px outline in `#181222`, 4-connected, outer edge only
 - [ ] Readable on both the dark workspace and a light panel
